@@ -1,7 +1,7 @@
 # Prüft jeden Push und Pull Request:
 #  - Tests der hardwareunabhängigen Logik auf dem PC (tests/host)
 #  - jeder Text der Weboberfläche hat eine englische Übersetzung (tools/sprache_pruefen.py)
-#  - Übersetzen der Firmware wie in CLAUDE.md beschrieben: ohne Compiler-Warnungen und mit
+#  - Übersetzen der Firmware wie in CLAUDE.md beschrieben, ohne wlan_zugang.h (wie ein ausgeliefertes Gerät): ohne Compiler-Warnungen und mit
 #    höchstens RAM_MAX Byte statischem RAM (Reserve für Heap und Stapel, siehe CLAUDE.md)
 name: Firmware
 
@@ -39,9 +39,6 @@ jobs:
             https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
           arduino-cli core update-index
           arduino-cli core install rp2040:rp2040@${CORE_VERSION}
-
-      - name: WLAN-Zugangsdaten (Platzhalter aus der Vorlage)
-        run: cp Waegezelle_Test/wlan_zugang.beispiel.h Waegezelle_Test/wlan_zugang.h
 
       - name: Uebersetzen
         working-directory: Waegezelle_Test

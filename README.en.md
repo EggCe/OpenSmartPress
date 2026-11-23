@@ -106,8 +106,10 @@ with `wlan aus` / `wlan an` and a noise comparison.
    ```
    git clone https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
    ```
-3. Copy `wlan_zugang.beispiel.h` to **`wlan_zugang.h`** and enter SSID and password
-   (2.4 GHz networks only). This file is not committed to the repository.
+3. *Optional (development):* copy `wlan_zugang.beispiel.h` to **`wlan_zugang.h`** and enter SSID and password
+   (2.4 GHz networks only). This file is not committed to the repository; it only applies as long as no
+   credentials have been saved via the `/wlan` page. Without it the scale starts in the setup hotspot
+   (see [WLAN setup](#wlan-setup)).
 4. Open `Waegezelle_Test.ino`, select board **"Raspberry Pi Pico W"** and under *Tools → Flash Size*
    **"2MB (Sketch: 1MB, FS: 1MB)"**, then upload. The file system holds the sessions; stored settings are kept
    when switching. With arduino-cli:
@@ -118,6 +120,7 @@ with `wlan aus` / `wlan an` and a noise comparison.
    ```
    # WLAN verbunden: http://192.168.x.x  bzw. http://waegezelle.local
    ```
+   Without credentials the name of the setup hotspot appears instead.
 
 Serial monitor messages and commands are German (e.g. `wlan aus` = WLAN off, `sit neu` = new session); the tables
 below explain each command in English.
@@ -130,6 +133,7 @@ below explain each command in English.
 |---|---|
 | `http://waegezelle.local/presse` | **Press page** (production): procedure, force-path chart, indicators, sessions |
 | `http://waegezelle.local/` | Measurement page (service): weight, chart, statistics, log, commands |
+| `http://waegezelle.local/wlan` | WLAN setup: search networks, credentials, device name, hotspot (link "WLAN" on the measurement page in the Setup view) |
 
 If `waegezelle.local` does not work, use the IP address from the serial monitor. The pages are stored in the
 Pico's flash and need no internet. The "Help" button opens [help.en.md](help.en.md) (or the German
@@ -169,6 +173,33 @@ plateau window, plateau line and one press with suspected crack):
 
 **Recommended basic settings for weighing:** 2000 SPS, smoothing 0.5 s, statistics 2–5 s.
 
+### WLAN setup
+
+The credentials are set without new firmware and are stored in `/wlan.bin` in flash (kept across firmware
+updates).
+
+1. If the scale has no credentials, it opens the **open WLAN `Waegezelle-XXXX`** at power-on (XXXX = end of the
+   MAC address). The same happens if the configured network has not been reachable for 2 minutes since power-on,
+   if **START and STOPP are pressed together** at power-on, or with `wlan hotspot` or the button "Open hotspot"
+   on the `/wlan` page.
+2. Connect a phone or laptop to `Waegezelle-XXXX`. The setup page opens by itself (sign-in page); otherwise open
+   `http://192.168.42.1/wlan` (the address is also shown in the serial monitor).
+3. **Search networks**, tap a network, enter the password, optionally a device name (e.g. `presse-2`, then
+   `http://presse-2.local`; needed when several scales share a network), **Save and connect**.
+4. Once connected, the page shows the new address and the hotspot closes after 60 s. Then reconnect the phone to
+   your own WLAN. If it fails (wrong password, network not found), the hotspot stays open and the page shows why.
+   Opened by hand (buttons, `wlan hotspot`, button), it stays open until new credentials are saved or it is
+   closed; while the scale is connected it closes at the latest after 10 min without a device in the hotspot.
+
+Through the hotspot **only the WLAN page** is reachable, not the measurement or press page (every other address
+is redirected to `/wlan`). The hotspot is open, i.e. without a password: while it is open, anyone within radio
+range can change the credentials. That is why it only runs for setup. The network can also be changed later from
+the configured network via `/wlan`; if the new network is not reachable for 2 minutes, the hotspot opens again.
+Over USB it works without the hotspot: `wlan netz <SSID>`, `wlan pw <password>`, `wlan ok`.
+
+A connection attempt stalls core 0 for up to a few seconds. It therefore never runs while the drive is moving,
+and with the hotspot open only while no device is connected to the hotspot.
+
 ### First steps
 
 1. Let the device warm up for 15–30 minutes.
@@ -193,6 +224,9 @@ In the input field of the web interface or in the serial monitor. `h` shows all 
 | `nv [s] [sps …]` | noise comparison of several data rates |
 | `m <0..4>` | USB output: 0 off, 1 readable, 2 CSV, 3 Arduino plotter, 4 binary |
 | `wlan [an\|aus]` | WLAN status or switch on/off (`an` = on, `aus` = off) |
+| `wlan netz <SSID>` / `wlan pw <password>` / `wlan name <name>` / `wlan ok` | prepare WLAN credentials (case-sensitive, spaces allowed; `wlan pw` without a value = open network) and save and connect with `wlan ok` |
+| `wlan hotspot [aus]` | open or close (`aus`) the setup hotspot |
+| `wlan vergessen ja` | delete the WLAN credentials ("forget"), open the hotspot |
 | `wd` / `wd test 0\|1` | watchdog status / hang core 0 or 1 for a test (triggers a restart) |
 | `enc` / `enc 0` / `enc aus` | encoder test: count the quadrature on GP10/GP11 (1 revolution = 4 × line count) / zero the counter / stop (`aus` = off) |
 | `i` / `d` / `c` | status / ADS1256 registers / ADC self-calibration |
@@ -340,7 +374,7 @@ code are German.
 ```
 Waegezelle_Test/
 ├── Waegezelle_Test.ino        setup/loop (core 0) and setup1/loop1 (core 1)
-├── wlan_zugang.beispiel.h     template for wlan_zugang.h (WLAN credentials)
+├── wlan_zugang.beispiel.h     template for wlan_zugang.h (optional WLAN default for development)
 ├── src/
 │   ├── konfig.h               pins, reference, rated load, limits
 │   ├── adc.*                  ADS1256 object, mailbox core 0 → core 1, init, data rate
@@ -351,7 +385,8 @@ Waegezelle_Test/
 │   ├── usb_ausgabe.*          output modes readable/CSV/plotter/binary, #CFG line
 │   ├── befehle.*              commands from serial monitor and web interface
 │   ├── motor.*                drive on core 0: parameters, safety checks, messages
-│   ├── einstellungen.*        settings in flash (/einst.bin, fallback EEPROM): tare, factor, drive
+│   ├── einstellungen.*        settings in flash (/einst.bin, fallback EEPROM): tare, factor, drive;
+│   │                          WLAN credentials (/wlan.bin)
 │   ├── meldung.*              messages to USB and web log
 │   ├── pruefsumme.*           CRC-32 (flash) and CRC-8 (binary frame)
 │   ├── rahmen.h               USB binary frame (mode 4)
@@ -364,11 +399,13 @@ Waegezelle_Test/
 │   │   ├── Antrieb.*          HB808C: PWM steps, ramps, end point calibration, force monitoring
 │   │   └── SensorWaechter.h   sensor fault: reading clipped or frozen
 │   └── web/
-│       ├── wlan.*             WLAN connection, mDNS
+│       ├── wlan.*             WLAN connection, mDNS, setup hotspot, command 'wlan'
+│       ├── wlan_web.cpp       routes of the WLAN page, redirect of hotspot requests
 │       ├── webserver.*        HTTP routes, JSON for /daten
 │       ├── presse_web.cpp     press page routes, sessions, export
 │       ├── livedaten.*        chart points and live statistics
-│       └── seiten/            webui.h (measurement page), presse.h (press page), webstil.h, sprache.h (DE/EN)
+│       └── seiten/            webui.h (measurement page), presse.h (press page), wlan_seite.h (WLAN), webstil.h,
+│                              sprache.h (DE/EN)
 ├── tools/waegezelle_plot.py   PC program for live display and recording over USB
 ├── tools/motortest/          separate sketch for the drive only (troubleshooting, WITHOUT force monitoring;
 │                             commands via serial monitor/plotter, 'h' = help)
@@ -414,8 +451,12 @@ grams = (counts − tara) / faktor
 | `GET /sitzung/export?id=&f=csv\|json` | export for download |
 | `POST /sitzung` with `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | manage sessions (new/select/close/rename/delete; `presse_loeschen` with `id` and `nr` deletes one press; header `X-Waegezelle: 1`) |
 | `POST /zeit` with `t=<unix>&tz=<min>` | time from the browser (header `X-Waegezelle: 1`) |
+| `GET /wlan` | WLAN page; the only page through the setup hotspot (everything else: 302 redirect to it) |
+| `GET /wlan/status` | JSON: hotspot (`hs`, `hsssid`, `hsip`, `aus` = s until it closes), connection (`verb`, `ssid`, `ip`, `name`, `rssi`), `fehler` (1 network not found, 2 wrong password, 3 failed). The password is never sent. |
+| `GET /wlan/netze` | JSON: result of the network search, `[ssid, rssi, open]` per network (`{"such":1}` while it runs) |
+| `POST /wlan` with `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | start network search, save credentials (`ssid`, `pw` – if missing, the current one is kept –, `name`), open/close hotspot, delete credentials (header `X-Waegezelle: 1`) |
 
-Writing requests (`POST /cmd`, `/sitzung`, `/zeit`) must send the header `X-Waegezelle: 1`, otherwise the
+Writing requests (`POST /cmd`, `/sitzung`, `/zeit`, `/wlan`) must send the header `X-Waegezelle: 1`, otherwise the
 Pico answers with 403. A browser only sets such a header for a foreign web page after a
 CORS preflight, which the Pico never allows. So no other web page (link, image, form) can trigger a command or
 a move. From the command line:
@@ -431,6 +472,9 @@ curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
   browser, not against programs on the network. Therefore only operate the press on a private, trusted WLAN.
 - When saving (`s`) and when changing rates, a few samples are lost; they are counted.
 - `wlan aus` (WLAN off) can only be undone over USB.
+- The **setup hotspot is open** (no password) and only meant for setup; only the WLAN page is reachable through
+  it. Anyone within radio range while it is open can change the credentials. The WLAN password is stored in plain
+  text in the Pico's flash.
 - **Watchdog:** If core 0 hangs for more than 8 s, the Pico restarts. Core 1 constantly reports with a
   heartbeat; if it stops for more than 1 s, core 0 immediately blocks the step pulses and restarts. After such a
   restart there is a warning in the log, `wd` shows the reason. Unsaved tare/calibration is lost.

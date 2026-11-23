@@ -2,9 +2,9 @@
 """
 sprache_pruefen.py - prüft, ob jeder deutsche Text der Weboberfläche eine englische Übersetzung hat.
 
-Liest die Seiten src/web/seiten/webui.h und presse.h und sammelt
+Liest die Seiten src/web/seiten/webui.h, presse.h und wlan_seite.h und sammelt
   - statischen Text (Textknoten außerhalb von <script>/<style>/<pre>), title- und placeholder-Attribute,
-  - die Schlüssel aller Aufrufe T("...") im Skript sowie die Texte in GRUND, STATUS und TIPP,
+  - die Schlüssel aller Aufrufe T("...") im Skript sowie die Texte in GRUND, STATUS, FEHLER und TIPP,
 und vergleicht sie mit dem Wörterbuch WOERTER in src/web/seiten/sprache.h.
 Firmware-Texte (TF) stehen nur im Wörterbuch und werden nicht geprüft.
 
@@ -74,7 +74,7 @@ def schluessel_aus_skript(js):
     keys = []
     for m in re.finditer(r"\bT\(\s*(?:" + STRING + r")", js):
         keys.append(m.group(1) if m.group(1) is not None else m.group(2))
-    for name in ("GRUND", "STATUS"):
+    for name in ("GRUND", "STATUS", "FEHLER"):
         m = re.search(r"const " + name + r"=\[(.*?)\];", js, re.S)
         if m:
             keys += js_strings(m.group(1))
@@ -95,7 +95,7 @@ def woerter():
 
 def main():
     benoetigt = {}
-    for datei in ("webui.h", "presse.h"):
+    for datei in ("webui.h", "presse.h", "wlan_seite.h"):
         s = Sammler()
         s.feed(literal(SEITEN / datei))
         for t in s.texte + schluessel_aus_skript("\n".join(s.skripte)):
@@ -108,7 +108,7 @@ def main():
     # Werte ohne Übersetzung (z. B. Einheiten, Eigennamen) sind erlaubt, wenn sie in BLEIBT stehen
     bleibt = {"EcklC", "OpenSmartPress", "ADS1256", "HB808C", "Info", "STOPP", "Counts", "µV", "Pause", "Auto",
               "CSV", "JSON", "SPS", "Pos.", "mm", "g", "N", "kg", "lbs", "Status", "Name", "Min", "Max", "σ",
-              "Sprache / Language", "DE", "EN", "Live-Statistik", "Position", "Simulation", "R", "START"}
+              "Sprache / Language", "DE", "EN", "Live-Statistik", "Position", "Simulation", "R", "START", "WLAN"}
     zahl = re.compile(r"^[\d.,]+ s$")                       # Glättungs-Optionen, setzt das Skript neu
     fehlt = [(d, k) for k, d in benoetigt.items() if k not in w and k not in bleibt and not zahl.match(k)]
     for d, k in fehlt:

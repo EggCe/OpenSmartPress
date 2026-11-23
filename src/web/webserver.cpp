@@ -195,7 +195,9 @@ static void webBefehl() {
   strncpy(puf, server.arg("c").c_str(), sizeof(puf) - 1);
   puf[sizeof(puf) - 1] = '\0';
   server.send(200, "text/plain", "ok");     // erst antworten (z. B. vor 'wlan aus')
-  meld.printf("> %s   (Web)\n", puf);
+  // Passwort nicht ins Protokoll (das jeder im Netz auf der Messseite sieht)
+  if (strncasecmp(puf, "wlan pw", 7) == 0 && (puf[7] == ' ' || puf[7] == '\0')) meld.println(F("> wlan pw ***   (Web)"));
+  else meld.printf("> %s   (Web)\n", puf);
   verarbeiteBefehl(puf);
 }
 
@@ -207,6 +209,7 @@ void webserverStarten() {
   server.on("/daten", HTTP_GET, webDaten);
   server.on("/cmd", HTTP_POST, webBefehl);
   presseWebRouten();               // Pressseite, Sitzungen, Export (presse_web.cpp)
+  wlanWebRouten();                 // WLAN-Einrichtung, Hotspot-Filter (wlan_web.cpp)
   server.onNotFound([]() { server.send(404, "text/plain", "Nicht gefunden"); });
   server.collectHeaders("X-Waegezelle");   // sonst speichert der Server die Kopfzeile nicht
   server.enableDelay(false);       // handleClient() soll die Messwertverarbeitung nicht bremsen

@@ -32,6 +32,7 @@ document.documentElement.dataset.modus=JSON.parse(localStorage.getItem("wz_modus
     <div class="themen" title="Farbschema"><button data-t="" title="Grün / Schwarz"></button><button data-t="rot" title="Rot / Schwarz"></button><button data-t="hell" title="Blau / Hell"></button></div>
     <div class="status" id="status">verbinde …</div>
     <a class="chip" href="/presse">Pressen</a>
+    <a class="chip einr" href="/wlan" title="WLAN-Netz und Gerätename einstellen">WLAN</a>
     <a class="chip" href="https://github.com/EggCe/OpenSmartPress/blob/main/help.md" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.en.md" target="_blank" rel="noopener">Hilfe</a>
   </div>
 </header>

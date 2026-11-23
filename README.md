@@ -105,8 +105,10 @@ Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des
    ```
    git clone https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
    ```
-3. `wlan_zugang.beispiel.h` nach **`wlan_zugang.h`** kopieren und SSID und Passwort eintragen
-   (nur 2,4-GHz-Netze). Diese Datei wird nicht ins Repository übernommen.
+3. *Optional (Entwicklung):* `wlan_zugang.beispiel.h` nach **`wlan_zugang.h`** kopieren und SSID und Passwort
+   eintragen (nur 2,4-GHz-Netze). Diese Datei wird nicht ins Repository übernommen; sie gilt nur, solange keine
+   Zugangsdaten über die Seite `/wlan` gespeichert sind. Ohne sie startet die Waage im Einrichtungs-Hotspot
+   (siehe [WLAN einrichten](#wlan-einrichten)).
 4. `Waegezelle_Test.ino` öffnen, Board **„Raspberry Pi Pico W“** und unter *Werkzeuge → Flash Size*
    **„2MB (Sketch: 1MB, FS: 1MB)“** wählen, dann hochladen. Im Dateisystem liegen die Sitzungen; die
    gespeicherten Einstellungen bleiben beim Umstellen erhalten. Mit arduino-cli:
@@ -117,6 +119,7 @@ Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des
    ```
    # WLAN verbunden: http://192.168.x.x  bzw. http://waegezelle.local
    ```
+   Ohne Zugangsdaten erscheint stattdessen der Name des Einrichtungs-Hotspots.
 
 ## Bedienung
 
@@ -126,6 +129,7 @@ Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des
 |---|---|
 | `http://waegezelle.local/presse` | **Pressseite** (Produktion): Ablauf, Kraft-Weg-Diagramm, Kennwerte, Sitzungen |
 | `http://waegezelle.local/` | Messseite (Service): Gewicht, Diagramm, Statistik, Protokoll, Befehle |
+| `http://waegezelle.local/wlan` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Link „WLAN“ auf der Messseite in der Ansicht Einrichten) |
 
 Funktioniert `waegezelle.local` nicht, die IP-Adresse aus dem seriellen Monitor verwenden. Die Seiten liegen
 im Flash des Pico und brauchen kein Internet. Der Knopf „Hilfe“ öffnet [help.md](help.md) (englisch
@@ -164,6 +168,34 @@ Plateaufenster, Plateau-Gerade und einer Pressung mit Rissverdacht):
 
 **Empfohlene Grundeinstellung zum Wiegen:** 2000 SPS, Glättung 0,5 s, Statistik 2–5 s.
 
+### WLAN einrichten
+
+Die Zugangsdaten werden ohne neue Firmware eingestellt und liegen in `/wlan.bin` im Flash (bleiben bei
+Firmware-Updates erhalten).
+
+1. Hat die Waage keine Zugangsdaten, öffnet sie beim Einschalten das **offene WLAN `Waegezelle-XXXX`**
+   (XXXX = Ende der MAC-Adresse). Dasselbe passiert, wenn das eingestellte Netz seit dem Einschalten 2 Minuten
+   lang nicht erreichbar war, wenn beim Einschalten **START und STOPP gleichzeitig gedrückt** sind, oder mit
+   `wlan hotspot` bzw. dem Knopf „Hotspot öffnen“ auf der Seite `/wlan`.
+2. Handy oder Laptop mit `Waegezelle-XXXX` verbinden. Die Einrichtungsseite öffnet sich von selbst
+   (Anmeldeseite); sonst `http://192.168.42.1/wlan` aufrufen (die Adresse steht auch im seriellen Monitor).
+3. **Netze suchen**, Netz antippen, Passwort eingeben, optional einen Gerätenamen (z. B. `presse-2`, dann
+   `http://presse-2.local`; nötig, wenn mehrere Waagen im selben Netz sind), **Speichern und verbinden**.
+4. Steht die Verbindung, zeigt die Seite die neue Adresse und der Hotspot schließt nach 60 s. Danach das Handy
+   wieder mit dem eigenen WLAN verbinden. Klappt es nicht (Passwort falsch, Netz nicht gefunden), bleibt der
+   Hotspot offen und die Seite zeigt den Grund. Von Hand geöffnet (Tasten, `wlan hotspot`, Knopf) bleibt er
+   offen, bis neue Zugangsdaten gespeichert sind oder er geschlossen wird; bei bestehender Verbindung schließt
+   er spätestens nach 10 min ohne Gerät im Hotspot.
+
+Über den Hotspot ist **nur die WLAN-Seite** erreichbar, Mess- und Pressseite nicht (jede andere Adresse wird auf
+`/wlan` umgeleitet). Der Hotspot ist offen, also ohne Passwort: Solange er offen ist, kann jeder in Funkreichweite
+die Zugangsdaten ändern. Er läuft deshalb nur zur Einrichtung. Ändern lässt sich das Netz auch später im
+eingestellten Netz über `/wlan`; ist das neue Netz 2 Minuten lang nicht erreichbar, öffnet sich wieder der
+Hotspot. Über USB geht es ohne Hotspot: `wlan netz <SSID>`, `wlan pw <Passwort>`, `wlan ok`.
+
+Ein Verbindungsversuch hält Kern 0 bis zu einige Sekunden an. Er läuft daher nie, während der Antrieb fährt, und
+bei offenem Hotspot nur, solange kein Gerät mit dem Hotspot verbunden ist.
+
 ### Erste Schritte
 
 1. Gerät 15–30 Minuten warmlaufen lassen.
@@ -188,6 +220,9 @@ Im Eingabefeld der Weboberfläche oder im seriellen Monitor. `h` zeigt alle Befe
 | `nv [s] [sps …]` | Rauschvergleich mehrerer Datenraten |
 | `m <0..4>` | USB-Ausgabe: 0 aus, 1 lesbar, 2 CSV, 3 Arduino-Plotter, 4 binär |
 | `wlan [an\|aus]` | WLAN-Status bzw. ein-/ausschalten |
+| `wlan netz <SSID>` / `wlan pw <Passwort>` / `wlan name <name>` / `wlan ok` | WLAN-Zugangsdaten vorbereiten (Groß-/Kleinschreibung zählt, Leerzeichen erlaubt; `wlan pw` ohne Wert = offenes Netz) und mit `wlan ok` speichern und verbinden |
+| `wlan hotspot [aus]` | Einrichtungs-Hotspot öffnen bzw. schließen |
+| `wlan vergessen ja` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
 | `wd` / `wd test 0\|1` | Watchdog-Status / Kern 0 bzw. 1 zum Test aufhängen (löst Neustart aus) |
 | `enc` / `enc 0` / `enc aus` | Encoder-Test: Quadratur an GP10/GP11 mitzählen (1 Umdrehung = 4 × Strichzahl) / Zähler null / beenden |
 | `i` / `d` / `c` | Status / Register des ADS1256 / Selbstkalibrierung des ADC |
@@ -333,7 +368,7 @@ Der Programmcode liegt in `src/`; die Arduino IDE übersetzt diesen Ordner autom
 ```
 Waegezelle_Test/
 ├── Waegezelle_Test.ino        setup/loop (Kern 0) und setup1/loop1 (Kern 1)
-├── wlan_zugang.beispiel.h     Vorlage für wlan_zugang.h (WLAN-Zugangsdaten)
+├── wlan_zugang.beispiel.h     Vorlage für wlan_zugang.h (optionale WLAN-Vorgabe für die Entwicklung)
 ├── src/
 │   ├── konfig.h               Pins, Referenz, Nennlast, Grenzwerte
 │   ├── adc.*                  ADS1256-Objekt, Postfach Kern 0 → Kern 1, Init, Datenrate
@@ -344,7 +379,8 @@ Waegezelle_Test/
 │   ├── usb_ausgabe.*          Ausgabemodi lesbar/CSV/Plotter/binär, #CFG-Zeile
 │   ├── befehle.*              Befehle aus seriellem Monitor und Weboberfläche
 │   ├── motor.*                Antrieb auf Kern 0: Parameter, Sicherheitsprüfungen, Meldungen
-│   ├── einstellungen.*        Einstellungen im Flash (/einst.bin, Rückfall EEPROM): Tara, Faktor, Antrieb
+│   ├── einstellungen.*        Einstellungen im Flash (/einst.bin, Rückfall EEPROM): Tara, Faktor, Antrieb;
+│   │                          WLAN-Zugangsdaten (/wlan.bin)
 │   ├── meldung.*              Meldungen an USB und Web-Protokoll
 │   ├── pruefsumme.*           CRC-32 (Flash) und CRC-8 (Binärrahmen)
 │   ├── rahmen.h               USB-Binärrahmen (Modus 4)
@@ -357,11 +393,13 @@ Waegezelle_Test/
 │   │   ├── Antrieb.*          HB808C: PWM-Schritte, Rampen, Endpunkt-Kalibrierung, Kraftüberwachung
 │   │   └── SensorWaechter.h   Sensorfehler: Messwert übersteuert oder eingefroren
 │   └── web/
-│       ├── wlan.*             WLAN-Verbindung, mDNS
+│       ├── wlan.*             WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wlan'
+│       ├── wlan_web.cpp       Routen der WLAN-Seite, Umleitung der Hotspot-Anfragen
 │       ├── webserver.*        HTTP-Routen, JSON für /daten
 │       ├── presse_web.cpp     Routen der Pressseite, Sitzungen, Export
 │       ├── livedaten.*        Diagrammpunkte und Live-Statistik
-│       └── seiten/            webui.h (Messseite), presse.h (Pressseite), webstil.h, sprache.h (DE/EN)
+│       └── seiten/            webui.h (Messseite), presse.h (Pressseite), wlan_seite.h (WLAN), webstil.h,
+│                              sprache.h (DE/EN)
 ├── tools/waegezelle_plot.py   PC-Programm für Live-Anzeige und Aufzeichnung über USB
 ├── tools/motortest/          eigener Sketch nur für den Antrieb (Fehlersuche, OHNE Kraftüberwachung;
 │                             Befehle über seriellen Monitor/Plotter, 'h' = Hilfe)
@@ -407,8 +445,12 @@ Gramm = (Counts − tara) / faktor
 | `GET /sitzung/export?id=&f=csv\|json` | Export zum Herunterladen |
 | `POST /sitzung` mit `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | Sitzungen verwalten, `presse_loeschen` mit `id` und `nr` löscht eine Pressung (Kopfzeile `X-Waegezelle: 1`) |
 | `POST /zeit` mit `t=<unix>&tz=<min>` | Uhrzeit vom Browser (Kopfzeile `X-Waegezelle: 1`) |
+| `GET /wlan` | WLAN-Seite; über den Einrichtungs-Hotspot die einzige Seite (alles andere: Umleitung 302 dorthin) |
+| `GET /wlan/status` | JSON: Hotspot (`hs`, `hsssid`, `hsip`, `aus` = s bis zum Schließen), Verbindung (`verb`, `ssid`, `ip`, `name`, `rssi`), `fehler` (1 Netz nicht gefunden, 2 Passwort falsch, 3 fehlgeschlagen). Das Passwort wird nie gesendet. |
+| `GET /wlan/netze` | JSON: Ergebnis der Netzsuche, `[ssid, rssi, offen]` je Netz (`{"such":1}`, solange sie läuft) |
+| `POST /wlan` mit `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | Netzsuche starten, Zugangsdaten speichern (`ssid`, `pw` – fehlt es, bleibt das bisherige –, `name`), Hotspot öffnen/schließen, Zugangsdaten löschen (Kopfzeile `X-Waegezelle: 1`) |
 
-Schreibende Anfragen (`POST /cmd`, `/sitzung`, `/zeit`) müssen die Kopfzeile `X-Waegezelle: 1` mitschicken, sonst
+Schreibende Anfragen (`POST /cmd`, `/sitzung`, `/zeit`, `/wlan`) müssen die Kopfzeile `X-Waegezelle: 1` mitschicken, sonst
 antwortet der Pico mit 403. Ein Browser setzt eine solche Kopfzeile für eine fremde Webseite nur nach einer
 CORS-Vorabfrage, die der Pico nie erlaubt. So kann keine andere Webseite (Link, Bild, Formular) einen Befehl oder
 eine Fahrt auslösen. Von der Kommandozeile:
@@ -424,6 +466,9 @@ curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
   Browser, nicht vor Programmen im Netz. Die Presse daher nur in einem eigenen, vertrauenswürdigen WLAN betreiben.
 - Beim Speichern (`s`) und bei Ratenwechseln gehen kurz Messwerte verloren; sie werden gezählt.
 - `wlan aus` lässt sich nur über USB rückgängig machen.
+- Der **Einrichtungs-Hotspot ist offen** (ohne Passwort) und nur zur Einrichtung gedacht; darüber ist nur die
+  WLAN-Seite erreichbar. Wer in Funkreichweite ist, während er offen ist, kann die Zugangsdaten ändern. Das
+  WLAN-Passwort steht im Klartext im Flash des Pico.
 - **Watchdog:** Hängt Kern 0 länger als 8 s, startet der Pico neu. Kern 1 meldet sich ständig mit einem
   Herzschlag; bleibt er länger als 1 s aus, sperrt Kern 0 sofort die Schrittimpulse und startet neu. Nach so einem
   Neustart steht eine Warnung im Protokoll, `wd` zeigt den Grund. Ungespeicherte Tara/Kalibrierung geht dabei verloren.

@@ -36,6 +36,19 @@ in the left menu). The log and the Pico's messages stay German; commands are Ger
 4. If not done yet: [calibrate](#calibration) once.
 5. Save with `s`. Tare, factor, smoothing, data rate and output mode are saved.
 
+### WLAN setup
+
+Without a saved network the scale opens the open WLAN **`Waegezelle-XXXX`**. Connect to it and the setup page
+opens by itself (otherwise `http://192.168.42.1/wlan`): **Search networks**, choose a network, enter the password,
+**Save and connect**. Once connected, the hotspot closes after 60 s; the scale is then reachable at
+`http://waegezelle.local` (or the device name you set).
+
+- **Change network:** measurement page, Setup view, link **WLAN** (page `/wlan`).
+- **Force the hotspot**, e.g. when the old network is gone: hold START and STOPP while switching on. If the
+  configured network is not reachable 2 minutes after power-on, it also opens by itself.
+- Only the WLAN page is reachable through the hotspot. It has no password – only leave it open for setup.
+- 2.4 GHz networks only. Several scales on the same network need different device names.
+
 ---
 
 ## Signal path
@@ -534,6 +547,9 @@ Commands and the firmware's answers are German; the English meaning of the Germa
 | `sit pl <no> ja` | delete press `<no>` of the active session (the number is not reused) |
 | `enc` | encoder test: counts EA/EB on GP10/GP11. Turn the shaft by hand exactly 1 revolution: counts = 4 × line count. During `mot s <n>`, "Zaehlschritte/Motorschritt" (counts per motor step) shows whether encoder and driver setting match. `enc 0` = zero the counter, `enc aus` = stop |
 | `wlan [an\|aus]` | WLAN status or switch on/off (on again only over USB) |
+| `wlan netz <SSID>`, `wlan pw <password>`, `wlan name <name>`, `wlan ok` | set WLAN credentials over USB (`netz` = network): prepare, then save and connect with `wlan ok` (case-sensitive) |
+| `wlan hotspot [aus]` | open or close (`aus`) the setup hotspot |
+| `wlan vergessen ja` | delete ("forget") the WLAN credentials, open the hotspot |
 | `wd` | watchdog status, reason for the last restart and highest stack usage of both cores (`wd test 0\|1` hangs a core for a test and triggers a restart) |
 | `c` | ADC self-calibration (offset and gain) |
 | `d` | show ADS1256 registers |

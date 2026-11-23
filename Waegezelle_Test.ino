@@ -35,7 +35,9 @@
  * Bedienung:
  *   - Serieller Monitor, Zeilenende "Neue Zeile". Befehl "h" zeigt die Hilfe.
  *   - Weboberfläche: http://waegezelle.local oder die IP aus dem seriellen Monitor.
- *     WLAN-Zugangsdaten in wlan_zugang.h eintragen (Vorlage: wlan_zugang.beispiel.h).
+ *     WLAN einrichten: ohne Zugangsdaten öffnet die Waage den Hotspot "Waegezelle-XXXX" mit der
+ *     Seite /wlan (auch: START + STOPP beim Einschalten gedrückt halten). Für die Entwicklung
+ *     optional Vorgabewerte in wlan_zugang.h (Vorlage: wlan_zugang.beispiel.h).
  *   - Live-Anzeige über USB: tools/waegezelle_plot.py (schaltet Binärmodus ein).
  *   Datenformate (USB und HTTP): siehe README.md.
  */
@@ -86,8 +88,15 @@ void setup() {
   adcStarten(antrieb::messwertIsr);
   antriebSenden(antrieb::BefehlTyp::PARAM, 0);
 
+  // START und STOPP beim Einschalten gedrückt (Taster gegen GND) -> WLAN-Einrichtungs-Hotspot.
+  // Pull-ups wie in antrieb::init() (gleiche Einstellung, falls Kern 1 noch nicht so weit ist).
+  pinMode(PIN_TASTE_START, INPUT_PULLUP);
+  pinMode(PIN_TASTE_STOPP, INPUT_PULLUP);
+  delay(2);
+  const bool wlanEinrichten = !digitalRead(PIN_TASTE_START) && !digitalRead(PIN_TASTE_STOPP);
+
   webserverStarten();
-  wlanStarten();
+  wlanStarten(wlanEinrichten);
 
   watchdogStarten();               // ab hier: Neustart, wenn ein Kern hängt
 

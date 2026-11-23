@@ -60,6 +60,11 @@ static void zeigeHilfe() {
   meld.println(F("#      enc [0|aus]        Encoder-Test: EA+/EB+ ueber Teiler an GP10/GP11 mitzaehlen"));
   meld.println(F("#      wlan [an|aus]      WLAN-Status bzw. ein-/ausschalten"));
   meld.println(F("#                         ('wlan aus' fuer Rauschmessungen ohne Funk; danach nur per USB wieder an)"));
+  meld.println(F("#      wlan netz <SSID>   WLAN-Zugangsdaten vorbereiten (Gross-/Kleinschreibung zaehlt) ..."));
+  meld.println(F("#      wlan pw <Passwort> ... Passwort (leer = offenes Netz), 'wlan name <name>' = Geraetename"));
+  meld.println(F("#      wlan ok            ... speichern und verbinden (sonst Webseite /wlan bzw. Hotspot)"));
+  meld.println(F("#      wlan hotspot [aus] Einrichtungs-Hotspot oeffnen/schliessen (auch: START+STOPP beim Einschalten)"));
+  meld.println(F("#      wlan vergessen ja  WLAN-Zugangsdaten loeschen, Hotspot oeffnen"));
   meld.println(F("#      wd                 Watchdog-Status, Grund des letzten Neustarts, Stapelbelegung"));
   meld.println(F("#      wd test 0|1        Kern 0 bzw. 1 absichtlich aufhaengen (Watchdog pruefen, loest Neustart aus)"));
   meld.println(F("# Ablauf: Zelle entlasten -> 't' -> Gewicht auflegen -> 'k 5000' -> 's'"));
@@ -135,6 +140,12 @@ static void zeigeRaten() {
 }
 
 void verarbeiteBefehl(char *text) {
+  // 'wlan ...' vor der Umwandlung in Kleinbuchstaben: SSID und Passwort unterscheiden sie
+  while (*text == ' ' || *text == '\t') text++;
+  if (strncasecmp(text, "wlan", 4) == 0 && (text[4] == ' ' || text[4] == '\t' || text[4] == '\0')) {
+    wlanBefehl(text + 4);
+    return;
+  }
   // Kleinbuchstaben; deutsches Dezimalkomma in Punkt umwandeln
   for (char *p = text; *p; p++) {
     if (*p == ',') *p = '.';
@@ -181,16 +192,6 @@ void verarbeiteBefehl(char *text) {
       return;
     }
     setzeModus((uint8_t)m);
-    return;
-  }
-  if (strcmp(cmd, "wlan") == 0) {
-    if (a1 && strcmp(a1, "aus") == 0) {
-      wlanAusschalten();           // nicht sofort: der Befehl kann aus einem laufenden HTTP-Aufruf kommen
-    } else if (a1 && strcmp(a1, "an") == 0) {
-      wlanEinschalten();
-    } else {
-      wlanInfo();
-    }
     return;
   }
   if (strcmp(cmd, "sim") == 0) {

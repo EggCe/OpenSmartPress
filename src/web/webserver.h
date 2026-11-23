@@ -7,8 +7,9 @@
  *                   Parameter p/l = ab Punkt/Log-Position
  *   POST /cmd       Parameter c = Befehl (wie im seriellen Monitor)
  *   Pressseite und Sitzungen: siehe presse_web.cpp
+ *   WLAN-Einrichtung (/wlan ...): siehe wlan_web.cpp
  *
- * Schreibende Anfragen (POST /cmd, /sitzung, /zeit) brauchen die Kopfzeile
+ * Schreibende Anfragen (POST /cmd, /sitzung, /zeit, /wlan) brauchen die Kopfzeile
  * "X-Waegezelle: 1" (webSchreibenErlaubt). Eine fremde Webseite kann sie im Browser
  * nicht ohne CORS-Vorabfrage setzen, die der Pico nie beantwortet - so löst kein
  * Link und kein Formular einer anderen Seite eine Fahrt aus (CSRF). Das ist KEIN
@@ -29,5 +30,6 @@ void jsonZeichen(char c);                                // ein Zeichen in einem
 void jsonFlush();
 void jsonEnde();
 void presseWebRouten();                                  // presse_web.cpp
+void wlanWebRouten();                                    // wlan_web.cpp
 bool webSchreibenErlaubt();                              // false: 403 schon gesendet
 bool webSeiteGesperrt();                                 // true: Antrieb läuft, kurze Warteseite (503) schon gesendet

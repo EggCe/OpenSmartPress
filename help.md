@@ -32,6 +32,19 @@ ADS1256 mit PGA 64. Verdrahtung, Datenformate und Dateiaufbau stehen in der [REA
 4. Falls noch nicht geschehen: einmal [kalibrieren](#kalibrieren).
 5. Mit `s` speichern. Gespeichert werden Tara, Faktor, Glättung, Datenrate und Ausgabemodus.
 
+### WLAN einrichten
+
+Ohne gespeichertes Netz öffnet die Waage das offene WLAN **`Waegezelle-XXXX`**. Damit verbinden, die
+Einrichtungsseite öffnet sich von selbst (sonst `http://192.168.42.1/wlan`): **Netze suchen**, Netz wählen,
+Passwort eingeben, **Speichern und verbinden**. Steht die Verbindung, schließt der Hotspot nach 60 s; die Waage ist
+dann unter `http://waegezelle.local` (bzw. dem eingestellten Gerätenamen) erreichbar.
+
+- **Netz wechseln:** Messseite, Ansicht Einrichten, Link **WLAN** (Seite `/wlan`).
+- **Hotspot erzwingen**, z. B. wenn das alte Netz nicht mehr da ist: beim Einschalten START und STOPP gedrückt
+  halten. Ist das eingestellte Netz 2 Minuten nach dem Einschalten nicht erreichbar, öffnet er sich auch von selbst.
+- Über den Hotspot ist nur die WLAN-Seite erreichbar. Er hat kein Passwort – nur zur Einrichtung offen lassen.
+- Nur 2,4-GHz-Netze. Mehrere Waagen im selben Netz brauchen verschiedene Gerätenamen.
+
 ---
 
 ## Signalweg
@@ -526,6 +539,9 @@ Eingabe im Feld unter dem Protokoll oder im seriellen Monitor (Zeilenende „Neu
 | `sit pl <Nr> ja` | Pressung `<Nr>` der aktiven Sitzung löschen (Nummer wird nicht neu vergeben) |
 | `enc` | Encoder-Test: zählt EA/EB an GP10/GP11 mit. Welle von Hand genau 1 Umdrehung drehen: Zählschritte = 4 × Strichzahl. Bei `mot s <n>` zeigt „Zählschritte/Motorschritt“, ob Encoder und Treibereinstellung zusammenpassen. `enc 0` = Zähler null, `enc aus` = beenden |
 | `wlan [an\|aus]` | WLAN-Status bzw. ein-/ausschalten (wieder an nur über USB) |
+| `wlan netz <SSID>`, `wlan pw <Passwort>`, `wlan name <name>`, `wlan ok` | WLAN-Zugangsdaten über USB setzen: vorbereiten, dann mit `wlan ok` speichern und verbinden (Groß-/Kleinschreibung zählt) |
+| `wlan hotspot [aus]` | Einrichtungs-Hotspot öffnen bzw. schließen |
+| `wlan vergessen ja` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
 | `wd` | Watchdog-Status, Grund des letzten Neustarts und höchste Stapelbelegung beider Kerne (`wd test 0\|1` hängt einen Kern zum Test auf und löst einen Neustart aus) |
 | `c` | Selbstkalibrierung des ADC (Offset und Verstärkung) |
 | `d` | Register des ADS1256 anzeigen |

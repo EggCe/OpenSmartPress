@@ -218,3 +218,57 @@ bool speichereEinstellungen() {
   messTimeoutNeustart();
   return ok;
 }
+
+// ===========================================================================
+// WLAN-Zugangsdaten (/wlan.bin)
+// ===========================================================================
+static constexpr uint32_t WLAN_MAGIC = 0x314E4C57UL;   // "WLN1"
+static const char *const WLAN_DATEI     = "/wlan.bin";
+static const char *const WLAN_DATEI_NEU = "/wlan.neu";
+
+static bool wlanDateiLesen(const char *pfad, WlanZugang &z) {
+  File f = LittleFS.open(pfad, "r");
+  if (!f) return false;
+  WlanZugang t;
+  const bool gelesen = f.read((uint8_t *)&t, sizeof(t)) == sizeof(t);
+  f.close();
+  if (!gelesen || t.magic != WLAN_MAGIC || t.crc != crc32((const uint8_t *)&t, sizeof(t) - sizeof(t.crc))) return false;
+  t.ssid[WLAN_SSID_MAX] = '\0';                         // Zeichenketten sicher abschließen
+  t.passwort[WLAN_PASSWORT_MAX] = '\0';
+  t.name[WLAN_NAME_MAX] = '\0';
+  z = t;
+  return true;
+}
+
+bool wlanZugangLaden(WlanZugang &z) {
+  return dateisystemOk() && (wlanDateiLesen(WLAN_DATEI, z) || wlanDateiLesen(WLAN_DATEI_NEU, z));
+}
+
+bool wlanZugangSpeichern(WlanZugang &z) {
+  if (antrieb::beschaeftigt() || !dateisystemOk()) return false;   // Flash schreiben hält Kern 1 an
+  z.magic = WLAN_MAGIC;
+  z.crc = crc32((const uint8_t *)&z, sizeof(z) - sizeof(z.crc));
+  bool ok = false;
+  File f = LittleFS.open(WLAN_DATEI_NEU, "w");
+  if (f) {
+    const bool geschrieben = f.write((const uint8_t *)&z, sizeof(z)) == sizeof(z);
+    f.close();
+    WlanZugang probe;
+    ok = geschrieben && wlanDateiLesen(WLAN_DATEI_NEU, probe) && memcmp(&probe, &z, sizeof(z)) == 0 &&
+         LittleFS.rename(WLAN_DATEI_NEU, WLAN_DATEI);
+  }
+  watchdogWarten();                // Kern 1 war während des Schreibens angehalten
+  messTimeoutNeustart();
+  return ok;
+}
+
+bool wlanZugangLoeschen() {
+  if (antrieb::beschaeftigt()) return false;
+  if (dateisystemOk()) {
+    LittleFS.remove(WLAN_DATEI_NEU);
+    LittleFS.remove(WLAN_DATEI);
+  }
+  watchdogWarten();
+  messTimeoutNeustart();
+  return true;
+}

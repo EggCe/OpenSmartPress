@@ -39,8 +39,8 @@ translation (see "Bilingual docs and UI" above).
 - Core: "Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower **6.3.2**, board "Raspberry Pi Pico W", Flash Size
   **"2MB (Sketch: 1MB, FS: 1MB)"** (LittleFS holds the sessions; the EEPROM sector is the same in every partition option).
   No extra libraries.
-- `wlan_zugang.h` (git-ignored, sketch root) must exist; copy from `wlan_zugang.beispiel.h`. Only `src/web/wlan.cpp`
-  includes it.
+- `wlan_zugang.h` (git-ignored, sketch root) is optional (`__has_include`): development defaults used while no
+  `/wlan.bin` exists. Only `src/web/wlan.cpp` includes it; CI builds without it (product configuration).
 - Compile check (arduino-cli is installed at `~/bin/arduino-cli`, core already installed):
   ```
   ~/bin/arduino-cli compile --fqbn rp2040:rp2040:rpipicow:flash=2097152_1048576 --warnings all .
@@ -139,6 +139,15 @@ translation (see "Bilingual docs and UI" above).
   (`watchdogHerzschlag()` in `loop1()`) keeps changing; a core-1 stall > 1 s triggers `antrieb::notHalt()` and an
   immediate reboot. Any new code where core 0 intentionally waits on core 1, or where core 1 is paused (flash writes),
   must call `watchdogWarten()`. Nothing on core 0 may block longer than 8 s, nothing in `loop1()` longer than 1 s.
+- **WLAN setup** (`src/web/wlan.*`, `wlan_web.cpp`, page `seiten/wlan_seite.h`): credentials in `/wlan.bin`
+  (`WlanZugang`, 128 B, `"WLN1"`, saved immediately via `wlanZugangSpeichern()` in `einstellungen.cpp`). Without
+  credentials, after 2 min without connection since boot/change, with START+STOPP held at boot, or `wlan hotspot`,
+  an open AP `Waegezelle-XXXX` + `DNSServer` runs (AP_STA). A request hook (`server.addHook`) redirects every
+  hotspot request except `/wlan*`, `/stil.css`, `/sprache.js` to `/wlan`. arduino-pico's `WiFi.beginNoBlock()`
+  actually blocks until the join finishes: timeout is set to 3 s, attempts never run while `antrieb::beschaeftigt()`
+  and, with the AP open, only without AP clients. Call `WiFi.mode(WIFI_AP_STA)` before `begin` while the AP runs
+  (in mode `WIFI_AP` arduino-pico would restart the AP with the STA SSID). `wlan ...` commands are dispatched in
+  `verarbeiteBefehl()` before lowercasing (SSID/password are case-sensitive).
 - Web pages are C++ raw string literals in `src/web/seiten/`. The browser polls `GET /daten?p=&l=` (JSON built with
   `jsonf` in `src/web/webserver.cpp`) and converts counts → grams/µV itself from `cfg`. No authentication, but every
   state-changing route must be POST and start with `if (!webSchreibenErlaubt()) return;` (requires header

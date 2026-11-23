@@ -12,6 +12,9 @@
  *
  * Layout ändern: Größe über die reservierten Bytes halten (static_assert) oder die
  * Version erhöhen. Passt Magic, Version oder CRC nicht, gelten die Standardwerte.
+ *
+ * WLAN-Zugangsdaten liegen getrennt davon in /wlan.bin (128 Byte, Magic "WLN1", nur LittleFS,
+ * gleiches Speicherverfahren über /wlan.neu). Sie werden sofort gespeichert, nicht erst mit 's'.
  */
 #pragma once
 
@@ -74,6 +77,19 @@ struct PresseEinst {
 };
 static_assert(sizeof(PresseEinst) == 32, "PresseEinst muss 32 Byte gross sein");
 
+// WLAN-Zugangsdaten (/wlan.bin, 128 Byte). Leere SSID = keine Zugangsdaten -> Einrichtungs-Hotspot.
+constexpr size_t WLAN_SSID_MAX     = 32;   // ohne Nullbyte
+constexpr size_t WLAN_PASSWORT_MAX = 63;   // WPA2: 8..63 Zeichen, leer = offenes Netz
+constexpr size_t WLAN_NAME_MAX     = 22;   // Gerätename (mDNS): a-z, 0-9, '-'
+struct WlanZugang {
+  uint32_t magic;
+  char     ssid[WLAN_SSID_MAX + 1];
+  char     passwort[WLAN_PASSWORT_MAX + 1];
+  char     name[WLAN_NAME_MAX + 1];
+  uint32_t crc;                     // 4 + 33 + 64 + 23 + 4 = 128 Byte, keine Füllbytes
+};
+static_assert(sizeof(WlanZugang) == 128, "WlanZugang muss 128 Byte gross sein");
+
 extern Einstellungen cfg;
 extern MotorEinst    mot;
 extern PresseEinst   pres;
@@ -83,3 +99,6 @@ void motorStandard();
 void presseStandard();
 void einstellungenStarten();        // nach sitzungenStarten(): Blöcke laden bzw. Standardwerte, melden
 bool speichereEinstellungen();      // alle Blöcke mit CRC schreiben
+bool wlanZugangLaden(WlanZugang &z);              // false: keine gültige /wlan.bin (z unverändert)
+bool wlanZugangSpeichern(WlanZugang &z);          // setzt magic/crc; false im Antriebslauf oder ohne Dateisystem
+bool wlanZugangLoeschen();                        // /wlan.bin entfernen (false im Antriebslauf)
