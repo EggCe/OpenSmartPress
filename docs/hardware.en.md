@@ -2,10 +2,37 @@
 
 **English** · [Deutsch](hardware.md)
 
-Contents: load cell, drive (HB808C driver), linear module with ball screw.
+Contents: microcontroller (Pico 2 W), load cell, drive (HB808C driver), linear module with ball screw.
 
 Technical data of the installed parts for reference (also as context for AI assistants). Wiring, pins and
 operation are in `README.en.md`, the limits in the code in `src/konfig.h`.
+
+## Microcontroller: Raspberry Pi Pico 2 W (RP2350)
+
+| Parameter | Value |
+|---|---|
+| Processor | RP2350A, 2 × Arm Cortex-M33, 150 MHz (firmware only with ARM, not RISC-V) |
+| Arithmetic | hardware divide instruction, FPU for `float` (single precision); `double` and 64-bit division in software |
+| RAM | 520 KB SRAM |
+| Flash | 4 MB QSPI; split into 2 MB program and 2 MB file system (sessions, settings) |
+| WLAN | Infineon CYW43439, 2.4 GHz only (same as Pico W) |
+| GPIO | 3.3 V logic, default drive strength 4 mA, adjustable up to 12 mA |
+| Watchdog | max. approx. 16.7 s (firmware: 8 s) |
+| Pinout | same as Pico W (GP23/24/25/29 used internally for the WLAN chip) |
+
+Consequences for the firmware:
+
+- **Erratum RP2350-E9 (stepping A2):** a GPIO input with the internal pull-down enabled can get stuck at about 2 V
+  after a HIGH level (the input's leakage current is larger than the pull-down current). Fix according to the
+  datasheet: an external pull-down ≤ 8.2 kΩ, or don't use the input with a pull-down. The firmware therefore uses no
+  internal pull-downs: the encoder inputs (`enc`, GP10/GP11) are pulled to GND by the divider's 20 kΩ resistor
+  (together with the 10 kΩ resistor on an encoder driving LOW ≈ 6.7 kΩ). Push-buttons and ALM use pull-ups (not
+  affected), DRDY and MISO are driven by the ADS1256. `i` shows the stepping ("Prozessor: RP2350 A2"); whether newer
+  steppings are affected is listed in the datasheet's errata.
+- Code that runs from interrupts must be in RAM. On the RP2350 (48 GPIOs) `gpio_get()` branches and is no longer
+  inlined; the DRDY interrupt therefore reads the pin directly from `sio_hw->gpio_in`. `tools/ram_pruefen.py` checks
+  this after every build (also in CI).
+- Clock dividers: PWM clock 150 MHz / 150 = 1 MHz (integer), SPI clock for the ADS1256 1.875 MHz (≤ 1.92 MHz).
 
 ## Load cell
 
@@ -79,7 +106,7 @@ Consequences for the firmware:
 
 - With the MOSFET level shifter the current of the optocoupler LED (approx. 7–16 mA, at 5 V rather at the low end)
   flows through the MOSFET into the Pico pin. The firmware therefore sets GP2/GP3/GP4 to 12 mA drive strength in
-  `antrieb::init()` (RP2040 default: 4 mA).
+  `antrieb::init()` (RP2350 default: 4 mA).
 - `schritteProMm` (`mp spmm`) = ppr set on the driver / spindle pitch, e.g. 1600 ppr / 5 mm = 320 steps/mm
   (set: 4000 ppr → 800 steps/mm, see below).
 - Step frequency = speed × `schritteProMm`; must stay below 200 kHz (at 320 steps/mm and

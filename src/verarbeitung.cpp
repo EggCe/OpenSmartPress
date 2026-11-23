@@ -56,7 +56,7 @@ static void ueberwachung(int32_t roh) {
   if (neu > warnStufe) sofort = true;
   if (neu == 0 && warnStufe > 0) meld.println(F("# Last wieder unter 100 % Nennlast."));
   if (neu != warnStufe) {
-    // Pico W: LED hängt am WLAN-Chip, Schalten ist langsam -> nur bei Zustandswechsel
+    // Pico 2 W: LED hängt am WLAN-Chip, Schalten ist langsam -> nur bei Zustandswechsel
     digitalWrite(LED_BUILTIN, neu > 0 ? HIGH : LOW);
     warnStufe = neu;
   }

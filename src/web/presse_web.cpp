@@ -26,7 +26,7 @@
 #include "../sitzungen.h"
 #include "../verarbeitung.h"
 #include "../watchdog.h"
-#include "seiten/presse.h"
+#include "seiten/gz/presse_gz.h"   // gzip-Fassung von seiten/presse.h (tools/seiten_packen.py)
 
 static WebServer *srv = nullptr;
 
@@ -40,18 +40,14 @@ static uint16_t argId(const char *name) {
   return srv->hasArg(name) ? (uint16_t)strtoul(srv->arg(name).c_str(), nullptr, 10) : 0;
 }
 
-// Bei langen Antworten: Watchdog bedienen und Messwerte abholen (ADC-Ringpuffer reicht ca. 2 s)
-static void hintergrund() {
-  watchdogFuettern();
-  messwerteAbholen();
-}
+// Bei langen Antworten: Watchdog bedienen, Messwerte und Pressaufzeichnung abholen (webserver.cpp)
+static void hintergrund() { webHintergrund(); }
 
 // ===========================================================================
 // Seite und Status
 // ===========================================================================
 static void webPresseSeite() {
-  if (webSeiteGesperrt()) return;                       // nicht während einer Pressung (siehe webserver.cpp)
-  srv->send_P(200, "text/html; charset=utf-8", PRESSE_HTML);
+  webSeiteSenden("text/html; charset=utf-8", PRESSE_HTML_GZ, PRESSE_HTML_GZ_LAENGE);
 }
 
 static void webPresseStatus() {
@@ -121,6 +117,7 @@ static void webPresseStatus() {
   for (uint32_t i = ab; i < n; i++) {
     if (p[i].kraft == PUNKT_LEER) jsonf("%snull", i == ab ? "" : ",");
     else jsonf("%s%d", i == ab ? "" : ",", (int)p[i].kraft);
+    if ((i & 255) == 255) hintergrund();                  // bis 1984 Punkte: zwischendurch Puffer leeren
   }
   jsonf("]},");
 

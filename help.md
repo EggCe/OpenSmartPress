@@ -89,9 +89,9 @@ Auf beiden Seiten gilt:
   (gelb = Hinweis, rot = Fehler). Fehlermeldungen des Pico erscheinen dort immer. Alles steht weiterhin im Protokoll.
 - **Keine Verbindung** – Antwortet der Pico länger als etwa 1 s nicht, erscheint oben ein roter Balken und alle
   Befehlsknöpfe außer STOPP sind gesperrt, bis die Verbindung wieder steht.
-- **Kein Neuladen während der Fahrt** – Während der Antrieb fährt, fragt der Browser vor dem Neuladen oder Verlassen
-  der Seite nach; der Pico liefert dann nur eine kurze Warteseite, die sich nach dem Ende von selbst neu lädt.
-  (Das Senden der ganzen Seite würde den Pico so lange aufhalten, dass Messwerte der Pressung verloren gingen.)
+- **Neuladen während der Fahrt** – Beide Seiten lassen sich jederzeit laden, auch während einer Pressung (die
+  Pico-Kurve bleibt vollständig). Nur die Pressseite fragt vor dem Neuladen oder Verlassen nach, solange der Antrieb
+  fährt, weil die Rohdaten der laufenden Pressung im Browser sonst unvollständig bleiben.
 - **Sprache** – **DE / EN** schaltet die Oberfläche sofort und ohne Neuladen um (also auch während einer Pressung).
   Zahlen, Datum und die CSV-Exporte des Browsers folgen der Sprache. Protokoll und Meldungen des Pico bleiben deutsch.
 - Über unterstrichene Begriffe (z. B. Kennwerte) fahren zeigt eine kurze Erklärung.
@@ -393,7 +393,7 @@ Die Kennwerte oben rechnet der Pico immer exakt aus **allen** Messwerten. Für d
 
 | Quelle | Auflösung | Wo gespeichert |
 |---|---|---|
-| Pico-Kurve | höchstens 960 Wegabschnitte über den Pressweg (Anfahrpunkt bis Endpunkt, höchstens 45 mm, Standard 5 mm), Kraft je Abschnitt gemittelt, 0,02 N Stufen. Beispiel: 5 mm Pressweg bei 320 Schritten/mm → 2 Schritte = 6,25 µm je Punkt. | Flash des Pico (immer) |
+| Pico-Kurve | höchstens 1984 Wegabschnitte über den Pressweg (Anfahrpunkt bis Endpunkt, höchstens 45 mm, Standard 5 mm), Kraft je Abschnitt gemittelt, 0,02 N Stufen. Beispiel: 5 mm Pressweg bei 320 Schritten/mm → 1 Schritt = 3,125 µm je Punkt. | Flash des Pico (immer) |
 | Rohdaten | **jeder einzelne Messwert** mit Zeit (4 µs), Position (1 Motorschritt) und Kraft (1 Count ≈ 0,001 N), inklusive Haltezeit. Die Kurve hat einen Punkt je Motorschritt (z. B. 1/320 mm = 3,1 µm). | im Browser (IndexedDB) |
 
 Feiner als ein Motorschritt geht es nicht, weil der Pico nur die ausgegebenen Schritte kennt (der Encoder bleibt im
@@ -403,7 +403,7 @@ Treiber). Die Kraft ist durch das Rauschen begrenzt (σ ≈ 0,066 N je Einzelwer
 #### Rohdaten im Browser
 
 Solange die Pressseite offen ist, holt der Browser während der Pressung alle 100 ms die neuen Messwerte vom Pico
-(Puffer im Pico: 4096 Werte, also etwa 2 s bei 2000 SPS). Nach dem Speichern legt er sie unter Sitzung und
+(Puffer im Pico: 16384 Werte, also etwa 8 s bei 2000 SPS). Nach dem Speichern legt er sie unter Sitzung und
 Pressnummer in der IndexedDB ab. Der Pico rechnet dafür nichts zusätzlich, die Kurve aus jedem Motorschritt, die
 Auswertung und der Export laufen im Browser.
 
@@ -448,9 +448,9 @@ Gepresst und aufgezeichnet wird ab „Pressen ab“ über dem kalibrierten Werkz
 (größter Hub, `PRESSWEG_MAX_MM` in `src/konfig.h`); darüber fährt der Antrieb mit der Anfahrgeschwindigkeit.
 
 `mp anfahrt <mm>` (0–45, Standard 5): ab so vielen mm über dem Werkzeug-Endpunkt wird mit Pressgeschwindigkeit
-gepresst; etwas höher als die Oberkante des Werkstücks wählen. Die 960 Punkte der Pico-Kurve verteilen sich auf
-diesen Weg: bei 5 mm höchstens 5,2 µm, bei 10 mm 10,4 µm, bei 20 mm 20,8 µm, bei 45 mm 46,9 µm Abstand – so knapp
-wie möglich einstellen. Die Rohdaten im Browser haben unabhängig davon einen Punkt je Motorschritt; ein langer
+gepresst; etwas höher als die Oberkante des Werkstücks wählen. Die 1984 Punkte der Pico-Kurve verteilen sich auf
+diesen Weg: bei 5 mm etwa 2,5 µm, bei 10 mm 5,0 µm, bei 20 mm 10,1 µm, bei 45 mm 22,7 µm Abstand (aufgerundet auf
+ganze Motorschritte) – so knapp wie möglich einstellen. Die Rohdaten im Browser haben unabhängig davon einen Punkt je Motorschritt; ein langer
 Pressweg dauert aber entsprechend länger (bei 1 mm/s eine Sekunde je mm).
 `mp vpress <mm/s>`: Pressgeschwindigkeit. `mp halt <ms>`: Haltezeit am Endpunkt.
 `mp vanfahrt <mm/s>` (0,1–50, Standard 3): Anfahrt von der Startposition bis zum Anfahrpunkt.

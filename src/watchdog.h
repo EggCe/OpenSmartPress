@@ -1,5 +1,5 @@
 /*
- * watchdog.h - Überwachung beider Kerne mit dem Hardware-Watchdog des RP2040
+ * watchdog.h - Überwachung beider Kerne mit dem Hardware-Watchdog des RP2350
  *
  * Kern 0: füttert den Hardware-Watchdog in loop(). Hängt Kern 0 länger als
  *         WATCHDOG_TIMEOUT_MS, startet der Chip neu.
@@ -20,7 +20,7 @@
 
 #include <Arduino.h>
 
-constexpr uint32_t WATCHDOG_TIMEOUT_MS = 8000;   // Kern 0 (RP2040: max. 8388 ms); länger als jede Warteschleife
+constexpr uint32_t WATCHDOG_TIMEOUT_MS = 8000;   // Kern 0 (RP2350: max. 16777 ms); länger als jede Warteschleife
 constexpr uint32_t KERN1_TIMEOUT_MS    = 1000;   // Kern 1 ohne Herzschlag (Flash schreiben dauert < 0,5 s)
 
 // ----- Kern 0 -----

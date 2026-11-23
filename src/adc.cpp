@@ -16,6 +16,7 @@
 
 static_assert(SensorWaechter::CLIP_GRENZE == ADS1256::CLIP_GRENZE,
               "Uebersteuerungsgrenze im SensorWaechter und im ADS1256-Treiber muss gleich sein");
+static_assert(PIN_ADS_DRDY < 32, "DRDY-Interrupt liest den Pin aus sio_hw->gpio_in (nur GPIO 0..31)");
 
 ADS1256 ads(SPI, PIN_ADS_CS, PIN_ADS_DRDY, PIN_ADS_PDWN, VREF_V, SPI_TAKT_HZ);
 bool    adsOk = false;

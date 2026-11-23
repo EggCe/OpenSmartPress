@@ -1,7 +1,7 @@
 /*
  * ADS1256.h - Treiber für den 24-Bit-Delta-Sigma-ADC ADS1256 (Texas Instruments)
  *
- * Zielplattform: Raspberry Pi Pico W / WH (RP2040) mit dem Arduino-Core von
+ * Zielplattform: Raspberry Pi Pico 2 W / WH (RP2350, ARM) mit dem Arduino-Core von
  * Earle Philhower (arduino-pico). Der Treiber enthält keine Anwendungslogik
  * (keine Tara, keine Kalibrierung, keine seriellen Ausgaben).
  *
@@ -82,7 +82,7 @@ public:
   static const int32_t FULLSCALE_NEG = -0x800000;
   static const int32_t CLIP_GRENZE   = FULLSCALE_POS - 8388;   // ca. 0,1 % unter Vollausschlag
 
-  // SCLK: max. fCLKIN/4 = 1,92 MHz. Der RP2040 rundet immer nach unten.
+  // SCLK: max. fCLKIN/4 = 1,92 MHz. Der RP2350 rundet immer nach unten.
   static const uint32_t SPI_TAKT_STANDARD = 1900000;
 
   // Ringpuffer für den Dauerbetrieb (Zweierpotenz!). 4096 Werte = 48 KB,

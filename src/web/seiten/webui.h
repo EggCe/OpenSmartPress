@@ -373,8 +373,6 @@ if(location.hash==="#kalibrieren")setTimeout(()=>$("kalOeffnen").click(),0);   /
 
 // ---------- Antrieb ----------
 document.addEventListener("keydown",e=>{if(e.key==="Escape")befehl("x");});   // Esc = STOPP
-// Während der Antrieb fährt nicht neu laden oder wegnavigieren (der Pico liefert dann nur eine Warteseite)
-window.addEventListener("beforeunload",e=>{if(online&&letzt&&letzt.mot&&letzt.mot.lauf){e.preventDefault();e.returnValue="";}});
 function motZeigen(){
   const m=letzt&&letzt.mot;if(!m)return;
   const z=TF(m.z);

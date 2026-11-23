@@ -36,7 +36,7 @@ void pressePfad(char *puf, size_t n, uint16_t id, uint32_t nr) {
 
 // Flash schreiben hält Kern 1 an: nur im Stillstand
 static bool schreibenErlaubt() {
-  if (!fsOk) { meld.println(F("# FEHLER: Dateisystem nicht verfuegbar (Flash-Aufteilung 'FS: 1MB' gewaehlt?).")); return false; }
+  if (!fsOk) { meld.println(F("# FEHLER: Dateisystem nicht verfuegbar (Flash-Aufteilung 'FS: 2MB' gewaehlt?).")); return false; }
   if (antrieb::beschaeftigt()) { meld.println(F("# Antrieb faehrt - Speichern erst im Stillstand.")); return false; }
   return true;
 }
@@ -128,7 +128,7 @@ bool sitzungenStarten() {
   fsOk = LittleFS.begin();         // formatiert beim ersten Start selbst
   nachSchreiben();
   if (!fsOk) {
-    meld.println(F("# FEHLER: Dateisystem (LittleFS) nicht verfuegbar - Flash-Aufteilung '2MB (Sketch: 1MB, FS: 1MB)' waehlen."));
+    meld.println(F("# FEHLER: Dateisystem (LittleFS) nicht verfuegbar - Flash-Aufteilung '4MB (Sketch: 2MB, FS: 2MB)' waehlen."));
     return false;
   }
   if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");

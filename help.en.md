@@ -94,9 +94,9 @@ On both pages:
   These messages come from the firmware and are German.
 - **No connection** – If the Pico does not answer for more than about 1 s, a red bar appears at the top and all
   command buttons except STOP are locked until the connection is back.
-- **No reload while moving** – While the drive is moving, the browser asks before reloading or leaving the page;
-  the Pico then only delivers a short wait page, which reloads by itself when the move has finished.
-  (Sending the whole page would hold up the Pico so long that samples of the press would be lost.)
+- **Reloading while moving** – Both pages can be loaded at any time, also during a press (the Pico curve stays
+  complete). Only the press page asks before reloading or leaving while the drive is moving, because the browser's
+  raw data of the running press would otherwise stay incomplete.
 - **Language** – **DE / EN** switches the interface language immediately, without a reload (so also during a
   press). Numbers, dates and the browser's CSV exports follow the language.
 - Hovering over underlined terms (e.g. indicators) shows a short explanation.
@@ -400,7 +400,7 @@ The Pico always calculates the indicators above exactly from **all** samples. Th
 
 | Source | Resolution | Where stored |
 |---|---|---|
-| Pico curve | at most 960 path segments over the press path (approach point to end point, at most 45 mm, default 5 mm), force averaged per segment, 0.02 N steps. Example: 5 mm press path at 320 steps/mm → 2 steps = 6.25 µm per point. | Pico flash (always) |
+| Pico curve | at most 1984 path segments over the press path (approach point to end point, at most 45 mm, default 5 mm), force averaged per segment, 0.02 N steps. Example: 5 mm press path at 320 steps/mm → 1 step = 3.125 µm per point. | Pico flash (always) |
 | Raw data | **every single sample** with time (4 µs), position (1 motor step) and force (1 count ≈ 0.001 N), including the hold time. The curve has one point per motor step (e.g. 1/320 mm = 3.1 µm). | in the browser (IndexedDB) |
 
 Finer than one motor step is not possible, because the Pico only knows the steps it outputs (the encoder stays in the
@@ -410,7 +410,7 @@ driver). The force is limited by noise (σ ≈ 0.066 N per single value at 2000 
 #### Raw data in the browser
 
 As long as the press page is open, the browser fetches the new samples from the Pico every 100 ms during the press
-(buffer in the Pico: 4096 values, i.e. about 2 s at 2000 SPS). After saving it stores them under session and
+(buffer in the Pico: 16384 values, i.e. about 8 s at 2000 SPS). After saving it stores them under session and
 press number in the IndexedDB. The Pico does no extra calculation for this; the curve from each motor step, the
 analysis and the export run in the browser.
 
@@ -455,9 +455,9 @@ Pressing and recording start at "Press from" above the calibrated tool end point
 stroke, `PRESSWEG_MAX_MM` in `src/konfig.h`); above that the drive moves at approach speed.
 
 `mp anfahrt <mm>` (0–45, default 5): from this many mm above the tool end point, pressing happens at press speed;
-choose slightly higher than the top edge of the workpiece. The 960 points of the Pico curve are spread over this
-path: at most 5.2 µm apart at 5 mm, 10.4 µm at 10 mm, 20.8 µm at 20 mm, 46.9 µm at 45 mm – set it as tightly as
-possible. The raw data in the browser has one point per motor step regardless; a long press path takes
+choose slightly higher than the top edge of the workpiece. The 1984 points of the Pico curve are spread over this
+path: about 2.5 µm apart at 5 mm, 5.0 µm at 10 mm, 10.1 µm at 20 mm, 22.7 µm at 45 mm (rounded up to whole motor
+steps) – set it as tightly as possible. The raw data in the browser has one point per motor step regardless; a long press path takes
 correspondingly longer (one second per mm at 1 mm/s).
 `mp vpress <mm/s>`: press speed. `mp halt <ms>`: hold time at the end point.
 `mp vanfahrt <mm/s>` (0.1–50, default 3): approach from the start position to the approach point.

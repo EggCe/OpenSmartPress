@@ -17,7 +17,7 @@
  * GET /presse/roh (Format in src/web/presse_web.cpp) und legt sie nach dem Speichern
  * in der IndexedDB ab ("roh": alle Proben, "kurve": Mittel je Motorschritt). Ist eine
  * passende Rohkurve vorhanden (gleiche Probenzahl), wird sie statt der Pico-Kurve
- * (<= 960 Abschnitte) für Auswahl, Auswertung und Rohdaten-CSV benutzt.
+ * (<= 1984 Abschnitte) für Auswahl, Auswertung und Rohdaten-CSV benutzt.
  *
  * Sprache: deutsche Texte stehen hier, /sprache.js (sprache.h) übersetzt sie ins Englische
  * (statischer Text beim Start, Texte aus dem Skript über T(), Firmware-Texte über TF()).
@@ -496,7 +496,7 @@ async function aktion(o){
 document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>befehl(b.dataset.c));
 $("start").onclick=()=>befehl("pr");
 document.addEventListener("keydown",e=>{if(e.key==="Escape")befehl("x");});
-// Während der Antrieb fährt nicht neu laden oder wegnavigieren (der Pico liefert dann ohnehin nur eine Warteseite)
+// Während der Antrieb fährt vor dem Neuladen/Wegnavigieren nachfragen: die Rohdaten der Pressung im Browser blieben unvollständig
 window.addEventListener("beforeunload",e=>{if(online&&S&&(S.bes||S.pr.lauf)){e.preventDefault();e.returnValue="";}});
 $("senden").onclick=senden;
 $("befehl").onkeydown=e=>{if(e.key==="Enter")senden();};

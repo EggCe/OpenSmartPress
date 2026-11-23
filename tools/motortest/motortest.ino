@@ -5,7 +5,7 @@
  * und mit freiem Weg benutzen (Motor am besten von der Spindel abgekuppelt).
  * Stopp: 'x' (bzw. jede Eingabe während der Fahrt), STOPP-Taster an GP7, Alarm (ALM) mit 'alm 1|2'.
  *
- * Board wie das Hauptprogramm ("Raspberry Pi Pico W", Core 6.3.2), eigener Sketch-Ordner.
+ * Board wie das Hauptprogramm ("Raspberry Pi Pico 2W", ARM, Core 6.3.2), eigener Sketch-Ordner.
  * Bedienung: Serieller Monitor oder Eingabezeile des seriellen Plotters (Arduino IDE 2),
  * Zeilenende "Neue Zeile". Der Plotter zeigt Soll (Schritte), Enc (Encoder-Zählschritte),
  * Fehler (Encoder) und ALM (Pegel GP5).
@@ -215,8 +215,9 @@ void setup() {
 
   pinMode(PIN_ALM, INPUT_PULLUP);
   pinMode(PIN_STOPP, INPUT_PULLUP);
-  pinMode(PIN_ENC_A, INPUT_PULLDOWN);
-  pinMode(PIN_ENC_B, INPUT_PULLDOWN);
+  // Ohne Pull-down (RP2350-Erratum E9: kann den Pin bei ca. 2 V festhalten); LOW kommt vom 20k nach GND
+  pinMode(PIN_ENC_A, INPUT);
+  pinMode(PIN_ENC_B, INPUT);
   encAlt = encPegel();
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_A), encIsr, CHANGE);
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_B), encIsr, CHANGE);

@@ -42,7 +42,7 @@ struct RohProbe {
   uint8_t  pos[3];
 };
 static_assert(sizeof(RohProbe) == 8, "RohProbe muss 8 Byte gross sein");
-constexpr uint32_t ROH_N = 4096;                 // Zweierpotenz: ca. 2 s bei 2000 SPS (32 KB RAM)
+constexpr uint32_t ROH_N = 16384;                // Zweierpotenz: ca. 8 s bei 2000 SPS (128 KB RAM)
 
 struct RohInfo {
   uint32_t id;              // zählt je gestarteter Pressung hoch

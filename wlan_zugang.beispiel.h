@@ -6,7 +6,7 @@
  * (Seite /wlan, Einrichtungs-Hotspot oder 'wlan netz/pw/ok'). Ohne wlan_zugang.h startet ein neues
  * Gerät im offenen Einrichtungs-Hotspot "Waegezelle-XXXX" (README, Abschnitt "WLAN einrichten").
  * wlan_zugang.h steht in .gitignore und wird nicht ins Repository übernommen.
- * Der Pico W unterstützt nur 2,4-GHz-Netze.
+ * Der Pico 2 W unterstützt nur 2,4-GHz-Netze.
  */
 #pragma once
 

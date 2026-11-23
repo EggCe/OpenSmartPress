@@ -5,7 +5,7 @@
  *   /aktiv              Nummer der aktiven Sitzung (Text)
  *   /s/<id>/meta.bin    SitzungMeta
  *   /s/<id>/index.bin   PressKopf je Pressung, hintereinander (schnelle Übersicht)
- *   /s/<id>/pNNNN.bin   PressKopf + Punkte einer Pressung (<= 4 KB = ein Flash-Block)
+ *   /s/<id>/pNNNN.bin   PressKopf + Punkte einer Pressung (<= 8 KB = zwei Flash-Blöcke)
  *
  * Gelöschte Pressung: der Indexeintrag bleibt als Grabstein (status = PRESS_GELOESCHT, punkte = 0), die
  * Datei pNNNN.bin wird entfernt. So bleibt Eintrag i = Pressung i+1, Nummern werden nie neu vergeben
@@ -21,7 +21,7 @@
 
 #include <Arduino.h>
 
-constexpr uint16_t PRESSE_PUNKTE_MAX = 960;      // Kopf + Punkte passen in einen 4-KB-Block
+constexpr uint16_t PRESSE_PUNKTE_MAX = 1984;     // Kopf + Punkte passen in zwei 4-KB-Blöcke (128 + 1984 * 4 = 8064 Byte)
 constexpr float    KRAFT_N_PRO_STUFE = 0.02f;    // Auflösung der gespeicherten Kurve
 constexpr int16_t  PUNKT_LEER        = INT16_MIN; // Wegabschnitt ohne Messwert
 constexpr uint32_t PRESS_MAGIC       = 0x314B5250UL;   // "PRK1"
@@ -82,6 +82,8 @@ struct PressPunkt {
   uint16_t tMs;             // Zeit seit Beginn des Pressens
 };
 static_assert(sizeof(PressPunkt) == 4, "PressPunkt muss 4 Byte gross sein");
+static_assert(sizeof(PressKopf) + PRESSE_PUNKTE_MAX * sizeof(PressPunkt) <= 8192,
+              "Pressdatei muss in zwei 4-KB-Flash-Bloecke passen");
 
 struct SitzungMeta {
   uint32_t magic;

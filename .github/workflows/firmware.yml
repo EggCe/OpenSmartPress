@@ -1,8 +1,11 @@
 # Prüft jeden Push und Pull Request:
 #  - Tests der hardwareunabhängigen Logik auf dem PC (tests/host)
 #  - jeder Text der Weboberfläche hat eine englische Übersetzung (tools/sprache_pruefen.py)
-#  - Übersetzen der Firmware wie in CLAUDE.md beschrieben, ohne wlan_zugang.h (wie ein ausgeliefertes Gerät): ohne Compiler-Warnungen und mit
-#    höchstens RAM_MAX Byte statischem RAM (Reserve für Heap und Stapel, siehe CLAUDE.md)
+#  - die ausgelieferten gzip-Seiten passen zu src/web/seiten/*.h (tools/seiten_packen.py --pruefen)
+#  - Übersetzen der Firmware wie in CLAUDE.md beschrieben (Zweig rp2350: Raspberry Pi Pico 2 W, ARM), ohne wlan_zugang.h
+#    (wie ein ausgeliefertes Gerät): ohne Compiler-Warnungen und mit höchstens RAM_MAX Byte statischem RAM (Reserve
+#    für Heap und Stapel, siehe CLAUDE.md)
+#  - Interrupt-Routinen rufen nichts im Flash auf (tools/ram_pruefen.py)
 name: Firmware
 
 on:
@@ -18,13 +21,15 @@ jobs:
         run: sh tests/host/run.sh
       - name: Englische Texte der Weboberflaeche vollstaendig
         run: python3 tools/sprache_pruefen.py
+      - name: gzip-Fassungen der Seiten aktuell
+        run: python3 tools/seiten_packen.py --pruefen
 
   build:
     runs-on: ubuntu-latest
     env:
-      FQBN: rp2040:rp2040:rpipicow:flash=2097152_1048576
+      FQBN: rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152
       CORE_VERSION: 6.3.2
-      RAM_MAX: 224000
+      RAM_MAX: 410000
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +37,7 @@ jobs:
 
       - uses: arduino/setup-arduino-cli@v2
 
-      - name: Core "Raspberry Pi Pico/RP2040" installieren
+      - name: Core "Raspberry Pi Pico/RP2040/RP2350" installieren
         run: |
           arduino-cli config init
           arduino-cli config add board_manager.additional_urls \
@@ -44,7 +49,7 @@ jobs:
         working-directory: Waegezelle_Test
         run: |
           set -o pipefail
-          arduino-cli compile --fqbn "$FQBN" --warnings all . 2>&1 | tee build.log
+          arduino-cli compile --fqbn "$FQBN" --warnings all --build-path "$RUNNER_TEMP/build" . 2>&1 | tee build.log
 
       - name: Keine Warnungen
         working-directory: Waegezelle_Test
@@ -63,3 +68,7 @@ jobs:
             echo "::error::Statischer RAM ${ram} Byte ueber ${RAM_MAX} - keine grossen Puffer mehr anlegen (CLAUDE.md)."
             exit 1
           fi
+
+      - name: Interrupt-Routinen ohne Aufrufe in den Flash
+        working-directory: Waegezelle_Test
+        run: python3 tools/ram_pruefen.py "$RUNNER_TEMP/build"

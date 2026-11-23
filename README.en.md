@@ -3,8 +3,11 @@
 **English** · [Deutsch](README.md)
 
 Precise force and weight measurement with a 50 kg load cell, a 24-bit **ADS1256** ADC and a
-**Raspberry Pi Pico W**. Readings appear live in the browser over WLAN and on the PC over USB.
+**Raspberry Pi Pico 2 W**. Readings appear live in the browser over WLAN and on the PC over USB.
 Data rates from 2.5 to 30 000 samples per second can be switched during operation.
+
+> Branch `rp2350`: this version only runs on the **Raspberry Pi Pico 2 W (RP2350)**. The version for the
+> Raspberry Pi Pico W (RP2040) is on the `main` branch.
 
 > Status: test setup. Firmware and web interface work; settings and limits are tailored to the setup
 > described below.
@@ -34,7 +37,7 @@ Data rates from 2.5 to 30 000 samples per second can be switched during operatio
 
 | Part | Type / value |
 |---|---|
-| Microcontroller | Raspberry Pi Pico W or WH (RP2040) |
+| Microcontroller | Raspberry Pi Pico 2 W or 2 WH (RP2350, ARM cores, 4 MB flash) |
 | ADC | ADS1256 module, 7.68 MHz crystal, ADR03 reference (2.5 V), 5 V supply, 3.3 V logic |
 | Load cell | 50 kg, flat diaphragm, 350 Ω full bridge, 1.0–2.0 mV/V |
 | Bridge excitation | 5.00 V from an LT3042 (low-noise linear regulator) |
@@ -102,19 +105,21 @@ with `wlan aus` / `wlan an` and a noise comparison.
 
 1. Install the **Arduino IDE** and add the core **"Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower**
    via the boards manager (developed with version 6.3.2). No other libraries are needed.
-2. Clone the repository. The folder must be named `Waegezelle_Test` so that the Arduino IDE opens the sketch.
+2. Clone the repository with the `rp2350` branch. The folder must be named `Waegezelle_Test` so that the
+   Arduino IDE opens the sketch.
    ```
-   git clone https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
+   git clone -b rp2350 https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
    ```
 3. *Optional (development):* copy `wlan_zugang.beispiel.h` to **`wlan_zugang.h`** and enter SSID and password
    (2.4 GHz networks only). This file is not committed to the repository; it only applies as long as no
    credentials have been saved via the `/wlan` page. Without it the scale starts in the setup hotspot
    (see [WLAN setup](#wlan-setup)).
-4. Open `Waegezelle_Test.ino`, select board **"Raspberry Pi Pico W"** and under *Tools → Flash Size*
-   **"2MB (Sketch: 1MB, FS: 1MB)"**, then upload. The file system holds the sessions; stored settings are kept
-   when switching. With arduino-cli:
+4. Open `Waegezelle_Test.ino`, select board **"Raspberry Pi Pico 2W"**, under *Tools → CPU Architecture*
+   **"ARM"** and under *Tools → Flash Size* **"4MB (Sketch: 2MB, FS: 2MB)"**, then upload (any other board or
+   RISC-V stops the build with a message). The file system holds the sessions. Sessions and settings of a Pico W do
+   not carry over: export them as CSV/JSON first and note the settings (`i`, `mp`). With arduino-cli:
    ```
-   arduino-cli compile --upload -p COM5 --fqbn rp2040:rp2040:rpipicow:flash=2097152_1048576 .
+   arduino-cli compile --upload -p COM5 --fqbn rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152 .
    ```
 5. Open the serial monitor (line ending "New Line"). After start-up the address of the web interface appears:
    ```
@@ -289,9 +294,9 @@ and CSV export; the browser remembers the choice. Data is always stored in N, th
 With **Axes …** the range (auto or fixed from/to) and the grid (spacing of the grid lines) can be set separately for
 path and force.
 
-**Curve resolution:** The Pico stores at most 960 path segments over the press path (force averaged per segment).
+**Curve resolution:** The Pico stores at most 1984 path segments over the press path (force averaged per segment).
 If the press page is open during the press, the browser additionally fetches **every single sample**
-(`GET /presse/roh`, every 100 ms; buffer in the Pico 4096 samples ≈ 2 s at 2000 SPS) and stores it in its
+(`GET /presse/roh`, every 100 ms; buffer in the Pico 16384 samples ≈ 8 s at 2000 SPS) and stores it in its
 IndexedDB. From this it builds a curve with one point per motor step (e.g. 3.1 µm at 320 steps/mm), which is used
 for the selected curve, the analysis and the "Raw data CSV" download (time, path, force, phase incl. hold time).
 Presses with raw data are marked **R** in the table. Without raw data (page was closed,
@@ -359,7 +364,7 @@ The values depend strongly on the setup, supply and environment.
 
 ## Software structure
 
-The two cores of the RP2040 share the work:
+The two cores (Cortex-M33) of the RP2350 share the work:
 
 | Core | Tasks |
 |---|---|
@@ -405,13 +410,15 @@ Waegezelle_Test/
 │       ├── presse_web.cpp     press page routes, sessions, export
 │       ├── livedaten.*        chart points and live statistics
 │       └── seiten/            webui.h (measurement page), presse.h (press page), wlan_seite.h (WLAN), webstil.h,
-│                              sprache.h (DE/EN)
+│                              sprache.h (DE/EN); gz/ = gzip versions served by the firmware
 ├── tools/waegezelle_plot.py   PC program for live display and recording over USB
 ├── tools/motortest/          separate sketch for the drive only (troubleshooting, WITHOUT force monitoring;
 │                             commands via serial monitor/plotter, 'h' = help)
 ├── tools/sprache_pruefen.py   checks that every web UI text has an English translation
+├── tools/ram_pruefen.py       checks after compiling that the interrupt routines call nothing in flash
+├── tools/seiten_packen.py     generates src/web/seiten/gz/ from the pages (run after every page change)
 ├── tests/host/                tests of the hardware-independent logic on the PC (sh tests/host/run.sh)
-├── .github/workflows/         CI: tests, translations, compile without warnings, RAM limit
+├── .github/workflows/         CI: tests, translations, compile without warnings, RAM limit, interrupt code in RAM
 └── docs/                      wiring diagram, hardware data (hardware.md / hardware.en.md)
 ```
 
@@ -440,8 +447,8 @@ grams = (counts − tara) / faktor
 
 | Address | Content |
 |---|---|
-| `GET /` / `GET /presse` | measurement page / press page. While the drive is moving (press, calibration, move) a short wait page (503) is returned instead, which reloads every 2 s: sending the whole page would block core 0 so long that samples of the press would be lost. Both pages ask before leaving while the drive is moving. |
-| `GET /stil.css` / `GET /sprache.js` | shared stylesheet / language switch with the English texts of both pages (cached for 5 min) |
+| `GET /` / `GET /presse` | measurement page / press page, gzip-compressed (`Content-Encoding: gzip`). Also while the drive is moving: the Pico sends in 2 KB pieces and drains the buffers for samples and the press recording in between. The press page asks before leaving while the drive is moving (otherwise the browser's raw data of the running press would be incomplete). |
+| `GET /stil.css` / `GET /sprache.js` | shared stylesheet / language switch with the English texts of both pages (gzip, cached for 5 min) |
 | `GET /daten?p=<point>&l=<log>` | JSON: configuration, chart points (time, mean, min, max, smoothed), statistics, new log lines |
 | `POST /cmd` with `c=<command>` | executes a command (header `X-Waegezelle: 1` required, see below) |
 | `GET /presse/status` | JSON: readiness, drive, active session, live curve, raw data status, new log lines |
@@ -485,7 +492,9 @@ curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
 - **Tests:** `sh tests/host/run.sh` (needs g++, on Windows e.g. in WSL) checks CRC, binary frame, statistics and
   sensor fault detection on the PC. `python tools/sprache_pruefen.py` checks that every text of the web interface has
   an English translation. The GitHub action `.github/workflows/firmware.yml` runs these checks and
-  compiles the firmware; it fails on compiler warnings or more than 224 000 bytes of static RAM.
+  compiles the firmware; it fails on compiler warnings, more than 410 000 bytes of static RAM, outdated gzip pages
+  (`python tools/seiten_packen.py --pruefen`) or a call into flash from interrupt code (`python tools/ram_pruefen.py <build-folder>` after
+  `arduino-cli compile --build-path <build-folder>`).
 
 ## Licence
 

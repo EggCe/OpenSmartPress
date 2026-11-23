@@ -73,6 +73,9 @@ static void zeigeHilfe() {
 
 static void zeigeInfo() {
   meld.println(F("# ---------------- Status ----------------"));
+  // Stepping aus der ROM-Version (2 = A2, 3 = A3, 4 = A4); A2 hat das GPIO-Erratum E9 (siehe docs/hardware.md)
+  meld.printf("# Prozessor:      RP2350 A%u (ARM), %lu MHz\n", (unsigned)rp2350_rom_version(),
+              (unsigned long)(rp2040.f_cpu() / 1000000UL));
   meld.printf("# ADS1256:        %s\n", adsOk ? "bereit" : "NICHT initialisiert");
   if (adsOk) {
     meld.printf("# Datenrate:      %.1f SPS, PGA %u, Bereich +-%.3f mV\n",

@@ -2,7 +2,7 @@
  * Antrieb.cpp - siehe Antrieb.h
  *
  * Schritterzeugung: PWM-Kanal am PUL-Pin, fester Takt 1 µs, Impulsbreite 5 µs.
- *   Die Periode (TOP) übernimmt der RP2040 erst am Periodenende, dadurch gibt es
+ *   Die Periode (TOP) übernimmt der RP2350 erst am Periodenende, dadurch gibt es
  *   beim Beschleunigen keine zerschnittenen Impulse. Jede Periode beginnt mit dem
  *   Impuls; gezählt wird beim Beginn (Freigabe bzw. PWM-Überlauf-Interrupt).
  *
@@ -93,7 +93,7 @@ static volatile BefehlTyp befehlTyp = BefehlTyp::KEIN;
 static volatile bool      stoppAnfrage = false;
 
 // Aufzeichnung des Pressvorgangs Kern 1 -> Kern 0 (ein Erzeuger im ADC-Interrupt, ein Verbraucher)
-static const uint32_t     PROBEN_N = 2048;               // Zweierpotenz, ca. 1 s bei 2000 SPS
+static const uint32_t     PROBEN_N = 8192;               // Zweierpotenz, ca. 4 s bei 2000 SPS (96 KB)
 static Probe              proben[PROBEN_N];
 static volatile uint32_t  probenKopf = 0, probenEnde = 0;
 static volatile uint32_t  probenVerloren = 0;

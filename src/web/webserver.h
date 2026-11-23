@@ -32,4 +32,6 @@ void jsonEnde();
 void presseWebRouten();                                  // presse_web.cpp
 void wlanWebRouten();                                    // wlan_web.cpp
 bool webSchreibenErlaubt();                              // false: 403 schon gesendet
-bool webSeiteGesperrt();                                 // true: Antrieb läuft, kurze Warteseite (503) schon gesendet
+// Seite als gzip in Stücken senden (auch während einer Pressung); cache = Cache-Control oder nullptr
+void webSeiteSenden(const char *typ, const uint8_t *gz, size_t laenge, const char *cache = nullptr);
+void webHintergrund();                                   // bei langen Antworten: Watchdog, Messwerte, Pressaufzeichnung

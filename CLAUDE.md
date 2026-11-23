@@ -4,7 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Firmware for a Raspberry Pi Pico W (RP2040) that reads a 50 kg load cell through an ADS1256 24-bit ADC, drives a
+**Branch `rp2350`:** long-lived port to the Raspberry Pi Pico 2 W (RP2350, ARM only), never merged into `main`
+(`main` = Pico W / RP2040). RP2350-only: no RP2040 `#if` guards; `src/konfig.h` stops the build (`#error`) for any
+other board or RISC-V. Fixes for both go into `main` first, then `main` is merged into `rp2350` (doc/CLAUDE.md
+conflicts resolve to the Pico 2 W wording). Open items (hardware checks, encoder wiring) are in `TODO-rp2350.md` —
+nothing has been verified on a Pico 2 W yet.
+
+Firmware for a Raspberry Pi Pico 2 W (RP2350) that reads a 50 kg load cell through an ADS1256 24-bit ADC, drives a
 Nema-23 closed-loop stepper (HB808C driver), and runs a production press process: every press is recorded as a
 force-over-path curve with statistics, stored in sessions on the Pico's flash, and shown/exported via a web UI over WLAN.
 `README.md` is the authoritative user documentation (wiring, commands, data formats, file layout); keep it in sync when
@@ -36,22 +42,26 @@ translation (see "Bilingual docs and UI" above).
 - Arduino sketch; the folder must be named `Waegezelle_Test`. All code except `setup/loop/setup1/loop1` lives in `src/`,
   which Arduino compiles recursively. The `.ino` includes headers as `"src/..."`; files inside `src/` include each other
   with relative paths (`"../adc.h"` from `src/web/`).
-- Core: "Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower **6.3.2**, board "Raspberry Pi Pico W", Flash Size
-  **"2MB (Sketch: 1MB, FS: 1MB)"** (LittleFS holds the sessions; the EEPROM sector is the same in every partition option).
-  No extra libraries.
+- Core: "Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower **6.3.2**, board "Raspberry Pi Pico 2W", CPU
+  Architecture **"ARM"**, Flash Size **"4MB (Sketch: 2MB, FS: 2MB)"** (LittleFS holds the sessions; the EEPROM sector
+  is the same in every partition option). No extra libraries.
 - `wlan_zugang.h` (git-ignored, sketch root) is optional (`__has_include`): development defaults used while no
   `/wlan.bin` exists. Only `src/web/wlan.cpp` includes it; CI builds without it (product configuration).
 - Compile check (arduino-cli is installed at `~/bin/arduino-cli`, core already installed):
   ```
-  ~/bin/arduino-cli compile --fqbn rp2040:rp2040:rpipicow:flash=2097152_1048576 --warnings all .
+  ~/bin/arduino-cli compile --fqbn rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152 --warnings all --build-path build .
+  python tools/ram_pruefen.py build
   ```
-  Must build without compiler warnings. Reference size: ~627 KB of 1 MB flash, ~219 KB static RAM (~43 KB left for
-  heap/stack — the IDE's generic "low memory" notice above 75 % is expected; do not add more big buffers; CI fails
-  above 224 000 bytes; `wd` shows both cores' stack high-water marks). Upload: same FQBN with `upload -p COMx` (or the Arduino IDE).
+  Must build without compiler warnings. Reference size: ~552 KB of 2 MB flash, ~402 KB of 512 KB static RAM (~120 KB
+  left for heap/stack — the IDE's "low memory" notice above 75 % is expected; `roh[ROH_N]` is 128 KB, the press
+  recording ring `proben[PROBEN_N]` 96 KB; CI fails above 410 000 bytes; `wd` shows both cores' stack
+  high-water marks). `tools/ram_pruefen.py` disassembles the build and fails if any `.time_critical` function of the
+  sketch (or anything it calls) branches into flash or a veneer. Upload: same FQBN with `upload -p COMx` (or the
+  Arduino IDE).
 - Host tests: `sh tests/host/run.sh` (g++; on this Windows machine `wsl -e sh tests/host/run.sh`). They cover the
   Arduino-free headers `pruefsumme.*`, `rahmen.h`, `welford.h`, `treiber/SensorWaechter.h` — keep those free of
   `<Arduino.h>` and put new pure logic there with a test. `.github/workflows/firmware.yml` runs the tests and the
-  compile check (no warnings, RAM limit). Everything else is verified on hardware via the serial monitor (newline
+  compile check (no warnings, RAM limit, `ram_pruefen.py`). Everything else is verified on hardware via the serial monitor (newline
   line ending; `h` = help, `i` = status) or the web UI at `http://waegezelle.local/`.
 - PC tool: `python tools/waegezelle_plot.py [--port COM5] [--rate 2000] [--fenster 10]` (pyserial, numpy, pyqtgraph,
   PyQt5). It switches the firmware into binary mode `m 4` and parses `#CFG` lines.
@@ -77,8 +87,13 @@ translation (see "Bilingual docs and UI" above).
 - **Interrupt code lives in RAM** (`__not_in_flash_func`): `ADS1256::isrRoh/isrLesen` (raw GPIO handler via
   `gpio_add_raw_irq_handler`, SPI read via registers — not `attachInterrupt`/`SPI.transfer`), `antrieb::messwertIsr`,
   `pwmIsr`, `anhalten`. The flash cache is shared with core 0 (WLAN). Anything new called from these paths must be
-  inline or RAM-placed too (check with `arm-none-eabi-objdump` for `bl` into flash veneers); float math is only on
-  the simulation path, 32/64-bit division only after a lost sample.
+  inline or RAM-placed too (`tools/ram_pruefen.py` checks for branches into flash veneers). Watch out: SDK inlines
+  that branch on the RP2350's 48 GPIOs (e.g. `gpio_get`) get outlined into flash with `-Os` — read `sio_hw->gpio_in`
+  directly (`pinPegel()` in `ADS1256.cpp`). The Cortex-M33 has hardware divide and a single-precision FPU, but keep
+  float math to the simulation path (FPU context stacking adds ISR latency) and 64-bit division (library call) to
+  the lost-sample path.
+- **RP2350 erratum E9:** internal pull-downs can latch an input at ~2 V — don't use `gpio_pull_down`/`INPUT_PULLDOWN`;
+  use pull-ups or an external pull-down ≤ 8.2 kΩ (details in `docs/hardware.md`).
 - **Sensor fault** (`treiber/SensorWaechter.h`, checked in `messwertIsr()` on the raw counts): clipped (same limit as
   `ADS1256::CLIP_GRENZE`, `static_assert` in `adc.cpp`) or 64 identical raw values → `Stopp::SENSOR` stops every
   downward move and `starten()` refuses new ones; upward moves stay allowed. Not checked in simulation. Core 1
@@ -93,7 +108,7 @@ translation (see "Bilingual docs and UI" above).
   `motorEndpunktAktuell()`), bins samples into ≤ `PRESSE_PUNKTE_MAX` path segments, computes per-press statistics
   exactly from all samples, saves after the return stroke. Path = mm relative to the tool endpoint (position 0).
 - **Storage** (`src/sitzungen.cpp`, LittleFS): `/s/<id>/meta.bin`, `index.bin` (all `PressKopf`s), `pNNNN.bin`
-  (`PressKopf` 128 B + `PressPunkt` 4 B each, ≤ 4 KB = one flash block). The browser parses these with `DataView`
+  (`PressKopf` 128 B + `PressPunkt` 4 B each, ≤ 1984 points = 8064 B ≤ two flash blocks, `static_assert`). The browser parses these with `DataView`
   (`src/web/seiten/presse.h`): changing `PressKopf` means updating the JS offsets and `PRESS_VERSION`.
   A deleted press (`sitzungPresseLoeschen`, `sit pl`, `POST /sitzung a=presse_loeschen`) stays in `index.bin` as a
   tombstone (`status = PRESS_GELOESCHT`, `punkte = 0`) and its `pNNNN.bin` is removed: index entry i stays press
@@ -101,7 +116,7 @@ translation (see "Bilingual docs and UI" above).
 - **Flash writes pause core 1** (ADC ISR, step counting). All writes go through `sitzungen.cpp`, which refuses while
   `antrieb::beschaeftigt()`, and call `watchdogWarten()` + `messTimeoutNeustart()` afterwards.
 - Web: `/presse` page, routes in `src/web/presse_web.cpp` (status, sessions, binary curves, CSV/JSON export). Long
-  responses call `hintergrund()` (feed watchdog, drain samples). JSON helpers `jsonStart/jsonf/jsonEnde` live in
+  responses call `hintergrund()` = `webHintergrund()` (feed watchdog, drain ADC samples, `presseSchritt()`). JSON helpers `jsonStart/jsonf/jsonEnde` live in
   `webserver.cpp`. The START button (GP6) starts a press; calibration only via web/`mot kal`.
 - **Simulation** (`sim an`, RAM only): `Param::simulation` makes `messwertIsr()` replace the measured load with a
   model (`simLast()` in `Antrieb.cpp`: virtual tool + per-press workpiece, peak force range, noise, crack rate,
@@ -112,13 +127,13 @@ translation (see "Bilingual docs and UI" above).
   `PressKopf::simuliert`. New `antrieb::Stopp` values go at the end and into `GRUND` in `presse.h` (stored as
   `PressKopf::endGrund`).
 - **Raw press data for the browser**: `probeVerarbeiten()` also packs every sample into `roh[ROH_N]` (`RohProbe`,
-  8 B: t in 4 µs, load int24, position 23 bit + hold bit; 32 KB). `GET /presse/roh` serves it (48-byte header, see
+  8 B: t in 4 µs, load int24, position 23 bit + hold bit; 128 KB). `GET /presse/roh` serves it (48-byte header, see
   `presse_web.cpp`); `presse.h` (web page) polls it during a press, stores raw samples + a per-step curve in IndexedDB
   and prefers that curve when `n === PressKopf::proben`. Analysis smooths raw curves to the Pico segment width so
   statistics stay comparable. Format changes must be made in `presse.cpp`, `presse_web.cpp` and the page together.
 - Settings block `PresseEinst` (third block of `/einst.bin`): `anfahrt`, `vpress`, `halt`, `vanfahrt`, `vrueck` via `mp`.
   `anfahrt` is capped to `PRESSWEG_MAX_MM` (45 mm = largest stroke, default `PRESSWEG_STANDARD_MM` 5 mm, `konfig.h`;
-  values are clamped on load); the ≤ 960 Pico curve points spread over this path, so it should be set tightly.
+  values are clamped on load); the ≤ 1984 Pico curve points spread over this path, so it should be set tightly.
   `mp kalrueck` (`MotorEinst::kalRueck100`) sets where core 1 stops after stroke calibration: that many mm above the
   contact, at most `hubMm` (may be above the calibration start), 0 = back to the start position.
 
@@ -148,7 +163,10 @@ translation (see "Bilingual docs and UI" above).
   and, with the AP open, only without AP clients. Call `WiFi.mode(WIFI_AP_STA)` before `begin` while the AP runs
   (in mode `WIFI_AP` arduino-pico would restart the AP with the STA SSID). `wlan ...` commands are dispatched in
   `verarbeiteBefehl()` before lowercasing (SSID/password are case-sensitive).
-- Web pages are C++ raw string literals in `src/web/seiten/`. The browser polls `GET /daten?p=&l=` (JSON built with
+- Web pages are C++ raw string literals in `src/web/seiten/` (edit those), but the firmware serves gzip copies from
+  `src/web/seiten/gz/` generated by `python tools/seiten_packen.py` — run it after every page change; CI checks
+  them with `--pruefen` (decompress + compare). `webSeiteSenden()` sends a page in 2 KB pieces with
+  `webHintergrund()` in between, so pages load even during a press (there is no wait page anymore). The browser polls `GET /daten?p=&l=` (JSON built with
   `jsonf` in `src/web/webserver.cpp`) and converts counts → grams/µV itself from `cfg`. No authentication, but every
   state-changing route must be POST and start with `if (!webSchreibenErlaubt()) return;` (requires header
   `X-Waegezelle: 1` — CSRF protection); the page JS sends that header on every POST.

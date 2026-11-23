@@ -13,11 +13,10 @@
 #include <WiFi.h>
 #include "webserver.h"
 #include "wlan.h"
-#include "seiten/wlan_seite.h"
+#include "seiten/gz/wlan_seite_gz.h"   // gzip-Fassung von seiten/wlan_seite.h (tools/seiten_packen.py)
 
 static void webWlanSeite() {
-  webServer().sendHeader("Cache-Control", "no-store");
-  webServer().send_P(200, "text/html; charset=utf-8", WLAN_HTML);
+  webSeiteSenden("text/html; charset=utf-8", WLAN_HTML_GZ, WLAN_HTML_GZ_LAENGE, "no-store");
 }
 
 // JSON-String mit Escape; UTF-8 (z. B. Umlaute in SSIDs) bleibt erhalten, Steuerzeichen fallen weg

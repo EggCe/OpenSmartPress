@@ -11,11 +11,15 @@
 #include "../auftraege.h"
 #include "../motor.h"
 #include "../befehle.h"
+#include "../presse.h"
+#include "../verarbeitung.h"
+#include "../watchdog.h"
 #include "livedaten.h"
 #include "wlan.h"
-#include "seiten/webstil.h"
-#include "seiten/webui.h"
-#include "seiten/sprache.h"
+// gzip-Fassungen der Seiten (erzeugt von tools/seiten_packen.py aus seiten/*.h)
+#include "seiten/gz/webstil_gz.h"
+#include "seiten/gz/webui_gz.h"
+#include "seiten/gz/sprache_gz.h"
 
 static WebServer server(80);
 static char      jsonPuf[1400];
@@ -68,44 +72,43 @@ void jsonEnde() {
 }
 
 // ===========================================================================
+// Seiten (gzip, stückweise)
+// ===========================================================================
+void webHintergrund() {
+  watchdogFuettern();
+  messwerteAbholen();
+  presseSchritt();                                         // Aufzeichnungsring der Pressung leeren
+}
+
+// Seiten gehen auch während einer Pressung oder Fahrt: in Stücken von 2 KB, dazwischen leert
+// webHintergrund() die Ringpuffer (ADC und Pressaufzeichnung), damit keine Probe verloren geht.
+void webSeiteSenden(const char *typ, const uint8_t *gz, size_t laenge, const char *cache) {
+  static constexpr size_t STUECK = 2048;
+  if (cache) server.sendHeader("Cache-Control", cache);
+  server.sendHeader("Content-Encoding", "gzip");
+  server.setContentLength(laenge);
+  server.send(200, typ, "");
+  for (size_t ab = 0; ab < laenge; ab += STUECK) {
+    server.sendContent((const char *)gz + ab, min(STUECK, laenge - ab));
+    webHintergrund();
+  }
+}
+
+// ===========================================================================
 // Routen
 // ===========================================================================
-// Kein Seitenaufruf während der Antrieb fährt (Pressung, Kalibrierung, Fahrt): send_P blockiert Kern 0
-// für die ganze Seite (Pressseite 66 KB = mehrere TCP-Fenster), in der Zeit läuft der Aufzeichnungs-
-// ring der Pressung (2048 Proben) über. Statt der Seite kommen ein paar hundert Byte, die sich alle
-// 2 s neu laden, bis der Antrieb steht.
-static const char WARTESEITE[] = R"WARTE(<!doctype html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="2">
-<title>Bitte warten / Please wait</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;
-background:#050705;color:#f3f7f3;font:16px system-ui,sans-serif;text-align:center"><div>
-<p style="font-size:22px;font-weight:700;color:#ffb020">Antrieb läuft · Drive moving</p>
-<p>Die Seite wird geladen, sobald die Pressung bzw. Fahrt beendet ist.</p>
-<p lang="en">The page loads as soon as the press or move has finished.</p></div></body></html>)WARTE";
-
-bool webSeiteGesperrt() {
-  if (!antrieb::beschaeftigt()) return false;
-  server.sendHeader("Cache-Control", "no-store");
-  server.sendHeader("Retry-After", "2");
-  server.send_P(503, "text/html; charset=utf-8", WARTESEITE);
-  return true;
-}
-
 static void webSeite() {
-  if (webSeiteGesperrt()) return;
-  server.send_P(200, "text/html; charset=utf-8", WEBUI_HTML);
+  webSeiteSenden("text/html; charset=utf-8", WEBUI_HTML_GZ, WEBUI_HTML_GZ_LAENGE);
 }
 
-static void webStil() {                                 // 9 KB passen in ein TCP-Sendefenster: nicht gesperrt
-  // 5 Minuten zwischenspeichern: nach einem Firmware-Update ist neues CSS spätestens dann aktiv
-  server.sendHeader("Cache-Control", "max-age=300");
-  server.send_P(200, "text/css; charset=utf-8", WEBUI_CSS);
+// 5 Minuten zwischenspeichern: nach einem Firmware-Update ist neues CSS spätestens dann aktiv
+static void webStil() {
+  webSeiteSenden("text/css; charset=utf-8", WEBUI_CSS_GZ, WEBUI_CSS_GZ_LAENGE, "max-age=300");
 }
 
-// Sprachwahl und englische Texte beider Seiten (sprache.h). Nicht gesperrt: wird nur direkt nach einer
-// Seite geladen, und die gibt es während einer Fahrt nicht; zwischengespeichert wie das CSS.
+// Sprachwahl und englische Texte beider Seiten (sprache.h), zwischengespeichert wie das CSS
 static void webSprache() {
-  server.sendHeader("Cache-Control", "max-age=300");
-  server.send_P(200, "text/javascript; charset=utf-8", WEB_SPRACHE_JS);
+  webSeiteSenden("text/javascript; charset=utf-8", WEB_SPRACHE_JS_GZ, WEB_SPRACHE_JS_GZ_LAENGE, "max-age=300");
 }
 
 static void webDaten() {

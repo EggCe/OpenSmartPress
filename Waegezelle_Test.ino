@@ -1,10 +1,11 @@
 /*
  * Waegezelle_Test.ino
- * Testsoftware für eine 50-kg-Wägezelle am ADS1256 mit Raspberry Pi Pico W / WH
+ * Testsoftware für eine 50-kg-Wägezelle am ADS1256 mit Raspberry Pi Pico 2 W / WH (RP2350)
  * und kraftüberwachtem Schrittmotor-Antrieb (HB808C)
  *
  * Umgebung: Arduino IDE, Core "Raspberry Pi Pico/RP2040/RP2350" (Earle Philhower),
- *           Board "Raspberry Pi Pico W" (RP2040), Flash Size "2MB (Sketch: 1MB, FS: 1MB)".
+ *           Board "Raspberry Pi Pico 2W", CPU Architecture "ARM",
+ *           Flash Size "4MB (Sketch: 2MB, FS: 2MB)".
  *           Pins und Grenzwerte: src/konfig.h
  *
  * Aufteilung auf die beiden Kerne:
@@ -78,7 +79,7 @@ void setup() {
 
   meld.println();
   meld.println(F("# ================================================="));
-  meld.println(F("#  Waegezellen-Test: ADS1256 + Raspberry Pi Pico W"));
+  meld.println(F("#  Waegezellen-Test: ADS1256 + Raspberry Pi Pico 2 W"));
   meld.println(F("# ================================================="));
 
   sitzungenStarten();              // Dateisystem (LittleFS) mit den Sitzungen

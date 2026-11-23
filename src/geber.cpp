@@ -78,12 +78,14 @@ void geberBefehl(const char *a1) {
   if (a1) { meld.println(F("# Aufruf: enc | enc 0 | enc aus")); return; }
   if (aktiv) { meldeStand("Stand"); return; }
 
-  // Start: Pull-down, damit offene Eingänge 0 lesen (am Teiler 10k/20k bleiben es ca. 2,9 V = HIGH)
+  // Start: ohne internen Pull-down. RP2350-Erratum E9: ein eingeschalteter Pull-down kann den Pin nach
+  // einem HIGH-Pegel bei ca. 2 V festhalten. Den LOW-Pegel liefert der 20k-Widerstand des Teilers nach GND;
+  // ohne angeschlossenen Teiler sind die Eingänge offen und die Anzeige bedeutungslos.
   const uint8_t pins[2] = { PIN_GEBER_A, PIN_GEBER_B };
   for (uint8_t p : pins) {
     gpio_init(p);
     gpio_set_dir(p, GPIO_IN);
-    gpio_pull_down(p);
+    gpio_disable_pulls(p);
   }
   motorStart = antrieb::status().position;
   gemeldet = 0;

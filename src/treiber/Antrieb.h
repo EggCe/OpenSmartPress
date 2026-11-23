@@ -3,7 +3,7 @@
  *             mit kraftüberwachter Endpunkt-Kalibrierung und Pressvorgang
  *
  * Läuft komplett auf Kern 1 (gleicher Kern wie der ADS1256-Interrupt):
- *   - Schritterzeugung in Hardware mit einem PWM-Kanal des RP2040. Jeder Schritt
+ *   - Schritterzeugung in Hardware mit einem PWM-Kanal des RP2350. Jeder Schritt
  *     löst einen kurzen Interrupt aus, der die Position zählt und genau am Ziel stoppt.
  *   - messwertIsr() wird aus dem ADS1256-Interrupt für JEDEN Messwert aufgerufen und
  *     stoppt eine Abwärtsfahrt sofort bei Kontakt bzw. bei Maximalkraft.

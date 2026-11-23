@@ -7,6 +7,16 @@
 
 #include <Arduino.h>
 
+// Diese Fassung (Zweig rp2350) ist nur für den Raspberry Pi Pico 2 W mit ARM-Kernen (Cortex-M33).
+// Die Fassung für den Pico W (RP2040) liegt im Zweig main. RISC-V geht nicht: Inline-Assembler
+// (Stapelzeiger in watchdog.cpp) und __dmb() sind ARM-spezifisch.
+#if !defined(ARDUINO_RASPBERRY_PI_PICO_2W)
+#error "Board 'Raspberry Pi Pico 2W' waehlen (die Fassung fuer den Pico W liegt im Zweig main)."
+#endif
+#if !defined(__ARM_ARCH_8M_MAIN__)
+#error "Unter Werkzeuge -> CPU Architecture 'ARM' waehlen (RISC-V wird nicht unterstuetzt)."
+#endif
+
 // ===========================================================================
 // ADS1256 an SPI0
 // ===========================================================================
@@ -43,7 +53,7 @@ constexpr float    ALARMGRENZE_G  = 60000.0f;   // 120 % (sichere Überlast)
 constexpr float    WARN_HYSTERESE = 0.98f;      // Rückfall erst unter 98 % der Grenze
 
 // Pressweg: gepresst (und aufgezeichnet) wird ab höchstens so weit über dem kalibrierten Werkzeug-Endpunkt
-// ('mp anfahrt', bis zum größten Hub von 45 mm), darüber Anfahrt. Die 960 Punkte der Pico-Kurve verteilen sich
+// ('mp anfahrt', bis zum größten Hub von 45 mm), darüber Anfahrt. Die 1984 Punkte der Pico-Kurve verteilen sich
 // auf diesen Weg, daher so knapp wie möglich einstellen. Standard ist PRESSWEG_STANDARD_MM.
 constexpr float    PRESSWEG_MAX_MM      = 45.0f;
 constexpr float    PRESSWEG_STANDARD_MM = 5.0f;

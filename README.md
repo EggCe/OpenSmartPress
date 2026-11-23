@@ -3,8 +3,11 @@
 [English](README.en.md) · **Deutsch**
 
 Präzise Kraft- und Gewichtsmessung mit einer 50-kg-Wägezelle, einem 24-Bit-ADC **ADS1256** und einem
-**Raspberry Pi Pico W**. Die Messwerte erscheinen live im Browser über WLAN und über USB auf dem PC.
+**Raspberry Pi Pico 2 W**. Die Messwerte erscheinen live im Browser über WLAN und über USB auf dem PC.
 Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umschalten.
+
+> Zweig `rp2350`: diese Fassung läuft nur auf dem **Raspberry Pi Pico 2 W (RP2350)**. Die Fassung für den
+> Raspberry Pi Pico W (RP2040) liegt im Zweig `main`.
 
 > Status: Testaufbau. Firmware und Weboberfläche laufen, Einstellungen und Grenzwerte sind auf den
 > unten beschriebenen Aufbau zugeschnitten.
@@ -34,7 +37,7 @@ Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umsch
 
 | Teil | Typ / Wert |
 |---|---|
-| Mikrocontroller | Raspberry Pi Pico W bzw. WH (RP2040) |
+| Mikrocontroller | Raspberry Pi Pico 2 W bzw. 2 WH (RP2350, ARM-Kerne, 4 MB Flash) |
 | ADC | ADS1256-Modul, 7,68-MHz-Quarz, Referenz ADR03 (2,5 V), 5 V Versorgung, 3,3-V-Logik |
 | Wägezelle | 50 kg, Flachmembran, 350-Ω-Vollbrücke, 1,0–2,0 mV/V |
 | Brückenspeisung | 5,00 V aus einem LT3042 (rauscharmer Linearregler) |
@@ -101,19 +104,22 @@ Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des
 
 1. **Arduino IDE** installieren und den Core **„Raspberry Pi Pico/RP2040/RP2350“ von Earle Philhower**
    über den Boardverwalter hinzufügen (entwickelt mit Version 6.3.2). Weitere Bibliotheken sind nicht nötig.
-2. Repository klonen. Der Ordner muss `Waegezelle_Test` heißen, damit die Arduino IDE den Sketch öffnet.
+2. Repository mit dem Zweig `rp2350` klonen. Der Ordner muss `Waegezelle_Test` heißen, damit die Arduino IDE
+   den Sketch öffnet.
    ```
-   git clone https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
+   git clone -b rp2350 https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
    ```
 3. *Optional (Entwicklung):* `wlan_zugang.beispiel.h` nach **`wlan_zugang.h`** kopieren und SSID und Passwort
    eintragen (nur 2,4-GHz-Netze). Diese Datei wird nicht ins Repository übernommen; sie gilt nur, solange keine
    Zugangsdaten über die Seite `/wlan` gespeichert sind. Ohne sie startet die Waage im Einrichtungs-Hotspot
    (siehe [WLAN einrichten](#wlan-einrichten)).
-4. `Waegezelle_Test.ino` öffnen, Board **„Raspberry Pi Pico W“** und unter *Werkzeuge → Flash Size*
-   **„2MB (Sketch: 1MB, FS: 1MB)“** wählen, dann hochladen. Im Dateisystem liegen die Sitzungen; die
-   gespeicherten Einstellungen bleiben beim Umstellen erhalten. Mit arduino-cli:
+4. `Waegezelle_Test.ino` öffnen, Board **„Raspberry Pi Pico 2W“**, unter *Werkzeuge → CPU Architecture*
+   **„ARM“** und unter *Werkzeuge → Flash Size* **„4MB (Sketch: 2MB, FS: 2MB)“** wählen, dann hochladen
+   (ein anderes Board oder RISC-V bricht das Übersetzen mit einer Meldung ab). Im Dateisystem liegen die
+   Sitzungen. Sitzungen und Einstellungen eines Pico W wandern nicht mit: vorher als CSV/JSON exportieren und die
+   Einstellungen (`i`, `mp`) notieren. Mit arduino-cli:
    ```
-   arduino-cli compile --upload -p COM5 --fqbn rp2040:rp2040:rpipicow:flash=2097152_1048576 .
+   arduino-cli compile --upload -p COM5 --fqbn rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152 .
    ```
 5. Seriellen Monitor öffnen (Zeilenende „Neue Zeile“). Nach dem Start erscheint die Adresse der Weboberfläche:
    ```
@@ -285,9 +291,9 @@ den CSV-Export; der Browser merkt sich die Wahl. Gespeichert wird immer in N, de
 Mit **Achsen …** lassen sich Bereich (Auto oder fest von/bis) und Raster (Abstand der Gitterlinien) für Weg und
 Kraft getrennt einstellen.
 
-**Auflösung der Kurve:** Der Pico speichert höchstens 960 Wegabschnitte über den Pressweg (Kraft je Abschnitt
+**Auflösung der Kurve:** Der Pico speichert höchstens 1984 Wegabschnitte über den Pressweg (Kraft je Abschnitt
 gemittelt). Ist die Pressseite während der Pressung offen, holt der Browser zusätzlich **jeden einzelnen Messwert**
-(`GET /presse/roh`, alle 100 ms; Puffer im Pico 4096 Werte ≈ 2 s bei 2000 SPS) und speichert ihn in seiner
+(`GET /presse/roh`, alle 100 ms; Puffer im Pico 16384 Werte ≈ 8 s bei 2000 SPS) und speichert ihn in seiner
 IndexedDB. Daraus entsteht eine Kurve mit einem Punkt je Motorschritt (z. B. 3,1 µm bei 320 Schritten/mm), die für
 die ausgewählte Kurve, die Auswertung und den Download „Rohdaten CSV“ (Zeit, Weg, Kraft, Phase inkl. Haltezeit)
 benutzt wird. Pressungen mit Rohdaten sind in der Tabelle mit **R** markiert. Ohne Rohdaten (Seite war zu,
@@ -354,7 +360,7 @@ Die Werte hängen stark von Aufbau, Versorgung und Umgebung ab.
 
 ## Aufbau der Software
 
-Die beiden Kerne des RP2040 teilen sich die Arbeit:
+Die beiden Kerne (Cortex-M33) des RP2350 teilen sich die Arbeit:
 
 | Kern | Aufgaben |
 |---|---|
@@ -399,13 +405,15 @@ Waegezelle_Test/
 │       ├── presse_web.cpp     Routen der Pressseite, Sitzungen, Export
 │       ├── livedaten.*        Diagrammpunkte und Live-Statistik
 │       └── seiten/            webui.h (Messseite), presse.h (Pressseite), wlan_seite.h (WLAN), webstil.h,
-│                              sprache.h (DE/EN)
+│                              sprache.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
 ├── tools/waegezelle_plot.py   PC-Programm für Live-Anzeige und Aufzeichnung über USB
 ├── tools/motortest/          eigener Sketch nur für den Antrieb (Fehlersuche, OHNE Kraftüberwachung;
 │                             Befehle über seriellen Monitor/Plotter, 'h' = Hilfe)
 ├── tools/sprache_pruefen.py   prüft, ob jeder Text der Weboberfläche eine englische Übersetzung hat
+├── tools/ram_pruefen.py       prüft nach dem Übersetzen, dass die Interrupt-Routinen nichts im Flash aufrufen
+├── tools/seiten_packen.py     erzeugt src/web/seiten/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
 ├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
-├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze
+├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
 └── docs/                      Verdrahtungsplan, Hardwaredaten (hardware.md / hardware.en.md)
 ```
 
@@ -434,8 +442,8 @@ Gramm = (Counts − tara) / faktor
 
 | Adresse | Inhalt |
 |---|---|
-| `GET /` / `GET /presse` | Messseite / Pressseite. Während der Antrieb fährt (Pressung, Kalibrierung, Fahrt) kommt stattdessen eine kurze Warteseite (503), die sich alle 2 s neu lädt: das Senden der ganzen Seite würde Kern 0 so lange blockieren, dass Proben der Pressung verloren gehen. Beide Seiten fragen vor dem Verlassen nach, solange der Antrieb fährt. |
-| `GET /stil.css` / `GET /sprache.js` | gemeinsames Stylesheet / Sprachwahl mit den englischen Texten beider Seiten (5 min zwischengespeichert) |
+| `GET /` / `GET /presse` | Messseite / Pressseite, gzip-komprimiert (`Content-Encoding: gzip`). Auch während der Antrieb fährt: der Pico sendet in Stücken von 2 KB und leert dazwischen die Puffer für Messwerte und Pressaufzeichnung. Die Pressseite fragt vor dem Verlassen nach, solange der Antrieb fährt (die Rohdaten der laufenden Pressung im Browser wären sonst unvollständig). |
+| `GET /stil.css` / `GET /sprache.js` | gemeinsames Stylesheet / Sprachwahl mit den englischen Texten beider Seiten (gzip, 5 min zwischengespeichert) |
 | `GET /daten?p=<punkt>&l=<log>` | JSON: Konfiguration, Diagrammpunkte (Zeit, Mittel, Min, Max, geglättet), Statistik, neue Protokollzeilen |
 | `POST /cmd` mit `c=<befehl>` | führt einen Befehl aus (Kopfzeile `X-Waegezelle: 1` nötig, siehe unten) |
 | `GET /presse/status` | JSON: Bereitschaft, Antrieb, aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
@@ -479,7 +487,9 @@ curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
 - **Tests:** `sh tests/host/run.sh` (braucht g++, unter Windows z. B. in WSL) prüft CRC, Binärrahmen, Statistik und
   die Sensorfehler-Erkennung auf dem PC. `python tools/sprache_pruefen.py` prüft, ob jeder Text der Weboberfläche
   eine englische Übersetzung hat. Die GitHub-Action `.github/workflows/firmware.yml` führt diese Prüfungen aus und
-  übersetzt die Firmware; sie schlägt bei Compiler-Warnungen oder mehr als 224 000 Byte statischem RAM fehl.
+  übersetzt die Firmware; sie schlägt bei Compiler-Warnungen, mehr als 410 000 Byte statischem RAM, veralteten
+  gzip-Seiten (`python tools/seiten_packen.py --pruefen`) oder einem Aufruf in den Flash aus Interrupt-Code fehl (`python tools/ram_pruefen.py <build-ordner>` nach
+  `arduino-cli compile --build-path <build-ordner>`).
 
 ## Lizenz
 

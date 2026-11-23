@@ -6,6 +6,7 @@
 #include <hardware/irq.h>
 #include <hardware/sync.h>
 #include <hardware/structs/iobank0.h>
+#include <hardware/structs/sio.h>
 #include <hardware/timer.h>
 
 // Das Objekt mit aktivem DRDY-Interrupt (es gibt nur einen ADS1256)
@@ -16,6 +17,12 @@ static bool     isrHandlerDa = false;   // GPIO-Handler auf Kern 1 eingetragen
 static inline __attribute__((always_inline)) void warteUs(uint32_t us) {
   const uint32_t t0 = time_us_32();
   while (time_us_32() - t0 <= us) { }
+}
+
+// Pegel eines Pins (GPIO 0..31) direkt aus dem SIO-Register. gpio_get() verzweigt auf dem RP2350
+// (48 GPIOs) und wird mit -Os nicht mehr eingebettet -> Aufruf in den Flash, im Interrupt verboten.
+static inline __attribute__((always_inline)) bool pinPegel(uint32_t pin) {
+  return (sio_hw->gpio_in >> pin) & 1u;
 }
 
 // 3 Bytes lesen (0x00 senden) direkt über die SPI-Register: Takt, Modus und 8 Bit hat die
@@ -335,7 +342,8 @@ void __not_in_flash_func(ADS1256::isrLesen)() {
     spaet = dt > _spaetUs;
     if (dt > _lueckeUs) {
       // Anzahl Perioden seit der letzten Flanke (gerundet), davon ist eine diese. Bis 3,5 s
-      // Lücke reicht 32-Bit-Rechnung (Hardware-Teiler); 64 Bit nur für noch längere Lücken.
+      // Lücke reicht 32-Bit-Rechnung (Divisionsbefehl des Cortex-M33); 64 Bit (Bibliotheksaufruf,
+      // im RAM) nur für noch längere Lücken.
       const uint32_t perioden = (dt < 3500000u)
           ? (dt * 1000u + _periodeNs / 2u) / _periodeNs
           : (uint32_t)(((uint64_t)dt * 1000u + _periodeNs / 2u) / _periodeNs);
@@ -359,7 +367,7 @@ void __not_in_flash_func(ADS1256::isrLesen)() {
 
   // --- Ist DRDY schon wieder HIGH, steht die nächste Aktualisierung bevor:
   //     Lesen könnte einen zerrissenen Wert liefern -> verwerfen ---
-  if (gpio_get(_pinDRDY)) {
+  if (pinPegel(_pinDRDY)) {
     _verlorenIsr = _verlorenIsr + 1;
     return;
   }

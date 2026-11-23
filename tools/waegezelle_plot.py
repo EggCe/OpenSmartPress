@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-waegezelle_plot.py - Live-Anzeige für Waegezelle_Test.ino (ADS1256 + Pico W)
+waegezelle_plot.py - Live-Anzeige für Waegezelle_Test.ino (ADS1256 + Pico 2 W)
 
 Schaltet die Firmware in den Binärmodus ("m 4") und zeigt die Rohwerte live an.
 Die Umrechnung in Gramm/µV passiert hier am PC mit den Werten aus der
@@ -572,7 +572,7 @@ class Hauptfenster(QtWidgets.QMainWindow):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Live-Anzeige Wägezelle (ADS1256 + Pico W)")
+    ap = argparse.ArgumentParser(description="Live-Anzeige Wägezelle (ADS1256 + Pico 2 W)")
     ap.add_argument("--port", help="serielle Schnittstelle, z. B. COM5 (Standard: automatisch)")
     ap.add_argument("--fenster", type=float, default=10.0, help="sichtbares Zeitfenster in s")
     ap.add_argument("--rate", type=float, choices=RATEN, help="Datenrate beim Start setzen")

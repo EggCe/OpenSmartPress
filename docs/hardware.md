@@ -2,10 +2,37 @@
 
 [English](hardware.en.md) · **Deutsch**
 
-Inhalt: Wägezelle, Antrieb (Treiber HB808C), Linearmodul mit Kugelumlaufspindel.
+Inhalt: Mikrocontroller (Pico 2 W), Wägezelle, Antrieb (Treiber HB808C), Linearmodul mit Kugelumlaufspindel.
 
 Technische Daten der verbauten Teile als Referenz (auch als Kontext für KI-Assistenten). Verdrahtung, Pins und
 Bedienung stehen in `README.md`, die Grenzwerte im Code in `src/konfig.h`.
+
+## Mikrocontroller: Raspberry Pi Pico 2 W (RP2350)
+
+| Kenngröße | Wert |
+|---|---|
+| Prozessor | RP2350A, 2 × Arm Cortex-M33, 150 MHz (Firmware nur mit ARM, nicht RISC-V) |
+| Rechenwerk | Divisionsbefehl in Hardware, FPU für `float` (einfache Genauigkeit); `double` und 64-Bit-Division in Software |
+| RAM | 520 KB SRAM |
+| Flash | 4 MB QSPI; aufgeteilt in 2 MB Programm und 2 MB Dateisystem (Sitzungen, Einstellungen) |
+| WLAN | Infineon CYW43439, nur 2,4 GHz (wie Pico W) |
+| GPIO | 3,3-V-Logik, Treiberstärke Standard 4 mA, einstellbar bis 12 mA |
+| Watchdog | max. ca. 16,7 s (Firmware: 8 s) |
+| Pinbelegung | gleich wie Pico W (GP23/24/25/29 intern für den WLAN-Chip) |
+
+Folgen für die Firmware:
+
+- **Erratum RP2350-E9 (Stepping A2):** Ein GPIO-Eingang mit eingeschaltetem internem Pull-down kann nach einem
+  HIGH-Pegel bei etwa 2 V hängen bleiben (Leckstrom des Eingangs ist größer als der Pull-down-Strom). Abhilfe laut
+  Datenblatt: externer Pull-down ≤ 8,2 kΩ oder den Eingang nicht mit Pull-down betreiben. Die Firmware benutzt
+  daher keine internen Pull-downs: die Encoder-Eingänge (`enc`, GP10/GP11) ziehen über den 20-kΩ-Widerstand des
+  Teilers nach GND (zusammen mit dem 10-kΩ-Widerstand an einem LOW treibenden Encoder ≈ 6,7 kΩ). Taster und ALM
+  benutzen Pull-ups (nicht betroffen), DRDY und MISO werden vom ADS1256 getrieben. Das Stepping zeigt `i`
+  („Prozessor: RP2350 A2“); ob neuere Steppings betroffen sind, steht in der Errata-Liste des Datenblatts.
+- Code, der aus Interrupts läuft, muss im RAM liegen. `gpio_get()` verzweigt auf dem RP2350 (48 GPIOs) und wird
+  nicht mehr eingebettet; im DRDY-Interrupt wird der Pin deshalb direkt aus `sio_hw->gpio_in` gelesen.
+  `tools/ram_pruefen.py` prüft das nach jedem Übersetzen (auch in der CI).
+- Taktteiler: PWM-Takt 150 MHz / 150 = 1 MHz (ganzzahlig), SPI-Takt für den ADS1256 1,875 MHz (≤ 1,92 MHz).
 
 ## Wägezelle
 
@@ -79,7 +106,7 @@ Folgen für die Firmware:
 
 - Beim MOSFET-Pegelwandler fließt der Strom der Optokoppler-LED (ca. 7–16 mA, bei 5 V eher unten) durch den MOSFET
   in den Pico-Pin. Die Firmware stellt GP2/GP3/GP4 deshalb in `antrieb::init()` auf 12 mA Treiberstärke
-  (Standard des RP2040: 4 mA).
+  (Standard des RP2350: 4 mA).
 - `schritteProMm` (`mp spmm`) = am Treiber eingestellte ppr / Spindelsteigung, z. B. 1600 ppr / 5 mm = 320 Schritte/mm
   (eingestellt sind 4000 ppr → 800 Schritte/mm, siehe unten).
 - Schrittfrequenz = Geschwindigkeit × `schritteProMm`; muss unter 200 kHz bleiben (bei 320 Schritte/mm und
