@@ -383,8 +383,8 @@ Status **abgeschlossen** heißt: Die Pressung lief ohne Abbruch bis zum Ende. Da
 - **Kontakt, Presstiefe** – Kontakt: erster Messwert über der Kontaktschwelle (`mp kontakt`). Presstiefe: Weg vom
   Kontakt bis zum Endpunkt.
 - **σ, Spannweite** – Standardabweichung und Max − Min aller Kraftwerte vom Kontakt bis zum Endpunkt. Die
-  Sitzungsstatistik zeigt zusätzlich Mittel, σ und Spannweite jedes Kennwerts über alle gültigen Pressungen – das
-  Maß für die Gleichmäßigkeit.
+  Sitzungsstatistik zeigt zusätzlich n, Mittel, Median, SD (σ), SD in %, MAD, Min, Max und ES (Spannweite) jedes
+  Kennwerts über alle gültigen Pressungen – das Maß für die Gleichmäßigkeit.
 - **Pressarbeit** – Fläche unter der Kurve ab Kontakt (Kraft × Weg) in Joule.
 
 ### Auflösung der Kurve
@@ -441,6 +441,71 @@ Pressungen. **Fügetiefe** = Weg vom Kontakt bis zum Endpunkt minus „Anschlag 
 „Auswertung als CSV“ exportiert alle Kennwerte und die Statistik in der gewählten Krafteinheit.
 Die Krafteinheit (N, kg oder lbs) ist über dem Diagramm wählbar; sie gilt auch für den CSV-Export.
 Gespeichert wird immer in N.
+
+### Wiederladen: Geschosse setzen
+
+Beim Geschosssetzen ist die Kraft ein Maß für den **Halsdruck** (neck tension). Streut er, streut die
+Mündungsgeschwindigkeit (v0) und damit die Höhenlage auf große Entfernung. Die Pressseite bietet dafür:
+
+- **Mittlere Kraft im Plateau** – Mittelwert der Kraft im Plateaufenster (Standard 20–80 % der Fügetiefe): die Kraft
+  im Hals ohne Einführen und ohne Kompression. Standard-Kennwert der Sortierung.
+- **Einführspitze** – beim Setzen die Losbrechkraft. Sie steigt, wenn kalibrierte Hülsen lange liegen (Kohle,
+  „Kaltverschweißen“ im Hals); ein Trend über die Sitzung zeigt das.
+- **Kompression** – Steigt die Kraft nach dem Plateaufenster bis zum Ende um mehr als „Kompression ab“ (Standard 5 %)
+  über die verlängerte Plateau-Gerade, gilt das als Kompression (gepresstes Pulver). Gezeigt werden **Beginn der
+  Kompression** (Weg ab Kontakt) und **Kompressionskraft** (Kraft über der Geraden am Ende, 0 = keine). Das
+  Plateaufenster muss vor der Kompression enden; sonst „Plateau bis“ verkleinern.
+- **Kraftabbau beim Halten** – mit Haltezeit: wie viel Prozent der Endkraft während des Haltens nachlassen.
+- **Nachgiebigkeit Rahmen** (Karte „Auswertung“, µm/N, 0 = aus) – Rahmen, Matrize und Wägezelle geben unter Last
+  nach; der Antrieb fährt auf eine Position, das Werkzeug steht also um Nachgiebigkeit × Endkraft weniger tief.
+  Messen: ohne Werkstück gegen einen starren Block pressen, Nachgiebigkeit = 1000 / Plateau-Steigung [N/mm]. Mit
+  einem Wert ≠ 0 erscheinen **Durchbiegung am Ende** und **Presstiefe korrigiert**.
+
+**Sortierung** (Karte neben der Verteilung): Kennwert wählen, Bezug **Median der Sitzung** (ab 3 gültigen
+Pressungen) oder **fester Sollwert**, dazu die Grenzen für Klasse A und B in ± % vom Bezug. Jede gültige Pressung
+bekommt **A**, **B** oder **Ausschuss** (außerhalb von B oder Rissverdacht). Das Ergebnis der letzten Pressung steht groß
+im Ablauf unter der Live-Kraft, mit Abweichung in %, Losfortschritt („Los: 37 von 50“, Losgröße aus den Ladedaten) und
+den Klassen-Zählern. Bei Ausschuss oder Abbruch piept der Browser (abschaltbar; erst nach einem Klick auf die Seite
+erlaubt). Tabelle, Trend (gepunktete Grenzlinien, Farbe = Klasse) und das Histogramm **Verteilung** zeigen die
+Klassen. Die Sitzungsstatistik nennt **Cpk** des Kennwerts gegen die Grenzen von Klasse B (ab 1,33 fällt kaum eine
+Patrone aus Klasse B). Die Grenzen gelten für die ganze Sitzung und werden auf dem Pico gespeichert.
+
+**Hülsennummern:** Unter START steht „Nächste Hülse Nr.“. Ist das Feld gefüllt, bekommt die nächste gültige Pressung
+diese Nummer, danach wird hochgezählt (07 → 08, A12 → A13); Abbrüche verbrauchen keine Nummer. Leer = aus. Die
+Nummer lässt sich in den Details der Pressung ändern. Die Zuordnung macht der Browser, der beim Pressen offen ist.
+
+**Angaben je Patrone** (Details der Pressung, Gruppe „Patrone“): Hülse Nr., **v0**, **CBTO gemessen**, **Flieger**
+(im Ziel abseits der Gruppe) und eine Bemerkung. v0 und CBTO stehen danach als Kennwerte in Statistik, Trend und
+Vergleich.
+
+**Ladedaten** (Karte unter „Verwaltung“): Kaliber, Geschoss und Los, Hülse und Los, Anzahl Brennungen, geglüht seit
+dem letzten Schuss, Halsbuchse/Expanderdorn, Setzmatrize, CBTO Soll, Pulver, Ladung, Zündhütchen, Datum des
+Kalibrierens, Losgröße, Bemerkung. Sie gehören zur aktiven Sitzung.
+
+**Serien:** Kennwert der Sortierung (und v0) je N gültige Pressungen (Standard 10, z. B. 20 für einen Durchgang):
+Mittel, SD, ES und Klassen je Serie.
+
+**Chronograph importieren …** (Karte „Kennwert und Mündungsgeschwindigkeit“): CSV-Datei wählen oder Text einfügen
+(Garmin Xero, LabRadar oder eine eigene Liste mit Komma, Semikolon oder Tabulator). Die Seite erkennt die Spalte mit
+der Geschwindigkeit und die Einheit (m/s oder fps, änderbar) und ordnet die Schüsse **der Reihe nach** den gültigen
+Pressungen ab der gewählten Nummer zu – also in der Reihenfolge schießen, in der gepresst wurde. Eine Zeile ohne
+Geschwindigkeit überspringt eine Pressung. Gespeichert wird in m/s, angezeigt in der gewählten Einheit.
+
+**Kennwert und Mündungsgeschwindigkeit:** Streudiagramm Kennwert ↔ v0 mit Ausgleichsgerade, **r**, **R²** und
+Steigung (v0-Änderung je Krafteinheit), dazu die SD von v0 über alle Patronen, nur Klasse A und A+B. Wird die SD von
+Klasse A deutlich kleiner als die von allen, lohnt das Sortieren; ist r nahe 0, hängt v0 bei diesem Los kaum von der
+Setzkraft ab. Flieger sind rot umrandet.
+
+**Sitzungen vergleichen** (Karte unter „Sitzungen“): eine zweite Sitzung laden, z. B. geglüht gegen nicht geglüht oder
+zwei Halsbuchsen. Die Karte zeigt die mittleren Kurven beider Sitzungen (Band ±1 SD), je Kennwert Mittel ± SD, ES und n,
+den Unterschied der Mittel, **p** des Welch-t-Tests (Mittelwerte), das SD-Verhältnis und **p** des F-Tests
+(Streuung); p unter 0,05 ist hervorgehoben. Darunter die Ladedaten nebeneinander mit markierten Unterschieden.
+
+**Speicherort:** Ladedaten, Sortierung, nächste Hülsennummer und die Angaben je Patrone liegen auf dem Pico in
+`/s/<id>/zusatz.json` (höchstens 16 KB, reicht für einige Hundert Patronen mit allen Angaben). Der Browser speichert
+Änderungen nach einer knappen Sekunde, nur im Stillstand; bis dahin steht „noch nicht gespeichert …“ im Kartenkopf.
+Sie stehen im JSON-Export der Sitzung (`sitzung.zusatz`) und in „Auswertung als CSV“. Ändern zwei Browser gleichzeitig,
+gilt der zuletzt gespeicherte Stand; ein anderer Browser sieht Änderungen nach dem Neuladen der Seite.
 
 ### Einstellungen
 

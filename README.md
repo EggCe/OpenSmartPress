@@ -284,6 +284,12 @@ Kurven wahlweise **ab Kontakt** ausgerichtet; **Fügekraft** ohne den Anschlag a
 **Plateau-Gerade** im einstellbaren Fenster (Steigung, Achsenabschnitt, **Laufruhe** = Streuung um die Gerade, Arbeit);
 **größter Kraftabfall** mit Markierung **Rissverdacht** (Standard ab 5 % in 0,05 mm); **Kraft in Wegfenstern** ab
 Kontakt; **Trenddiagramm** eines Kennwerts über die Pressungen mit ±3σ. „Auswertung als CSV“ exportiert alles.
+Für das **Geschosssetzen** (Wiederladen): mittlere Kraft im Plateau, Kompression (gepresstes Pulver), Kraftabbau beim
+Halten, Durchbiegung des Rahmens; **Sortierung** in Klasse A / B / Ausschuss um den Median oder einen Sollwert mit
+großer Anzeige der letzten Pressung und Ton bei Ausschuss; Verteilung, Serien, Median/MAD/ES/Cpk; Hülsennummern,
+v0, CBTO und Flieger je Patrone, Ladedaten je Sitzung; **Chronograph-Import** (CSV) mit Korrelation Kennwert ↔ v0;
+**Vergleich zweier Sitzungen** (mittlere Kurven, Welch-t- und F-Test). Details in
+[help.md](help.md#wiederladen-geschosse-setzen).
 In der Simulation haben die Kurven eine Einführspitze, und etwa jede zwölfte Pressung bekommt einen Riss.
 
 Die **Krafteinheit** ist über dem Diagramm wählbar (**N, kg, lbs**) und gilt für Diagramm, Kennwerte, Statistik und
@@ -450,7 +456,8 @@ Gramm = (Counts − tara) / faktor
 | `GET /presse/roh?id=&ab=` | binär: jede Probe der laufenden/letzten Pressung ab Probe `ab` (Kopf 48 Byte + 8 Byte je Probe, Format in `src/web/presse_web.cpp` und `src/presse.h`) |
 | `GET /sitzungen` | JSON: alle Sitzungen und Speicherbelegung |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/sitzungen.h`) |
-| `GET /sitzung/export?id=&f=csv\|json` | Export zum Herunterladen |
+| `GET /sitzung/export?id=&f=csv\|json` | Export zum Herunterladen (JSON enthält unter `sitzung.zusatz` die Zusatzdaten) |
+| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | Zusatzdaten der Pressseite (`/s/<id>/zusatz.json`: Ladedaten, Sortierung, nächste Hülsennummer, je Pressung Hülse/v0/CBTO/Flieger/Bemerkung) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 16 KB, Kopfzeile `X-Waegezelle: 1`; 409, solange der Antrieb fährt |
 | `POST /sitzung` mit `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | Sitzungen verwalten, `presse_loeschen` mit `id` und `nr` löscht eine Pressung (Kopfzeile `X-Waegezelle: 1`) |
 | `POST /zeit` mit `t=<unix>&tz=<min>` | Uhrzeit vom Browser (Kopfzeile `X-Waegezelle: 1`) |
 | `GET /wlan` | WLAN-Seite; über den Einrichtungs-Hotspot die einzige Seite (alles andere: Umleitung 302 dorthin) |
@@ -458,7 +465,7 @@ Gramm = (Counts − tara) / faktor
 | `GET /wlan/netze` | JSON: Ergebnis der Netzsuche, `[ssid, rssi, offen]` je Netz (`{"such":1}`, solange sie läuft) |
 | `POST /wlan` mit `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | Netzsuche starten, Zugangsdaten speichern (`ssid`, `pw` – fehlt es, bleibt das bisherige –, `name`), Hotspot öffnen/schließen, Zugangsdaten löschen (Kopfzeile `X-Waegezelle: 1`) |
 
-Schreibende Anfragen (`POST /cmd`, `/sitzung`, `/zeit`, `/wlan`) müssen die Kopfzeile `X-Waegezelle: 1` mitschicken, sonst
+Schreibende Anfragen (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/zeit`, `/wlan`) müssen die Kopfzeile `X-Waegezelle: 1` mitschicken, sonst
 antwortet der Pico mit 403. Ein Browser setzt eine solche Kopfzeile für eine fremde Webseite nur nach einer
 CORS-Vorabfrage, die der Pico nie erlaubt. So kann keine andere Webseite (Link, Bild, Formular) einen Befehl oder
 eine Fahrt auslösen. Von der Kommandozeile:

@@ -6,6 +6,8 @@
  *   /s/<id>/meta.bin    SitzungMeta
  *   /s/<id>/index.bin   PressKopf je Pressung, hintereinander (schnelle Übersicht)
  *   /s/<id>/pNNNN.bin   PressKopf + Punkte einer Pressung (<= 8 KB = zwei Flash-Blöcke)
+ *   /s/<id>/zusatz.json Daten der Pressseite (Ladedaten, Sortierung, je Pressung Hülse/v0/CBTO), JSON-Objekt
+ *                       <= SITZUNG_ZUSATZ_MAX Byte; der Pico speichert es unverändert (nur Rahmen { } geprüft)
  *
  * Gelöschte Pressung: der Indexeintrag bleibt als Grabstein (status = PRESS_GELOESCHT, punkte = 0), die
  * Datei pNNNN.bin wird entfernt. So bleibt Eintrag i = Pressung i+1, Nummern werden nie neu vergeben
@@ -26,6 +28,7 @@ constexpr float    KRAFT_N_PRO_STUFE = 0.02f;    // Auflösung der gespeicherten
 constexpr int16_t  PUNKT_LEER        = INT16_MIN; // Wegabschnitt ohne Messwert
 constexpr uint32_t PRESS_MAGIC       = 0x314B5250UL;   // "PRK1"
 constexpr uint16_t PRESS_VERSION     = 1;
+constexpr size_t   SITZUNG_ZUSATZ_MAX = 16384;   // zusatz.json; die Anfrage liegt beim Empfang zweimal im Heap
 
 enum PressStatus : uint8_t {
   PRESS_OK = 0,           // bis zum Endpunkt bzw. zur Maximalkraft gepresst und zurückgefahren
@@ -116,6 +119,8 @@ bool     sitzungAendern(uint16_t id, const char *name, const char *notiz);
 bool     sitzungLoeschen(uint16_t id);
 bool     sitzungPresseLoeschen(uint16_t id, uint32_t nr);   // Pressung als gelöscht markieren, Kurve entfernen
 uint32_t sitzungAnzahlGueltig(uint16_t id);                 // Pressungen ohne die gelöschten
+// zusatz.json ersetzen (atomar über zusatz.neu); daten muss ein JSON-Objekt sein, n <= SITZUNG_ZUSATZ_MAX
+bool     sitzungZusatzSchreiben(uint16_t id, const char *daten, size_t n);
 bool     sitzungMetaLesen(uint16_t id, SitzungMeta &m, uint32_t &anzahl);   // anzahl = Indexeinträge
 // Alle Sitzungen (aufsteigend nach id); anzahl = Pressungen ohne die gelöschten
 void     sitzungenAuflisten(void (*cb)(const SitzungMeta &m, uint32_t anzahl, void *ctx), void *ctx);

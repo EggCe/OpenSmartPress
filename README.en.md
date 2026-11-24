@@ -287,6 +287,11 @@ curves optionally aligned **from contact**; **joining force** without the end st
 **plateau line** in an adjustable window (slope, intercept, **smoothness** = scatter around the line, work);
 **largest force drop** marked as **suspected crack** (default from 5 % within 0.05 mm); **force in path windows** from
 contact; **trend chart** of an indicator over the presses with ±3σ. "Analysis as CSV" exports everything.
+For **bullet seating** (reloading): mean plateau force, compression (compressed powder), force relaxation during hold,
+frame deflection; **sorting** into class A / B / reject around the median or a target value, with a large display of
+the latest press and a sound on rejects; distribution, strings, median/MAD/ES/Cpk; case numbers, MV, CBTO and flyers
+per round, load data per session; **chronograph import** (CSV) with correlation value ↔ MV; **comparison of two
+sessions** (mean curves, Welch t-test and F-test). Details in [help.en.md](help.en.md#reloading-seating-bullets).
 In the simulation the curves have an insertion peak, and roughly every twelfth press gets a crack.
 
 The **force unit** can be selected above the chart (**N, kg, lbs**) and applies to the chart, indicators, statistics
@@ -455,7 +460,8 @@ grams = (counts − tara) / faktor
 | `GET /presse/roh?id=&ab=` | binary: every sample of the running/last press from sample `ab` (header 48 bytes + 8 bytes per sample, format in `src/web/presse_web.cpp` and `src/presse.h`) |
 | `GET /sitzungen` | JSON: all sessions and storage usage |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binary: headers of all presses / one press (format in `src/sitzungen.h`) |
-| `GET /sitzung/export?id=&f=csv\|json` | export for download |
+| `GET /sitzung/export?id=&f=csv\|json` | export for download (the JSON contains the additional data under `sitzung.zusatz`) |
+| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | additional data of the press page (`/s/<id>/zusatz.json`: load data, sorting, next case number, per press case/MV/CBTO/flyer/remark) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 16 KB, header `X-Waegezelle: 1`; 409 while the drive is moving |
 | `POST /sitzung` with `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | manage sessions (new/select/close/rename/delete; `presse_loeschen` with `id` and `nr` deletes one press; header `X-Waegezelle: 1`) |
 | `POST /zeit` with `t=<unix>&tz=<min>` | time from the browser (header `X-Waegezelle: 1`) |
 | `GET /wlan` | WLAN page; the only page through the setup hotspot (everything else: 302 redirect to it) |
@@ -463,7 +469,7 @@ grams = (counts − tara) / faktor
 | `GET /wlan/netze` | JSON: result of the network search, `[ssid, rssi, open]` per network (`{"such":1}` while it runs) |
 | `POST /wlan` with `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | start network search, save credentials (`ssid`, `pw` – if missing, the current one is kept –, `name`), open/close hotspot, delete credentials (header `X-Waegezelle: 1`) |
 
-Writing requests (`POST /cmd`, `/sitzung`, `/zeit`, `/wlan`) must send the header `X-Waegezelle: 1`, otherwise the
+Writing requests (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/zeit`, `/wlan`) must send the header `X-Waegezelle: 1`, otherwise the
 Pico answers with 403. A browser only sets such a header for a foreign web page after a
 CORS preflight, which the Pico never allows. So no other web page (link, image, form) can trigger a command or
 a move. From the command line:

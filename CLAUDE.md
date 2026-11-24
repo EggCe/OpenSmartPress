@@ -52,7 +52,7 @@ translation (see "Bilingual docs and UI" above).
   ~/bin/arduino-cli compile --fqbn rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152 --warnings all --build-path build .
   python tools/ram_pruefen.py build
   ```
-  Must build without compiler warnings. Reference size: ~552 KB of 2 MB flash, ~402 KB of 512 KB static RAM (~120 KB
+  Must build without compiler warnings. Reference size: ~573 KB of 2 MB flash, ~402 KB of 512 KB static RAM (~120 KB
   left for heap/stack — the IDE's "low memory" notice above 75 % is expected; `roh[ROH_N]` is 128 KB, the press
   recording ring `proben[PROBEN_N]` 96 KB; CI fails above 410 000 bytes; `wd` shows both cores' stack
   high-water marks). `tools/ram_pruefen.py` disassembles the build and fails if any `.time_critical` function of the
@@ -113,6 +113,14 @@ translation (see "Bilingual docs and UI" above).
   A deleted press (`sitzungPresseLoeschen`, `sit pl`, `POST /sitzung a=presse_loeschen`) stays in `index.bin` as a
   tombstone (`status = PRESS_GELOESCHT`, `punkte = 0`) and its `pNNNN.bin` is removed: index entry i stays press
   i+1 and numbers are never reused (new nr = entries + 1). Page, export and session counts skip tombstones.
+  `zusatz.json` (≤ `SITZUNG_ZUSATZ_MAX` 16 KB, `GET/POST /sitzung/zusatz`, `sitzungZusatzSchreiben()` atomic via
+  `zusatz.neu`) is owned by the press page: load data, sorting limits, next case number, per press nr
+  `{h case, v MV [m/s], c CBTO, f flyer, b remark}`. The Pico only checks the `{ }` frame and embeds it as
+  `sitzung.zusatz` in the JSON export; the body arrives as arg `plain` and sits in the heap twice, hence the cap.
+- **Reloading analysis** (all in the press page): mean plateau force (default sorting value), compression (rise above
+  the extended plateau line), hold relaxation, frame compliance; class A/B/reject around median or target (`SI`,
+  `klasse()`), histogram, strings, Cpk, chronograph CSV import, value ↔ MV correlation, session comparison (Welch t /
+  F test via `betai()`). Kennwerte for MV/CBTO read the global `Z`; `mitZusatz()` swaps it for the comparison session.
 - **Flash writes pause core 1** (ADC ISR, step counting). All writes go through `sitzungen.cpp`, which refuses while
   `antrieb::beschaeftigt()`, and call `watchdogWarten()` + `messTimeoutNeustart()` afterwards.
 - Web: `/presse` page, routes in `src/web/presse_web.cpp` (status, sessions, binary curves, CSV/JSON export). Long

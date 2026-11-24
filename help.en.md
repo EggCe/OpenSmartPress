@@ -390,8 +390,8 @@ about the part – check indicators, suspected crack and trend for that.
 - **Contact, press depth** – contact: first sample above the contact threshold (`mp kontakt`). Press depth: path from
   contact to the end point.
 - **σ, range** – standard deviation and max − min of all force values from contact to the end point. The
-  session statistics additionally show mean, σ and range of every indicator over all valid presses – the
-  measure of uniformity.
+  session statistics additionally show n, mean, median, SD (σ), SD in %, MAD, min, max and ES (range) of every
+  indicator over all valid presses – the measure of uniformity.
 - **Press work** – area under the curve from contact (force × path) in joules.
 
 ### Curve resolution
@@ -448,6 +448,69 @@ presses. **Joining depth** = path from contact to the end point minus "Exclude e
 "Analysis as CSV" exports all indicators and the statistics in the selected force unit.
 The force unit (N, kg or lbs) can be selected above the chart; it also applies to the CSV export.
 Data is always stored in N.
+
+### Reloading: seating bullets
+
+When seating bullets, the force is a measure of **neck tension**. If it varies, the muzzle velocity (MV) varies and
+with it the vertical position of the shots at long range. The press page offers:
+
+- **Mean plateau force** – mean force in the plateau window (default 20–80 % of the joining depth): the force in the
+  neck without entry and without compression. Default sorting value.
+- **Insertion peak** – for seating, the breakaway force. It rises when sized cases sit for a long time (carbon,
+  "cold welding" in the neck); a trend over the session shows it.
+- **Compression** – if the force after the plateau window rises above the extended plateau line by more than
+  "Compression from" (default 5 %) until the end, this counts as compression (compressed powder). Shown are
+  **compression onset** (path from contact) and **compression force** (force above the line at the end, 0 = none).
+  The plateau window has to end before the compression; otherwise reduce "Plateau to".
+- **Force relaxation during hold** – with a hold time: what percentage of the end force is lost while holding.
+- **Frame compliance** ("Analysis" card, µm/N, 0 = off) – frame, die and load cell yield under load; the drive moves
+  to a position, so the tool ends up compliance × end force less deep. To measure: press against a rigid block
+  without a workpiece, compliance = 1000 / plateau slope [N/mm]. With a value ≠ 0, **deflection at end** and
+  **pressing depth corrected** appear.
+
+**Sorting** (card next to the distribution): choose the value, reference **session median** (from 3 valid presses) or
+**fixed target value**, plus the limits for class A and B in ± % of the reference. Every valid press gets **A**, **B**
+or **reject** (outside B or suspected crack). The result of the latest press is shown large in the procedure below
+the live force, with the deviation in %, lot progress ("Lot: 37 of 50", lot size from the load data) and the class
+counters. On a reject or abort the browser beeps (can be switched off; only allowed after a click on the page).
+Table, trend (dotted limit lines, colour = class) and the **distribution** histogram show the classes. The session
+statistics show **Cpk** of the value against the class B limits (from 1.33 hardly any round falls outside class B).
+The limits apply to the whole session and are stored on the Pico.
+
+**Case numbers:** below START there is "Next case no.". If it is filled in, the next valid press gets this number,
+then it is incremented (07 → 08, A12 → A13); aborts don't use up a number. Empty = off. The number can be changed in
+the press details. The browser that is open while pressing does the assignment.
+
+**Per-round data** (press details, group "Round"): case no., **MV**, **CBTO measured**, **flyer** (off the group on
+target) and a remark. MV and CBTO then appear as values in statistics, trend and comparison.
+
+**Load data** (card under "Management"): cartridge, bullet and lot, case and lot, number of firings, annealed since
+last firing, neck bushing/expander mandrel, seating die, CBTO target, powder, charge, primer, date the cases were
+sized, lot size, remark. They belong to the active session.
+
+**Strings:** sorting value (and MV) per N valid presses (default 10, e.g. 20 for a relay): mean, SD, ES and classes
+per string.
+
+**Import chronograph …** ("Value and muzzle velocity" card): choose a CSV file or paste text (Garmin Xero, LabRadar or
+your own list with comma, semicolon or tab). The page detects the velocity column and the unit (m/s or fps, can be
+changed) and assigns the shots **in order** to the valid presses from the chosen number – so fire the rounds in the
+order they were pressed. A row without a velocity skips one press. Stored in m/s, shown in the selected unit.
+
+**Value and muzzle velocity:** scatter plot value ↔ MV with regression line, **r**, **R²** and slope (MV change per
+force unit), plus the SD of MV over all rounds, class A only and A+B. If the SD of class A is clearly smaller than
+that of all rounds, sorting pays off; if r is close to 0, MV hardly depends on the seating force for this lot.
+Flyers have a red ring.
+
+**Compare sessions** (card below "Sessions"): load a second session, e.g. annealed vs. not annealed or two neck
+bushings. The card shows the mean curves of both sessions (band ±1 SD), per value mean ± SD, ES and n, the difference
+of the means, **p** of the Welch t-test (means), the SD ratio and **p** of the F-test (spread); p below 0.05 is
+highlighted. Below that the load data side by side with differences marked.
+
+**Storage:** load data, sorting, next case number and the per-round data are stored on the Pico in
+`/s/<id>/zusatz.json` (at most 16 KB, enough for a few hundred rounds with all data). The browser saves changes after
+about a second, only while the drive is stopped; until then the card header shows "not saved yet …". They are part of
+the session's JSON export (`sitzung.zusatz`) and of "Analysis as CSV". If two browsers change data at the same time,
+the last saved state wins; another browser sees changes after reloading the page.
 
 ### Settings
 

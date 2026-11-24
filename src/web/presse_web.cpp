@@ -8,6 +8,8 @@
  *   GET  /sitzung/index?id=         binär: PressKopf je Pressung (128 Byte)
  *   GET  /sitzung/presse?id=&nr=    binär: PressKopf + Punkte
  *   GET  /sitzung/export?id=&f=&e=  CSV (Excel, ';' und Dezimalkomma, Kraft in e = N|kg|lbs) bzw. JSON (immer N)
+ *   GET  /sitzung/zusatz?id=        JSON der Pressseite (Ladedaten, Sortierung, je Pressung Hülse/v0/CBTO), "{}" ohne Datei
+ *   POST /sitzung/zusatz?id=        Rumpf (text/plain) = neues JSON-Objekt, <= SITZUNG_ZUSATZ_MAX; 409 während der Fahrt
  *   POST /sitzung  a=neu|wahl|zu|aendern|loeschen|presse_loeschen, id, name, notiz, nr
  *   POST /zeit     t = Unix-Zeit, tz = Minuten östlich von UTC
  */
@@ -241,6 +243,42 @@ static void webSitzungAktion() {
   srv->send(200, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
 }
 
+// zusatz.json einer Sitzung roh weitersenden (Antwort muss schon begonnen sein, jsonStart)
+static void zusatzStreamen(uint16_t id) {
+  char p[40];
+  sitzungPfad(p, sizeof(p), id, "zusatz.json");
+  File f = LittleFS.open(p, "r");
+  if (!f || f.size() < 2) { if (f) f.close(); jsonf("{}"); return; }
+  jsonFlush();
+  char puf[512];
+  for (;;) {
+    const int n = f.read((uint8_t *)puf, sizeof(puf));
+    if (n <= 0) break;
+    srv->sendContent(puf, (size_t)n);
+    hintergrund();
+  }
+  f.close();
+}
+
+static void webZusatzLesen() {
+  const uint16_t id = argId("id");
+  SitzungMeta m;
+  uint32_t anzahl;
+  if (!sitzungMetaLesen(id, m, anzahl)) { srv->send(404, "text/plain", "Sitzung nicht gefunden"); return; }
+  jsonStart();
+  zusatzStreamen(id);
+  jsonEnde();
+}
+
+static void webZusatzSchreiben() {
+  if (!webSchreibenErlaubt()) return;
+  if (presseLaeuft() || antrieb::beschaeftigt()) { srv->send(409, "text/plain", "Antrieb faehrt"); return; }
+  const String &d = srv->arg("plain");
+  if (d.length() > SITZUNG_ZUSATZ_MAX) { srv->send(413, "text/plain", "zu gross"); return; }
+  const bool ok = sitzungZusatzSchreiben(argId("id"), d.c_str(), d.length());
+  srv->send(ok ? 200 : 500, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
+}
+
 static void webZeit() {
   if (!webSchreibenErlaubt()) return;
   zeitSetzen(strtoul(srv->arg("t").c_str(), nullptr, 10), (int32_t)strtol(srv->arg("tz").c_str(), nullptr, 10));
@@ -372,7 +410,9 @@ static void webExport() {
     // jsonf sendet höchstens 255 Zeichen je Aufruf: Name und Notiz einzeln
     jsonf("{\"format\":\"waegezelle-sitzung\",\"version\":1,\"sitzung\":{\"id\":%u,\"name\":\"%s\",", m.id, m.name);
     jsonf("\"notiz\":\"%s\",", m.notiz);
-    jsonf("\"erstellt\":%lu,\"exportiert\":%lu},\"pressen\":[", (unsigned long)m.erstellt, (unsigned long)zeitJetzt());
+    jsonf("\"erstellt\":%lu,\"exportiert\":%lu,\"zusatz\":", (unsigned long)m.erstellt, (unsigned long)zeitJetzt());
+    zusatzStreamen(id);                                   // Ladedaten, Sortierung, Hülse/v0/CBTO der Pressseite
+    jsonf("},\"pressen\":[");
     File f = LittleFS.open(ix, "r");
     bool erste = true;
     while (f && kopfLesen(f, k)) {
@@ -412,6 +452,8 @@ void presseWebRouten() {
   srv->on("/sitzung/index", HTTP_GET, webSitzungIndex);
   srv->on("/sitzung/presse", HTTP_GET, webEinzelpresse);
   srv->on("/sitzung/export", HTTP_GET, webExport);
+  srv->on("/sitzung/zusatz", HTTP_GET, webZusatzLesen);
+  srv->on("/sitzung/zusatz", HTTP_POST, webZusatzSchreiben);
   srv->on("/sitzung", HTTP_POST, webSitzungAktion);
   srv->on("/zeit", HTTP_POST, webZeit);
 }
