@@ -336,6 +336,28 @@ python tools/waegezelle_plot.py --port COM5 --rate 2000 --fenster 10
 
 The serial monitor must be closed. Web interface and PC program can run at the same time.
 
+### Stiffness check up to 20 kg
+
+In the browser: button **"Check stiffness …"** on the measurement page (Setup, drive card), see
+[help.en.md](help.en.md#checking-the-stiffness). Over USB without a browser: `tools/steifigkeit_pruefen.py` loads the cell step by step via the drive up to the target force (default 20 kg)
+and back. The drive stands still at every point and the force is averaged. Output: stiffness in kg/mm
+(fitted line from 20 % of the peak force), linearity, hysteresis (loading vs. unloading) and zero return.
+Tool resting on the cell, **without workpiece**; if the stroke is not calibrated yet, the script asks and runs
+`mot kal`. During the check `mp fmax` is set to target + 10 %, the firmware stops every downward move there.
+Afterwards `fmax` and the output mode are restored (not saved). Ctrl+C sends `x` and unloads.
+The press page uses the loading curve (taken over in the browser or loaded as CSV) to subtract the machine's
+compliance from the path (Analysis card, "Subtract compliance").
+
+```
+pip install pyserial numpy matplotlib
+python tools/steifigkeit_pruefen.py                       # 20 kg, port searched automatically
+python tools/steifigkeit_pruefen.py --ziel 20000 --punkte 20 --csv steif.csv --plot
+python tools/steifigkeit_pruefen.py --k-min 100 --hyst-max 2 --null-max 50   # with limits, exit code 0/1
+```
+
+`--help` lists all options (step sizes, settling and averaging time, `--max-weg`, `--kal` forces `mot kal`).
+The serial monitor must be closed.
+
 ## Example measurement: noise by data rate
 
 Unloaded cell in the press, motor powered (standing still), WLAN on, PGA 64, factor 11.62 counts/g, 3 s each
@@ -407,6 +429,7 @@ Waegezelle_Test/
 │       └── seiten/            webui.h (measurement page), presse.h (press page), wlan_seite.h (WLAN), webstil.h,
 │                              sprache.h (DE/EN)
 ├── tools/waegezelle_plot.py   PC program for live display and recording over USB
+├── tools/steifigkeit_pruefen.py  stiffness check up to 20 kg (force-path, linearity, hysteresis) over USB
 ├── tools/motortest/          separate sketch for the drive only (troubleshooting, WITHOUT force monitoring;
 │                             commands via serial monitor/plotter, 'h' = help)
 ├── tools/sprache_pruefen.py   checks that every web UI text has an English translation

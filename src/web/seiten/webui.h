@@ -97,6 +97,7 @@ document.documentElement.dataset.modus=JSON.parse(localStorage.getItem("wz_modus
     <button class="einr" data-c="mot auf 1">Auf 1 mm</button>
     <button class="einr" data-c="mot ab 1">Ab 1 mm</button>
     <button class="einr" data-c="mot ab 0.1">Ab 0,1 mm</button>
+    <button class="einr" id="sfOeffnen" title="Belastet die Zelle schrittweise bis zur Zielkraft und zurück: Steifigkeit, Linearität, Hysterese – ohne Werkstück">Steifigkeit prüfen …</button>
     <button class="stopp" data-c="x" title="Taste Esc">STOPP</button>
   </div>
   <div class="sub einr" id="motParam">&nbsp;</div>
@@ -132,6 +133,28 @@ document.documentElement.dataset.modus=JSON.parse(localStorage.getItem("wz_modus
     <div class="knoepfe"><button class="sendet" id="kalSpeichern">Speichern</button></div></div></div>
   <div class="sub" id="kalLauf">&nbsp;</div>
   <div class="knoepfe"><button id="kalZu">Schließen</button></div>
+</dialog>
+<dialog id="sfDlg" style="width:760px;max-width:calc(100vw - 32px)">
+  <div class="titel">Steifigkeit prüfen</div>
+  <div class="sub">Werkzeug über der Zelle, <b>kein Werkstück</b>. Der Antrieb fährt in Schritten bis zur Zielkraft
+    und zurück, an jedem Punkt steht er und die Kraft wird gemittelt. Während der Prüfung stoppt die Firmware jede
+    Abwärtsfahrt bei Zielkraft + 10 % (fmax), danach gilt wieder der alte Wert.</div>
+  <div class="leiste" style="margin-top:8px">
+    <label>Zielkraft [kg] <input type="number" id="sfZiel" min="0.5" max="50" step="any" value="20"></label>
+    <label>Punkte <input type="number" id="sfPunkte" min="5" max="100" step="1" value="20"></label>
+    <label title="Startpunkt über dem Werkzeug-Endpunkt (Weg 0)">Abstand [mm] <input type="number" id="sfAbstand" min="0.02" max="2" step="any" value="0.1"></label>
+    <label title="Wartezeit nach jedem Schritt, danach wird 0,5 s gemittelt">Beruhigen [s] <input type="number" id="sfRuhe" min="0" max="10" step="any" value="0.5"></label>
+  </div>
+  <canvas id="sfPlot" style="width:100%;height:260px;display:block;margin-top:10px"></canvas>
+  <div class="sub" id="sfLauf">&nbsp;</div>
+  <div id="sfErg"></div>
+  <div class="knoepfe">
+    <button class="primaer" id="sfStart">Prüfung starten</button>
+    <button class="stopp" id="sfStopp" title="Taste Esc">STOPP</button>
+    <button id="sfCsv" disabled>CSV speichern</button>
+    <button id="sfUebernehmen" disabled title="Belastungskurve in diesem Browser speichern: die Pressseite zieht damit die Nachgiebigkeit der Maschine vom Weg ab">Für die Pressseite übernehmen</button>
+    <button id="sfZu">Schließen</button>
+  </div>
 </dialog>
 </main>
 <div class="stoppleiste" id="stoppleiste" hidden><span id="stoppText">Antrieb fährt</span>
@@ -259,9 +282,10 @@ function rueckmeldung(zeilen){
 async function befehl(c){
   rmBis=Date.now()+3500;
   try{const r=await fetch("/cmd",{method:"POST",headers:{"X-Waegezelle":"1"},body:new URLSearchParams({c})});
-    if(!r.ok)meldung(T("Befehl „{0}“ abgelehnt (HTTP {1})",c,r.status),"fehler");}
+    if(!r.ok)meldung(T("Befehl „{0}“ abgelehnt (HTTP {1})",c,r.status),"fehler");
+    return r.ok;}
   catch(e){meldung(T("Befehl „{0}“ nicht gesendet – keine Verbindung",c),"fehler");
-    logText(T("# Browser: Befehl '{0}' konnte nicht gesendet werden",c)+"\n");}
+    logText(T("# Browser: Befehl '{0}' konnte nicht gesendet werden",c)+"\n");return false;}
 }
 
 // ---------- Log ----------
@@ -318,9 +342,10 @@ function leistenZeigen(){
   if(faehrt)$("stoppText").textContent=TF(m.z)+(m.ok?" · "+f(m.pos/m.spmm,2)+" mm":"");
 }
 setInterval(leistenZeigen,500);
+let datenNr=0;                                                // zählt die /daten-Antworten (Steifigkeitsprüfung)
 function verarbeiten(d){
   if(pn!==null&&d.pn<pn){P=[];logText(T("# Browser: Pico wurde neu gestartet")+"\n");}
-  cfg=d.cfg;letzt=d;
+  cfg=d.cfg;letzt=d;datenNr++;
   for(const p of d.p)P.push(p);
   pn=d.pn;
   logAufnehmen(d.log);ln=d.ln;logGeladen=true;
@@ -333,7 +358,7 @@ function verarbeiten(d){
   if(document.activeElement!==selRate)selRate.value=String(cfg.rate);
   flAngleichen(cfg.filter);
   if(!wsGesetzt){$("ws").value=String(d.ws);wsGesetzt=true;}
-  wertZeigen();statusZeigen();motZeigen();kalZeigen();leistenZeigen();
+  wertZeigen();statusZeigen();motZeigen();kalZeigen();sfZeigen();leistenZeigen();
 }
 
 // ---------- Waage kalibrieren (Dialog): Tara -> k <g> -> s ----------
@@ -399,6 +424,250 @@ function motZeigen(){
     m.vs,m.kg,m.ue,f(m.fmax/1000,1),m.hub);
   document.querySelectorAll('#antriebKarte button[data-c^="mot"]').forEach(b=>{b.disabled=!!m.lauf||!m.ok;});
 }
+
+// ---------- Steifigkeit prüfen (Dialog): schrittweise belasten bis zur Zielkraft und zurück ----------
+// Läuft ganz im Browser mit 'mot s <n>' und 'mp fmax'; Position in Schritten aus /daten (mot.pos),
+// Kraft = Mittel der Graphpunkte (Pico-Zeitstempel) nach der Beruhigungszeit.
+const sf={lauf:false,abbruch:false,belastet:false,fmaxAlt:null,punkte:[],erg:null,text:"",ziel:20000};
+const SF_ZIEL="Ziel erreicht",SF_KRAFT="Maximalkraft erreicht";      // Stoppgründe der Firmware (deutsch)
+const sfSchlaf=ms=>new Promise(r=>setTimeout(r,ms));
+function sfFehler(text){const e=new Error(text);e.sf=true;return e;}
+// nächste /daten-Antwort; mitAbbruch: STOPP und Verbindungsverlust beenden das Warten
+async function sfDaten(mitAbbruch=true){
+  const n=datenNr,t0=Date.now();
+  while(datenNr===n){
+    if(mitAbbruch&&sf.abbruch)throw sfFehler(T("Abgebrochen."));
+    if(Date.now()-t0>5000)throw sfFehler(T("Keine Verbindung zum Pico."));
+    await sfSchlaf(40);
+  }
+  if(mitAbbruch&&sf.abbruch)throw sfFehler(T("Abgebrochen."));
+  return letzt;
+}
+async function sfBis(bed,ms,text,mitAbbruch=true){
+  const t0=Date.now();
+  for(;;){const d=await sfDaten(mitAbbruch);if(bed(d))return d;if(Date.now()-t0>ms)throw sfFehler(text);}
+}
+async function sfBefehl(c){if(!await befehl(c))throw sfFehler(T("Befehl „{0}“ nicht gesendet",c));}
+// relative Fahrt (+ = ab); liefert den Stoppgrund
+async function sfFahren(n,mitAbbruch=true){
+  if(!n)return SF_ZIEL;
+  const p0=letzt.mot.pos,t0=Date.now();
+  await sfBefehl("mot s "+n);
+  const d=await sfBis(d=>{
+    if(!d.mot.lauf&&d.mot.pos===p0&&Date.now()-t0>3000)throw sfFehler(T("Fahrt nicht gestartet – Meldung im Protokoll prüfen."));
+    return !d.mot.lauf&&d.mot.pos!==p0;
+  },60000,T("Fahrt dauert zu lange."),mitAbbruch);
+  return d.mot.stopp;
+}
+// Kraft in g (Mittel, Streuung) über 0,5 s nach der Beruhigungszeit
+async function sfKraft(){
+  const ruhe=Math.max(0,+$("sfRuhe").value||0)*1000,d=await sfDaten();
+  const tA=d.t+ruhe,tB=tA+500;
+  await sfBis(()=>P.length&&P[P.length-1][0]>=tB,ruhe+5000,T("Keine Messwerte."));
+  const w=P.filter(p=>p[0]>=tA&&p[0]<=tB).map(p=>umrechnenG(p[1]));
+  if(w.length<3)throw sfFehler(T("Keine Messwerte."));
+  const mw=w.reduce((a,b)=>a+b,0)/w.length;
+  return {mw,s:Math.sqrt(w.reduce((a,b)=>a+(b-mw)*(b-mw),0)/(w.length-1))};
+}
+function sfText(t){sf.text=t;sfZeigen();}
+async function sfPunkt(phase,f0){
+  const k=await sfKraft(),m=letzt.mot,p={ph:phase,x:m.pos/m.spmm,kr:k.mw-f0,s:k.s};
+  sf.punkte.push(p);sfZeichnen();
+  return p.kr;
+}
+async function sfStarten(){
+  const m=letzt&&letzt.mot,zahlAus=id=>parseFloat(String($(id).value).replace(",","."));
+  const ziel=zahlAus("sfZiel")*1000,anzahl=Math.round(zahlAus("sfPunkte")),abstand=zahlAus("sfAbstand");
+  if(!(ziel>=500&&ziel<=cfg.nennlast)){$("sfZiel").focus();return;}
+  if(!(anzahl>=5&&anzahl<=100)){$("sfPunkte").focus();return;}
+  if(!(abstand>=0.02&&abstand<=2)){$("sfAbstand").focus();return;}
+  if(!m.ref&&!confirm(T("Der Hub ist noch nicht kalibriert. Jetzt kalibrieren? Werkzeug über der Zelle, kein Werkstück.")))return;
+  Object.assign(sf,{lauf:true,abbruch:false,belastet:false,fmaxAlt:null,punkte:[],erg:null,ziel});
+  sfErgZeigen();sfZeichnen();
+  try{
+    if(!letzt.mot.ref){
+      sfText(T("Hub wird kalibriert …"));
+      await sfBefehl("mot kal");
+      await sfBis(d=>d.mot.lauf,3000,T("Hub-Kalibrierung nicht gestartet – Meldung im Protokoll prüfen."));
+      await sfBis(d=>!d.mot.lauf,180000,T("Hub-Kalibrierung dauert zu lange."));
+      if(!letzt.mot.ref)throw sfFehler(T("Hub-Kalibrierung fehlgeschlagen – Protokoll prüfen."));
+    }
+    const spmm=letzt.mot.spmm,startPos=letzt.mot.pos,grenze=Math.min(Math.round(ziel*1.1),cfg.nennlast);
+    sf.fmaxAlt=letzt.mot.fmax;
+    await sfBefehl("mp fmax "+grenze);
+    await sfBis(d=>Math.abs(d.mot.fmax-grenze)<1,3000,T("fmax wurde nicht übernommen."));
+    const nullPos=-Math.round(abstand*spmm);
+    sfText(T("Fahre auf {0} mm über den Werkzeug-Endpunkt …",f(abstand,2)));
+    let g=await sfFahren(nullPos-letzt.mot.pos);
+    if(g!==SF_ZIEL)throw sfFehler(T("Anfahrt gestoppt: {0}",TF(g)));
+    sfText(T("Nullkraft messen …"));
+    const k0=await sfKraft(),f0=k0.mw;
+    sf.punkte.push({ph:"null",x:letzt.mot.pos/spmm,kr:0,s:k0.s});
+    sf.belastet=true;
+    // Belasten: feine Schritte bis zum Kontakt, danach Schrittweite aus der gemessenen Steigung
+    const minS=Math.max(1,Math.round(0.005*spmm)),maxS=Math.max(minS,Math.round(0.1*spmm)),maxTief=Math.round(3*spmm);
+    const kontakt=letzt.mot.kg,liste=[];
+    let schr=minS,kr=0,krAlt=0,posAlt=letzt.mot.pos;
+    for(;;){
+      const pos=letzt.mot.pos;
+      if(pos+schr>maxTief)throw sfFehler(T("Zielkraft 3 mm unter dem Werkzeug-Endpunkt nicht erreicht (zuletzt {0} kg).",f(kr/1000,2)));
+      g=await sfFahren(schr);
+      liste.push(letzt.mot.pos-pos);
+      kr=await sfPunkt("belasten",f0);
+      sfText(T("Belasten: {0} kg von {1} kg",f(kr/1000,2),f(ziel/1000,2)));
+      if(g===SF_KRAFT||kr>=ziel)break;
+      if(g!==SF_ZIEL)throw sfFehler(T("Fahrt gestoppt: {0}",TF(g)));
+      const p=letzt.mot.pos;
+      if(kr>kontakt&&krAlt>kontakt&&p>posAlt){
+        const k=(kr-krAlt)/(p-posAlt);                             // g pro Schritt
+        if(k>0){const rest=ziel-kr;
+          schr=Math.max(minS,Math.min(maxS,Math.round(Math.min(ziel/anzahl,rest*1.02)/k),Math.ceil(rest/k)+1));}
+      }
+      krAlt=kr;posAlt=p;
+    }
+    // Entlasten mit denselben Schritten; ist die Zelle frei, den Rest in einem Zug
+    for(let i=liste.length-1;i>=0;i--){
+      g=await sfFahren(-liste[i]);
+      if(g!==SF_ZIEL)throw sfFehler(T("Rückfahrt gestoppt: {0}",TF(g)));
+      const kr2=await sfPunkt("entlasten",f0);
+      sfText(T("Entlasten: {0} kg",f(kr2/1000,2)));
+      if(kr2<kontakt)break;
+    }
+    if(letzt.mot.pos!==nullPos){await sfFahren(nullPos-letzt.mot.pos);await sfPunkt("entlasten",f0);}
+    sf.belastet=false;
+    sfText(T("Zurück zur Ausgangsposition …"));
+    await sfFahren(startPos-letzt.mot.pos);
+    sf.erg=sfAuswerten();
+    sfText(T("Prüfung beendet."));
+  }catch(e){
+    sfText(T("Abbruch: {0}",e.sf?e.message:String(e)));
+    await sfAufraeumen();
+  }finally{
+    await sfFmaxZurueck();
+    sf.lauf=false;sfErgZeigen();sfZeichnen();sfZeigen();
+  }
+}
+// nach Abbruch: anhalten und entlasten (ohne Abbruchprüfung, sonst endet das Warten sofort)
+async function sfAufraeumen(){
+  try{
+    await befehl("x");
+    await sfBis(d=>!d.mot.lauf,3000,"",false);
+    if(sf.belastet){
+      const mm=Math.min(+$("sfAbstand").value+0.5,letzt.mot.hub);
+      await sfFahren(-Math.round(mm*letzt.mot.spmm),false);
+      sf.belastet=false;
+    }
+  }catch(e){meldung(T("Entlasten nicht bestätigt – Antrieb prüfen und mit „Auf 1 mm“ entlasten!"),"fehler");}
+}
+async function sfFmaxZurueck(){
+  if(sf.fmaxAlt===null)return;
+  try{
+    await sfBis(d=>!d.mot.lauf,5000,"",false);
+    if(!await befehl("mp fmax "+Math.round(sf.fmaxAlt)))throw 0;
+    await sfBis(d=>Math.abs(d.mot.fmax-sf.fmaxAlt)<1,3000,"",false);
+    sf.fmaxAlt=null;
+  }catch(e){meldung(T("fmax konnte nicht zurückgesetzt werden: mp fmax {0}",Math.round(sf.fmaxAlt)),"fehler");}
+}
+// Auswertung: Gerade ab 20 % der Spitzenkraft, Linearität, Hysterese, Nullpunktrückkehr
+function sfAuswerten(){
+  const be=sf.punkte.filter(p=>p.ph==="belasten"),en=sf.punkte.filter(p=>p.ph==="entlasten");
+  if(be.length<3)return null;
+  const spitze=Math.max(...be.map(p=>p.kr)),xSp=be.find(p=>p.kr===spitze).x;
+  let sel=be.filter(p=>p.kr>=0.2*spitze);if(sel.length<3)sel=be.slice(-3);
+  const n=sel.length,mx=sel.reduce((a,p)=>a+p.x,0)/n,my=sel.reduce((a,p)=>a+p.kr,0)/n;
+  let sxy=0,sxx=0,syy=0;for(const p of sel){sxy+=(p.x-mx)*(p.kr-my);sxx+=(p.x-mx)**2;syy+=(p.kr-my)**2;}
+  const k=sxx>0?sxy/sxx:0,b=my-k*mx;
+  let sr=0,rmax=0;for(const p of sel){const r=p.kr-(k*p.x+b);sr+=r*r;rmax=Math.max(rmax,Math.abs(r));}
+  const bs=be.slice().sort((a,c)=>a.x-c.x),inter=x=>{
+    for(let i=1;i<bs.length;i++)if(x<=bs[i].x){const a=bs[i-1],c=bs[i];return a.kr+(c.kr-a.kr)*(x-a.x)/((c.x-a.x)||1);}
+    return bs[bs.length-1].kr;};
+  let hyst=0;for(const p of en)if(p.x>=bs[0].x&&p.x<=bs[bs.length-1].x)hyst=Math.max(hyst,Math.abs(inter(p.x)-p.kr));
+  return {spitze,xSp,k,b,r2:syy>0?1-sr/syy:1,lin:rmax/spitze*100,hyst:hyst/spitze*100,
+    null:en.length?en[en.length-1].kr:NaN,n,x0:k?-b/k:NaN,xa:sel[0].x,xb:sel[n-1].x};
+}
+function sfErgZeigen(){
+  const e=sf.erg;$("sfCsv").disabled=!sf.punkte.length||sf.lauf;$("sfUebernehmen").disabled=!e||sf.lauf;
+  if(!e){$("sfErg").innerHTML="";return;}
+  const z=(a,b)=>"<tr><td>"+a+"</td><td>"+b+"</td></tr>";
+  $("sfErg").innerHTML="<table>"+
+    z(T("Steifigkeit"),"<b>"+f(e.k/1000,2)+" kg/mm</b> "+T("(Gerade ab 20 % der Spitzenkraft, {0} Punkte, R² = {1})",e.n,f(e.r2,5)))+
+    z(T("Spitzenkraft"),f(e.spitze/1000,3)+" kg"+(e.spitze<0.98*sf.ziel?' <span class="warn">'+T("Ziel nicht erreicht")+"</span>":"")+
+      " · "+T("bei {0} mm",f(e.xSp,4)))+
+    z(T("Geraden-Nullpunkt"),f(e.x0,4)+" mm")+
+    z(T("Linearität"),f(e.lin,2)+" % "+T("der Spitzenkraft (größte Abweichung von der Geraden)"))+
+    z(T("Hysterese"),f(e.hyst,2)+" % "+T("der Spitzenkraft (Be- gegen Entlastung)"))+
+    z(T("Nullpunktrückkehr"),f(e.null,1)+" g "+T("nach dem Entlasten"))+"</table>";
+}
+function sfZeigen(){
+  if(!$("sfDlg").open||!letzt)return;
+  const m=letzt.mot;
+  let grund="";
+  if(!sf.lauf){
+    if(!m.ok)grund=T("Antrieb nicht eingerichtet (mp spmm).");
+    else if(!cfg.kal)grund=T("Waage zuerst kalibrieren – sonst stimmen Kraft und Abschaltgrenze nicht.");
+    else if(cfg.rate<500)grund=T("Datenrate unter 500 SPS – zuerst 2000 SPS einstellen.");
+    else if(m.lauf)grund=T("Antrieb fährt.");
+    else if(letzt.auftrag)grund=T("Es läuft ein Auftrag.");
+  }
+  $("sfStart").disabled=sf.lauf||!!grund||!online;
+  for(const id of ["sfZiel","sfPunkte","sfAbstand","sfRuhe","sfZu"])$(id).disabled=sf.lauf;
+  $("sfCsv").disabled=!sf.punkte.length||sf.lauf;$("sfUebernehmen").disabled=!sf.erg||sf.lauf;
+  const live=m.ok?T("Position {0} mm · Kraft {1} kg",f(m.pos/m.spmm,3),f(umrechnenG(letzt.w)/1000,2)):"";
+  $("sfLauf").innerHTML=(grund?'<span class="warn">'+grund+"</span> · ":sf.text?sf.text+" · ":"")+live;
+}
+function sfZeichnen(){
+  const cv=$("sfPlot");if(!$("sfDlg").open)return;
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const css=getComputedStyle(document.documentElement),farbe=n=>css.getPropertyValue(n).trim();
+  ctx.font="12px system-ui,sans-serif";ctx.fillStyle=farbe("--leise");
+  const pk=sf.punkte;
+  if(pk.length<2){ctx.fillText(T("Kraft-Weg-Kurve erscheint während der Prüfung."),20,30);return;}
+  let x0=Math.min(...pk.map(p=>p.x)),x1=Math.max(...pk.map(p=>p.x)),y1=Math.max(sf.ziel,...pk.map(p=>p.kr))/1000*1.05,y0=0;
+  y0=Math.min(0,...pk.map(p=>p.kr/1000));if(!(x1>x0))x1=x0+0.01;
+  const xs=schritt(x1-x0,6),ys=schritt(y1-y0,5),xd=Math.max(0,-Math.floor(Math.log10(xs)+1e-9)),yd=Math.max(0,-Math.floor(Math.log10(ys)+1e-9));
+  const L=44,R=12,O=14,U=30,pw=W-L-R,ph=H-O-U,X=x=>L+(x-x0)/(x1-x0)*pw,Y=y=>O+(y1-y)/(y1-y0)*ph;
+  ctx.strokeStyle=farbe("--gitter");ctx.lineWidth=1;ctx.textAlign="right";ctx.textBaseline="middle";
+  for(let v=Math.ceil(y0/ys)*ys;v<=y1;v+=ys){const y=Math.round(Y(v))+.5;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(L+pw,y);ctx.stroke();ctx.fillText(f(v,yd),L-6,y);}
+  ctx.textAlign="center";ctx.textBaseline="top";
+  for(let v=Math.ceil(x0/xs)*xs;v<=x1+1e-12;v+=xs){const x=Math.round(X(v))+.5;ctx.beginPath();ctx.moveTo(x,O);ctx.lineTo(x,O+ph);ctx.stroke();ctx.fillText(f(v,xd),x,O+ph+5);}
+  ctx.fillText(T("Weg ab Werkzeug-Endpunkt [mm]"),L+pw/2,O+ph+17);
+  ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.fillText("kg",4,12);
+  const reihe=(ph2,farb)=>{const d=pk.filter(p=>p.ph===ph2||(ph2==="belasten"&&p.ph==="null"));if(!d.length)return;
+    ctx.strokeStyle=ctx.fillStyle=farb;ctx.lineWidth=1.8;ctx.beginPath();
+    d.forEach((p,i)=>i?ctx.lineTo(X(p.x),Y(p.kr/1000)):ctx.moveTo(X(p.x),Y(p.kr/1000)));ctx.stroke();
+    for(const p of d){ctx.beginPath();ctx.arc(X(p.x),Y(p.kr/1000),2.6,0,7);ctx.fill();}};
+  reihe("belasten",farbe("--ma"));reihe("entlasten",farbe("--warn"));
+  const e=sf.erg;
+  if(e&&e.k>0){ctx.strokeStyle=farbe("--linie");ctx.setLineDash([5,4]);ctx.lineWidth=1;ctx.beginPath();
+    ctx.moveTo(X(e.xa),Y((e.k*e.xa+e.b)/1000));ctx.lineTo(X(e.xb),Y((e.k*e.xb+e.b)/1000));ctx.stroke();ctx.setLineDash([]);}
+  ctx.textAlign="right";ctx.fillStyle=farbe("--ma");ctx.fillText(T("Belasten"),L+pw-6,O+14);
+  ctx.fillStyle=farbe("--warn");ctx.fillText(T("Entlasten"),L+pw-6,O+30);
+}
+$("sfOeffnen").onclick=()=>{$("sfDlg").showModal();sfZeigen();sfErgZeigen();sfZeichnen();};
+$("sfStart").onclick=()=>{if(!sf.lauf)sfStarten();};
+$("sfStopp").onclick=()=>{sf.abbruch=true;befehl("x");};
+$("sfZu").onclick=()=>$("sfDlg").close();
+$("sfDlg").addEventListener("cancel",e=>{if(sf.lauf){e.preventDefault();sf.abbruch=true;}});   // Esc: STOPP, Dialog bleibt
+$("sfCsv").onclick=()=>{
+  let s="phase,weg_mm,kraft_g,streuung_g\n";
+  for(const p of sf.punkte)s+=p.ph+","+p.x.toFixed(5)+","+p.kr.toFixed(2)+","+p.s.toFixed(2)+"\n";
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([s],{type:"text/csv"}));
+  a.download="steifigkeit_"+new Date().toISOString().replace(/[:.]/g,"-")+".csv";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+// Belastungsast für die Nachgiebigkeitskorrektur der Pressseite (localStorage wz_nachgiebigkeit, Format siehe presse.h)
+$("sfUebernehmen").onclick=()=>{
+  const punkte=sf.punkte.filter(p=>p.ph==="belasten").map(p=>[+p.x.toFixed(5),+p.kr.toFixed(2)]);
+  if(punkte.length<3)return;
+  try{localStorage.setItem("wz_nachgiebigkeit",JSON.stringify({an:true,zeit:Date.now(),quelle:"",punkte}));
+    meldung(T("Übernommen – die Pressseite zieht die Nachgiebigkeit jetzt vom Weg ab (abschaltbar unter Auswertung)."));}
+  catch(e){meldung(T("Speichern im Browser nicht möglich."),"fehler");}
+};
+window.addEventListener("resize",sfZeichnen);
 
 // ---------- Anzeigen ----------
 function statusZeigen(){
@@ -548,7 +817,7 @@ $("csv").onclick=()=>{
 const flTexte=()=>[...selFl.options].forEach(o=>{if(o.value!=="0")o.textContent=Number(o.value).toLocaleString(LOC())+" s";});
 spracheStart(()=>{
   flTexte();statZeigen();
-  if(letzt){wertZeigen();statusZeigen();motZeigen();kalZeigen();leistenZeigen();}
+  if(letzt){wertZeigen();statusZeigen();motZeigen();kalZeigen();sfZeigen();sfErgZeigen();sfZeichnen();leistenZeigen();}
   else statusZeigen();
 });
 flTexte();

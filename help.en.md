@@ -308,6 +308,28 @@ cell, without workpiece. Required after every power-up, because the motor positi
 Without a load rise over the whole stroke, the move aborts with "no contact". On every abort the motor stays at the
 abort position; move it up again with `mot auf <mm>`.
 
+### Checking the stiffness
+
+The stiffness from the stroke calibration is based on the 10 overtravel steps only. The **"Check stiffness …"**
+button on the measurement page (Setup view, drive card) measures it more accurately: it loads the cell step by step up
+to the target force (default 20 kg) and unloads it again. The tool is above the cell, without workpiece. The scale
+must be calibrated, data rate at least 500 SPS.
+
+1. If the stroke is not calibrated yet, the dialog asks and runs "Calibrate stroke" first.
+2. `fmax` is temporarily set to target force + 10 %: the firmware stops every downward move there, independently of
+   the browser. Afterwards the old value applies again (not saved).
+3. Move to "Distance" (default 0.1 mm) above the tool end point, measure the zero force.
+4. Loading: 0.005 mm steps until contact, then steps large enough to give about "Points" measuring points up to the
+   target force. The drive stands still at every point; after "Settle" (default 0.5 s), 0.5 s are averaged.
+5. Unloading with the same steps, finally back to the start position.
+
+Result: force-path curve (loading and unloading), **stiffness** in kg/mm (fitted line from 20 % of the peak force,
+with R²), **linearity** (largest deviation from the line), **hysteresis** (loading vs. unloading at the same path) –
+both in % of the peak force – and **zero return** in g. "Save CSV" downloads the measuring points, **"Use on the
+press page"** stores the loading curve in this browser for the compliance correction (see
+[Analysis](#analysis-analysis-card)). STOP (or Esc) halts, unloads the cell and restores `fmax`. Do not close the page during the check. The same over USB without a
+browser: `python tools/steifigkeit_pruefen.py` (see README).
+
 **Sensor fault:** If the reading is at the ADC's limit (e.g. broken wire, missing bridge excitation) or does not
 change at all for 64 values (ADC or SPI hangs), the force is unknown. Then every downward move stops immediately
 ("sensor fault"), and no new one starts. Moving up with `mot auf <mm>` remains possible. The log shows
@@ -444,6 +466,14 @@ presses. **Joining depth** = path from contact to the end point minus "Exclude e
 - **Path windows** – force at fixed paths from contact (default 1, 2, 3, 4 mm), basis for later OK/NOK windows.
 - **Trend** – an indicator over the press number with mean and ±3σ. A slow rise of the plateau force or the
   smoothness value points to wear or decreasing lubrication.
+- **Subtract compliance** – under load the frame, screw, tool and load cell deflect; the measured path contains this
+  deflection (e.g. 0.9 mm at 20 kg). With the checkbox the page subtracts the deflection at each curve point's force
+  from its path (path − d(F)); curves, paths, joining depth, slope and plateau work then show the workpiece only.
+  d(F) comes from the loading curve of the [stiffness check](#checking-the-stiffness) ("Use on the press page" or
+  "Load stiffness CSV …"), so it is correct for a non-linear stiffness too; beyond the measured peak force it is
+  extrapolated with the slope of the upper third – better check up to the highest press force. The curve stays in
+  the browser (localStorage); Pico values (work, `/sitzung/export`) stay uncorrected. Measure again after changes to
+  the frame or tool.
 
 "Analysis as CSV" exports all indicators and the statistics in the selected force unit.
 The force unit (N, kg or lbs) can be selected above the chart; it also applies to the CSV export.

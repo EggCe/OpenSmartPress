@@ -9,6 +9,7 @@
  *   Fügekraft ohne Anschlag, Einführspitze, Plateau-Gerade (Steigung, Achsenabschnitt,
  *   Laufruhe = Streuung um die Gerade, Arbeit im Fenster), größter Kraftabfall (Rissverdacht),
  *   Kraft in Wegfenstern ab Kontakt, Trend über die Pressungen, Export als CSV.
+ *   Optional ohne Maschinen-Nachgiebigkeit: Weg − d(F) aus der Steifigkeitsprüfung der Messseite (ngAnwenden).
  *
  * Daten: GET /presse/status (4x pro Sekunde), Kurven binär über /sitzung/index und
  * /sitzung/presse. Das Binärformat (PressKopf, 128 Byte) steht in src/sitzungen.h.
@@ -262,8 +263,12 @@ td .chip,td button{padding:2px 9px;font-size:12px}
       <label>Wegfenster [mm ab Kontakt, mit ; getrennt]</label><input type="text" id="awFenster">
       <label>Rissverdacht ab Kraftabfall [%]</label><input type="number" id="awAbfall" min="0.5" max="50" step="0.5">
       <label>… innerhalb von [mm]</label><input type="number" id="awStrecke" min="0.01" max="1" step="0.01">
+      <label for="ngAn" title="Vom Weg die Verformung von Rahmen, Spindel, Werkzeug und Wägezelle abziehen (Weg minus Durchbiegung bei der gemessenen Kraft) – Kurven und Wege zeigen dann nur das Werkstück">Nachgiebigkeit abziehen</label><input type="checkbox" id="ngAn">
     </div>
-    <div class="knoepfe"><button id="awStandard">Standardwerte</button><button class="primaer" id="awCsv">Auswertung als CSV</button></div>
+    <div class="sub" id="ngInfo"></div>
+    <div class="knoepfe"><button id="awStandard">Standardwerte</button><button class="primaer" id="awCsv">Auswertung als CSV</button>
+      <button id="ngLaden" title="CSV der Steifigkeitsprüfung (Messseite, Antrieb → Steifigkeit prüfen …) laden">Steifigkeits-CSV laden …</button>
+      <input type="file" id="ngDatei" accept=".csv,text/csv" hidden></div>
     <div class="sub">Fügetiefe = Kontakt bis Endpunkt minus Anschlag. Die Einstellungen gelten für alle Pressungen und werden in
       diesem Browser gespeichert.</div>
   </div>
@@ -451,6 +456,108 @@ for(const id of Object.keys(AWFELD))$(id).onchange=awUebernehmen;
 $("awStandard").onclick=()=>{AW=Object.assign({},AW_STANDARD);awZeigen();awUebernehmen();};
 awZeigen();
 
+// ---------- Nachgiebigkeit der Maschine (aus der Steifigkeitsprüfung der Messseite) ----------
+// Gespeichert (localStorage wz_nachgiebigkeit): {an, zeit, quelle, punkte:[[Weg mm, Kraft g], …]} – nur der Belastungsast.
+// Daraus wird die Durchbiegung d(F) [mm] über der Kraft [N] gebildet (d(0) = 0, monoton, über die gemessene Höchstkraft
+// hinaus mit der Steigung des oberen Drittels verlängert). Korrigierter Weg = Weg − d(Kraft): übrig bleibt das Werkstück.
+// Die Kennwerte des Pico (Arbeit, Export /sitzung/export) bleiben unkorrigiert.
+let NG=lsLesen("wz_nachgiebigkeit",null),NGT=null;
+function ngTabelle(){
+  NGT=null;
+  if(!NG||!Array.isArray(NG.punkte))return;
+  const pk=NG.punkte.filter(q=>isFinite(q[0])&&isFinite(q[1])).map(q=>[q[0],q[1]*0.00980665]);   // g -> N
+  if(pk.length<3)return;
+  const fmax=Math.max(...pk.map(q=>q[1])),grenze=Math.max(0.005*fmax,0.2);
+  let i0=pk.findIndex(q=>q[1]>grenze);                   // erster Punkt mit Kraft: davor liegt der Kontakt
+  if(i0<0)return;
+  const x0=i0>0?pk[i0-1][0]:pk[0][0]-pk[0][1]/Math.max(pk[1][1]-pk[0][1],1e-9)*(pk[1][0]-pk[0][0]);
+  const F=[0],d=[0];
+  for(let i=i0;i<pk.length;i++){
+    if(!(pk[i][1]>F[F.length-1]))continue;               // Kraft streng steigend
+    F.push(pk[i][1]);d.push(Math.max(d[d.length-1],pk[i][0]-x0));
+  }
+  if(F.length<3)return;
+  // Verlängerung: Ausgleichsgerade d(F) im oberen Drittel der Kraft
+  let n=0,sx=0,sy=0,sxx=0,sxy=0;
+  for(let i=0;i<F.length;i++)if(F[i]>=F[F.length-1]*2/3){n++;sx+=F[i];sy+=d[i];sxx+=F[i]*F[i];sxy+=F[i]*d[i];}
+  const den=n*sxx-sx*sx;
+  let m=n>=2&&den>0?(n*sxy-sx*sy)/den:(d[d.length-1]-d[d.length-2])/(F[F.length-1]-F[F.length-2]);
+  if(!(m>=0))m=0;
+  NGT={F:Float64Array.from(F),d:Float64Array.from(d),m,fmax:F[F.length-1]};
+}
+const ngAktiv=()=>!!(NG&&NG.an&&NGT);
+// Durchbiegung [mm] bei Kraft fN [N]
+function ngD(fN){
+  if(!NGT||!(fN>0))return 0;
+  const F=NGT.F,d=NGT.d,n=F.length;
+  if(fN>=F[n-1])return d[n-1]+(fN-F[n-1])*NGT.m;
+  let lo=0,hi=n-1;
+  while(hi-lo>1){const c=(lo+hi)>>1;if(F[c]<=fN)lo=c;else hi=c;}
+  return d[lo]+(d[hi]-d[lo])*(fN-F[lo])/(F[hi]-F[lo]);
+}
+// korrigierte Wege einer Kurve; bleibt nicht fallend (am Anschlag wird die Kurve senkrecht statt rückwärts zu laufen)
+function ngX(x,y){
+  const o=new Float32Array(x.length);
+  let f=0,mx=-Infinity;
+  for(let i=0;i<x.length;i++){if(isFinite(y[i]))f=y[i];mx=Math.max(mx,x[i]-ngD(f));o[i]=mx;}
+  return o;
+}
+// Korrektur auf eine Pressung anwenden (Originale in k0, xo, rxo)
+function ngAnwenden(p){
+  if(!p.k0)p.k0=p.k;
+  const k0=p.k0;
+  if(!ngAktiv()||!p.xo){p.k=k0;if(p.xo)p.x=p.xo;if(p.rxo)p.rx=p.rxo;return;}
+  p.x=ngX(p.xo,p.y);
+  if(p.rxo)p.rx=ngX(p.rxo,p.ry);
+  const X=p.rxo||p.xo,Y=p.ry||p.y;
+  const k=Object.assign({},k0);
+  if(k0.kontakt&&isFinite(k0.kontaktMm))k.kontaktMm=k0.kontaktMm-ngD(interp(X,Y,k0.kontaktMm));
+  k.endMm=k0.endMm-ngD(isFinite(k0.fendN)?k0.fendN:interp(X,Y,k0.endMm));
+  k.fmaxMm=k0.fmaxMm-ngD(k0.fmaxN);
+  if(k0.kontakt)k.tiefeMm=k.endMm-k.kontaktMm;
+  p.k=k;
+}
+// laufende Pressung: Wege aus Start und Abschnittsbreite, geglättet und ggf. korrigiert
+function liveKurve(){
+  const x=Float32Array.from(live.y,(_,i)=>live.s+i*live.d),y=gleit(x,live.y,GLAETT_MM);
+  return {x:ngAktiv()?ngX(x,y):x,y};
+}
+function ngZeigen(){
+  $("ngAn").checked=!!(NG&&NG.an);$("ngAn").disabled=!NGT;
+  let h;
+  if(!NGT)h=T("Keine Steifigkeitsmessung in diesem Browser – auf der Messseite „Steifigkeit prüfen …“ ausführen und „Für die Pressseite übernehmen“ wählen, oder die CSV hier laden.");
+  else{
+    const dz=NGT.fmax;
+    h=T("Steifigkeitsmessung {0}: bis {1}, Durchbiegung {2} mm bei der Höchstkraft (≈ {3} {4}/mm), darüber verlängert.",
+      NG.zeit?new Date(NG.zeit).toLocaleString(LOC(),{dateStyle:"short",timeStyle:"short"}):(NG.quelle||"–"),
+      fk(dz),fmt(ngD(dz),3),fmt(kr(dz)/Math.max(ngD(dz),1e-9),E.d),E.n);
+    if(ngAktiv())h+=" <b>"+T("Wege und Kurven ohne Maschinen-Nachgiebigkeit; die Arbeit des Pico bleibt unkorrigiert.")+"</b>";
+  }
+  $("ngInfo").innerHTML=h;
+}
+function ngUebernehmen(){
+  ngTabelle();
+  for(const p of pressen.values())ngAnwenden(p);
+  ngZeigen();allesAuswerten();
+}
+$("ngAn").onchange=()=>{if(!NG)return;NG.an=$("ngAn").checked;lsSchreiben("wz_nachgiebigkeit",NG);ngUebernehmen();};
+$("ngLaden").onclick=()=>$("ngDatei").click();
+$("ngDatei").onchange=async()=>{
+  const d=$("ngDatei").files[0];$("ngDatei").value="";
+  if(!d)return;
+  // Format der Messseite: phase,weg_mm,kraft_g,streuung_g
+  const zeilen=(await d.text()).split(/\r?\n/),punkte=[];
+  for(const z of zeilen){const t=z.split(",");if(t[0]==="belasten"&&t.length>=3){const x=parseFloat(t[1]),f=parseFloat(t[2]);if(isFinite(x)&&isFinite(f))punkte.push([x,f]);}}
+  if(punkte.length<3){meldung(T("Keine Belastungspunkte in {0} – erwartet wird die CSV der Steifigkeitsprüfung.",d.name),"fehler");return;}
+  NG={an:true,zeit:d.lastModified||0,quelle:d.name,punkte};
+  lsSchreiben("wz_nachgiebigkeit",NG);
+  ngUebernehmen();
+  if(!NGT)meldung(T("Aus {0} lässt sich keine Durchbiegung bilden (Kraft steigt nicht an).",d.name),"fehler");
+};
+// von der Messseite (gleicher Browser) übernommen, während diese Seite offen ist
+window.addEventListener("storage",e=>{if(e.key==="wz_nachgiebigkeit"){NG=lsLesen("wz_nachgiebigkeit",null);ngUebernehmen();}});
+ngTabelle();ngZeigen();
+
 // Uhr des Pico stellen (hat keine eigene)
 fetch("/zeit",{method:"POST",headers:{"X-Waegezelle":"1"},body:new URLSearchParams({t:Math.floor(Date.now()/1000),tz:-new Date().getTimezoneOffset()})}).catch(()=>{});
 
@@ -509,7 +616,7 @@ $("einheit").onchange=()=>{
   lsSchreiben("wz_einheit2",$("einheit").value);
   achsenEinheit();
   ansicht=null;
-  anzeigenAktualisieren();listeLaden();if(S){ablaufZeigen();statusZeigen();parameterZeigen(true);}
+  anzeigenAktualisieren();listeLaden();ngZeigen();if(S){ablaufZeigen();statusZeigen();parameterZeigen(true);}
 };
 $("trendWert").onchange=()=>{lsSchreiben("wz_trend",$("trendWert").value);neuZeichnen=true;};
 
@@ -530,8 +637,8 @@ async function kurveLaden(id,nr,token){
   const dv=new DataView(b),k=kopf(dv,0),n=Math.min(k.punkte,(b.byteLength-128)>>2);
   const x=new Float32Array(n),y=new Float32Array(n);
   for(let i=0;i<n;i++){const v=dv.getInt16(128+i*4,true);x[i]=k.s+i*k.d;y[i]=v===-32768?NaN:v*STUFE;}
-  const p={k,x,y:gleit(x,y,GLAETT_MM),a:{}};
-  auswerten(p);
+  const p={k,k0:k,xo:x,x,y:gleit(x,y,GLAETT_MM),a:{}};
+  ngAnwenden(p);auswerten(p);
   pressen.set(nr,p);
   spaeterAktualisieren();
   dbHolen("kurve",rohSchluessel(id,nr)).then(m=>{if(token===ladeNr&&pressen.get(nr)===p)rohAnwenden(p,m);});
@@ -625,8 +732,8 @@ function schrittKurve(r){
 // Rohkurve übernehmen, wenn sie zu dieser Pressung gehört (gleiche Probenzahl, Zeit passt)
 function rohAnwenden(p,m){
   if(!m||m.n!==p.k.proben||m.x.length<2||(p.k.zeit&&m.zeit&&Math.abs(m.zeit-p.k.zeit)>600))return false;
-  p.rx=m.x;p.ry=gleit(m.x,m.y,GLAETT_MM);p.rds=1/m.spmm;
-  auswerten(p);spaeterAktualisieren();
+  p.rxo=p.rx=m.x;p.ry=gleit(m.x,m.y,GLAETT_MM);p.rds=1/m.spmm;
+  ngAnwenden(p);auswerten(p);spaeterAktualisieren();
   return true;
 }
 async function rohAblegen(sit,nr){
@@ -1027,8 +1134,8 @@ const abKontakt=()=>$("xmodus").value==="kontakt";
 function versatz(p){return abKontakt()?(p.k.kontakt&&isFinite(p.k.kontaktMm)?p.k.kontaktMm:NaN):0;}
 function liveVersatz(){
   if(!abKontakt())return 0;
-  const grenze=S?S.par.kontakt:1;
-  for(let i=0;i<live.y.length;i++)if(live.y[i]>=grenze)return live.s+i*live.d;
+  const grenze=S?S.par.kontakt:1,lk=ngAktiv()?liveKurve().x:null;
+  for(let i=0;i<live.y.length;i++)if(live.y[i]>=grenze)return lk?lk[i]:live.s+i*live.d;
   return NaN;
 }
 function aktuelleKurven(){
@@ -1049,7 +1156,7 @@ function bereich(ks){
     if(xv<x0)x0=xv;if(xv>x1)x1=xv;const v=y[i]*E.f;if(v>y1)y1=v;if(v<y0)y0=v;}};
   for(const p of ks){const off=versatz(p);mit(p.x,p.y,off,p.k.kontakt?p.k.kontaktMm-off:NaN);}
   const lv=liveVersatz();
-  if(live.lauf&&live.y.length&&isFinite(lv)){const x=live.y.map((_,i)=>live.s+i*live.d);mit(x,live.y,lv,NaN);}
+  if(live.lauf&&live.y.length&&isFinite(lv)){const l=liveKurve();mit(l.x,l.y,lv,NaN);}
   if(!isFinite(x0)){x0=-1;x1=0.2;y1=10;}
   if(x1-x0<0.01){x0-=0.05;x1+=0.05;}
   if(!(y1>y0))y1=y0+10;
@@ -1157,7 +1264,7 @@ function zeichnenJetzt(){
     }
   }
   const lv=liveVersatz();
-  if(live.lauf&&live.y.length&&isFinite(lv)){const lx=live.y.map((_,i)=>live.s+i*live.d);linie(lx,gleit(lx,live.y,GLAETT_MM),lv,st.getPropertyValue("--warn"),2.2,false);}
+  if(live.lauf&&live.y.length&&isFinite(lv)){const l=liveKurve();linie(l.x,l.y,lv,st.getPropertyValue("--warn"),2.2,false);}
   ctx.restore();
 }
 function mausWerte(e,g,el){const r=el.getBoundingClientRect();const mx=e.clientX-r.left,my=e.clientY-r.top;
@@ -1282,6 +1389,8 @@ $("awCsv").onclick=()=>{
   zeilen.push(csvZeile([T("Plateaufenster [% der Fügetiefe]"),AW.von+" - "+AW.bis]));
   zeilen.push(csvZeile([T("Anschlag ausgeschlossen [mm]"),z(AW.ende,2)]));
   zeilen.push(csvZeile([T("Rissverdacht ab Kraftabfall [%]"),z(AW.abfall,1),T("innerhalb [mm]"),z(AW.strecke,3)]));
+  zeilen.push(csvZeile([T("Nachgiebigkeit abgezogen"),ngAktiv()?T("ja")+" ("+(NG.quelle||new Date(NG.zeit).toLocaleString(LOC()))+", "+
+    T("{0} mm bei {1}",z(ngD(NGT.fmax),3),fk(NGT.fmax))+")":T("nein")]));
   zeilen.push("");
   zeilen.push(csvZeile([T("Nr"),T("Zeit"),"Status",T("Simulation"),T("Rissverdacht"),T("Weg Fügekraft [mm]"),T("Weg Einführspitze [mm]"),T("Weg Kraftabfall [mm]")]
     .concat(liste.map(m=>m[1]+" ["+keinheit(m[2])+"]"))));
@@ -1578,7 +1687,7 @@ function logAufnehmen(neu){
 
 // ---------- Sprache: statische Texte übersetzen, beim Umschalten alles neu aufbauen ----------
 spracheStart(()=>{
-  trendAuswahl();anzeigenAktualisieren();listeLaden();
+  trendAuswahl();anzeigenAktualisieren();listeLaden();ngZeigen();
   if(S){ablaufZeigen();parameterZeigen();leistenZeigen();}
   statusZeigen();
 });
