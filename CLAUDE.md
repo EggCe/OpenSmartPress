@@ -56,6 +56,18 @@ translation (see "Bilingual docs and UI" above).
 - PC tool: `python tools/waegezelle_plot.py [--port COM5] [--rate 2000] [--fenster 10]` (pyserial, numpy, pyqtgraph,
   PyQt5). It switches the firmware into binary mode `m 4` and parses `#CFG` lines.
 
+## Control board (`pcb/`)
+
+KiCad 10 project `pcb/steuerplatine/` for a JLCPCB-assembled carrier board (Pico W / Pico 2 W on sockets, ADS1256,
+LT3042, 24 V). It is generated, not hand-drawn: `pcb/werkzeug/entwurf.py` holds parts, nets, placement and LCSC
+numbers; `platine_erzeugen.py` writes schematic + unrouted board (**overwrites routing**), `routen.py --behalten`
+routes with Freerouting 2.5 (Java 25) and runs `nachbearbeiten.py`, `jlcpcb_export.py` writes Gerber/BOM/CPL to
+`fertigung/`. Run them with KiCad's python (`C:/Program Files/KiCad/10.0/bin/python.exe`). Value/LCSC-only changes:
+`platine_erzeugen.py --nur-felder`. After every change: ERC, DRC with `--schematic-parity` must be clean. Status,
+part choices, bring-up and open checks are in `pcb/README.md` (German). The board uses an 8 MHz ADS1256 crystal; the
+firmware still assumes 7.68 MHz and is only changed once the boards exist. Board/licence changes are made on `main`
+and merged into `rp2350`.
+
 ## Architecture
 
 ### Dual-core split (the central design constraint)

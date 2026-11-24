@@ -12,3 +12,11 @@ __pycache__/
 # Arduino / Editor
 build/
 .vscode/
+
+# KiCad-Sperrdateien und -Sicherungen
+*.lck
+*-backups/
+fp-info-cache
+
+# FreeCAD-Sicherungen
+*.FCBak

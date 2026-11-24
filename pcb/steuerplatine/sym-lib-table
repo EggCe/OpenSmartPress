@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "Waegezelle")(type "KiCad")(uri "${KIPRJMOD}/Waegezelle.kicad_sym")(options "")(descr "Eigene Symbole Steuerplatine"))
+)

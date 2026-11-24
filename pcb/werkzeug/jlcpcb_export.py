@@ -1,0 +1,135 @@
+"""Fertigungsdaten für JLCPCB: Gerber + Bohrdaten (ZIP), Stückliste (BOM) und Bestückungsdatei (CPL).
+
+    "C:/Program Files/KiCad/10.0/bin/python.exe" pcb/werkzeug/jlcpcb_export.py
+
+Ausgabe in pcb/steuerplatine/fertigung/:
+  steuerplatine_gerber.zip     Kupfer, Lötstopp, Bestückungsdruck, Paste oben, Umriss, Bohrungen
+  steuerplatine_bom.csv        Comment, Designator, Footprint, LCSC Part #  (nur Teile mit LCSC-Nummer)
+  steuerplatine_cpl.csv        Designator, Mid X, Mid Y, Layer, Rotation    (dieselben Teile)
+  von_hand.csv                 alles ohne LCSC-Nummer (THT, Quarz, ...) zum Selbstbestücken
+
+Drehwinkel: KiCad-Winkel + Korrektur je Footprint-Familie (DREH_KORREKTUR). Die Korrekturen sind Erfahrungswerte;
+in der Bestückungsvorschau von JLCPCB jede Pin-1-Lage prüfen und hier nachtragen.
+"""
+import csv
+import os
+import re
+import subprocess
+import sys
+import zipfile
+from collections import OrderedDict
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HIER)
+import entwurf  # noqa: E402
+
+KICAD = os.environ.get('KICAD_DIR', 'C:/Program Files/KiCad/10.0')
+CLI = KICAD + '/bin/kicad-cli.exe'
+PROJ = os.path.normpath(os.path.join(HIER, '..', 'steuerplatine'))
+PCB = os.path.join(PROJ, 'steuerplatine.kicad_pcb')
+AUS = os.path.join(PROJ, 'fertigung')
+
+GERBER_LAGEN = ['F.Cu', 'B.Cu', 'F.Paste', 'F.SilkS', 'B.SilkS', 'F.Mask', 'B.Mask', 'Edge.Cuts']
+
+DREH_KORREKTUR = [  # (Muster auf den Footprint-Namen, Grad)
+    (r'^SOT-223', 180), (r'^SOT-23', 180), (r'^TSOT-23', 180),
+    (r'^SOIC-', 270), (r'^SSOP-', 270), (r'^MSOP-', 270),
+    # THT (in der JLCPCB-Vorschau 2026-11-24): Stift-/Buchsenleisten liegen dort bei 0° waagrecht. Klemmen: J1
+    # (MKDS-Footprint, WJ500V) braucht 180°, die 3,5-mm-Klemmen J2–J4 (PT-Footprint, DB125) zeigten mit 180° nach innen
+    (r'^PinSocket_1x', 270), (r'^PinHeader_1x', 270), (r'^TerminalBlock_Phoenix_MKDS', 180),
+    # D_SMA, D_SMB, D_SOD-123 und CP_Elec brauchen keine Korrektur: mit +180° lagen D1/D3/D4 und C1 in der
+    # JLCPCB-Vorschau verpolt (geprüft 2026-11-24). Auch SOT-23/-6, SOT-223, SOIC, SSOP, MSOP dort geprüft: richtig.
+]
+
+
+def korrektur(fpname):
+    for muster, grad in DREH_KORREKTUR:
+        if re.search(muster, fpname):
+            return grad
+    return 0
+
+
+def gerber():
+    tmp = os.path.join(AUS, 'gerber')
+    os.makedirs(tmp, exist_ok=True)
+    for f in os.listdir(tmp):
+        os.remove(os.path.join(tmp, f))
+    subprocess.run([CLI, 'pcb', 'export', 'gerbers', '--layers', ','.join(GERBER_LAGEN), '--subtract-soldermask',
+                    '--no-x2', '-o', tmp, PCB], check=True)
+    subprocess.run([CLI, 'pcb', 'export', 'drill', '--format', 'excellon', '--excellon-units', 'mm',
+                    '--excellon-zeros-format', 'decimal', '--drill-origin', 'absolute', '--generate-map',
+                    '--map-format', 'gerberx2', '-o', tmp + os.sep, PCB], check=True)
+    zipname = os.path.join(AUS, 'steuerplatine_gerber.zip')
+    with zipfile.ZipFile(zipname, 'w', zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(os.listdir(tmp)):
+            z.write(os.path.join(tmp, f), f)
+    return zipname, sorted(os.listdir(tmp))
+
+
+def stueckliste_und_cpl():
+    import pcbnew
+    b = pcbnew.LoadBoard(PCB)
+    teile = {t['ref']: t for t in entwurf.TEILE}
+
+    def sortkey(ref):
+        m = re.match(r'([A-Z#]+)(\d+)', ref)
+        return (m.group(1), int(m.group(2))) if m else (ref, 0)
+
+    bom = OrderedDict()
+    cpl, hand = [], []
+    for fp in sorted(b.GetFootprints(), key=lambda f: sortkey(f.GetReference())):
+        ref = fp.GetReference()
+        t = teile.get(ref)
+        if t is None or ref.startswith(('H', 'TP', 'FID')):
+            continue
+        fpname = t['fp'].split(':')[1]
+        lcsc = t.get('lcsc', '')
+        if not lcsc:
+            hand.append((ref, t['wert'], fpname))
+            continue
+        # eine Zeile je LCSC-Nummer (JLCPCB warnt, wenn mehrere Zeilen auf dasselbe Teil zeigen)
+        eintrag = bom.setdefault(lcsc, {'werte': [], 'fp': set(), 'refs': []})
+        eintrag['werte'].append(t['wert'])
+        eintrag['fp'].add(fpname)
+        eintrag['refs'].append(ref)
+        pos = fp.GetPosition()
+        tht = [p for p in fp.Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH]
+        if tht:
+            # JLCPCB setzt nach Bauteilmitte; bei THT-Footprints liegt der KiCad-Ursprung auf Pin 1
+            xs = [p.GetPosition().x for p in tht]
+            ys = [p.GetPosition().y for p in tht]
+            pos = pcbnew.VECTOR2I((min(xs) + max(xs)) // 2, (min(ys) + max(ys)) // 2)
+        rot = (fp.GetOrientationDegrees() + korrektur(fpname)) % 360
+        cpl.append((ref, '%.4fmm' % pcbnew.ToMM(pos.x), '%.4fmm' % -pcbnew.ToMM(pos.y),
+                    'Top' if fp.GetLayer() == pcbnew.F_Cu else 'Bottom', '%g' % rot))
+
+    with open(os.path.join(AUS, 'steuerplatine_bom.csv'), 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(['Comment', 'Designator', 'Footprint', 'LCSC Part #'])
+        for lcsc, e in bom.items():
+            if len(e['fp']) > 1:
+                raise RuntimeError(f'{lcsc}: verschiedene Footprints {e["fp"]} ({e["refs"]})')
+            wert = max(set(e['werte']), key=lambda v: (e['werte'].count(v), len(v)))
+            w.writerow([wert, ','.join(e['refs']), e['fp'].pop(), lcsc])
+    with open(os.path.join(AUS, 'steuerplatine_cpl.csv'), 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'])
+        w.writerows(cpl)
+    with open(os.path.join(AUS, 'von_hand.csv'), 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(['Designator', 'Wert', 'Footprint'])
+        w.writerows(hand)
+    return len(bom), len(cpl), hand
+
+
+def main():
+    os.makedirs(AUS, exist_ok=True)
+    zipname, dateien = gerber()
+    n_bom, n_cpl, hand = stueckliste_und_cpl()
+    print('Gerber-ZIP:', zipname, '(%d Dateien: %s)' % (len(dateien), ', '.join(dateien)))
+    print('BOM: %d Positionen, CPL: %d Bauteile' % (n_bom, n_cpl))
+    print('von Hand:', ', '.join(f'{r} ({w})' for r, w, _ in hand))
+
+
+if __name__ == '__main__':
+    main()

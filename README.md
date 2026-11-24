@@ -391,6 +391,8 @@ Der Programmcode liegt in `src/`; die Arduino IDE übersetzt diesen Ordner autom
 Waegezelle_Test/
 ├── Waegezelle_Test.ino        setup/loop (Kern 0) und setup1/loop1 (Kern 1)
 ├── wlan_zugang.beispiel.h     Vorlage für wlan_zugang.h (optionale WLAN-Vorgabe für die Entwicklung)
+├── LICENSE                    GPL-3.0-or-later (Software, Doku)
+├── LICENSE-HARDWARE           CERN-OHL-S-2.0 (Platine, 3D-Druckteile)
 ├── src/
 │   ├── konfig.h               Pins, Referenz, Nennlast, Grenzwerte
 │   ├── adc.*                  ADS1256-Objekt, Postfach Kern 0 → Kern 1, Init, Datenrate
@@ -429,7 +431,8 @@ Waegezelle_Test/
 ├── tools/sprache_pruefen.py   prüft, ob jeder Text der Weboberfläche eine englische Übersetzung hat
 ├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze
-└── docs/                      Verdrahtungsplan, Hardwaredaten (hardware.md / hardware.en.md)
+├── docs/                      Verdrahtungsplan, Hardwaredaten (hardware.md / hardware.en.md)
+└── pcb/                       Steuerplatine (KiCad 10, Entwurf): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
 ```
 
 ### Datenformate
@@ -506,4 +509,10 @@ curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
 
 ## Lizenz
 
-Noch nicht festgelegt.
+- **Software** (Firmware `Waegezelle_Test.ino`, `src/`, `tools/`, `tests/`, `pcb/werkzeug/`): GNU General Public
+  License v3.0 oder neuer (`GPL-3.0-or-later`), siehe [LICENSE](LICENSE).
+- **Hardware** (Steuerplatine `pcb/steuerplatine/`, 3D-Druckteile `3dprint/`): CERN Open Hardware Licence v2 –
+  Strongly Reciprocal (`CERN-OHL-S-2.0`), siehe [LICENSE-HARDWARE](LICENSE-HARDWARE).
+- **Dokumentation** (`*.md`, `docs/`): wie die Software, GPL-3.0-or-later.
+
+Copyright © 2026 EggCe
