@@ -302,6 +302,29 @@ Werkstück. Nach jedem Einschalten nötig, weil die Position des Motors dann unb
 Ohne Lastanstieg im ganzen Hub bricht die Fahrt mit „kein Kontakt“ ab. Bei jedem Abbruch bleibt der Motor an der
 Abbruchstelle stehen; mit `mot auf <mm>` wieder hochfahren.
 
+### Steifigkeit prüfen
+
+Die Steifigkeit aus der Hub-Kalibrierung beruht nur auf den 10 Überlauf-Schritten. Genauer misst der Knopf
+**„Steifigkeit prüfen …“** auf der Messseite (Ansicht Einrichten, Karte Antrieb): Er belastet die Zelle schrittweise bis
+zur Zielkraft (Standard 20 kg) und entlastet sie wieder. Das Werkzeug liegt über der Zelle, ohne Werkstück. Die
+Waage muss kalibriert sein, Datenrate mindestens 500 SPS.
+
+1. Ist der Hub noch nicht kalibriert, fragt der Dialog und führt zuerst „Hub kalibrieren“ aus.
+2. `fmax` wird vorübergehend auf Zielkraft + 10 % gesetzt: Die Firmware stoppt dort jede Abwärtsfahrt, unabhängig
+   vom Browser. Danach gilt wieder der alte Wert (nicht gespeichert).
+3. Fahrt auf „Abstand“ (Standard 0,1 mm) über den Werkzeug-Endpunkt, Nullkraft messen.
+4. Belasten: 0,005-mm-Schritte bis zum Kontakt, danach so große Schritte, dass etwa „Punkte“ Messpunkte bis zur
+   Zielkraft entstehen. An jedem Punkt steht der Antrieb; nach „Beruhigen“ (Standard 0,5 s) wird 0,5 s gemittelt.
+5. Entlasten mit denselben Schritten, zuletzt zurück zur Ausgangsposition.
+
+Ergebnis: Kraft-Weg-Kurve (Be- und Entlastung), **Steifigkeit** in kg/mm (Ausgleichsgerade ab 20 % der
+Spitzenkraft, mit R²), **Linearität** (größte Abweichung von der Geraden), **Hysterese** (Be- gegen Entlastung am
+gleichen Weg) – beide in % der Spitzenkraft – und **Nullpunktrückkehr** in g. „CSV speichern“ lädt die Messpunkte
+herunter, **„Für die Pressseite übernehmen“** speichert die Belastungskurve in diesem Browser für die
+Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)). STOPP (oder Esc) hält an, fährt die Zelle
+frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen. Dasselbe über USB ohne Browser:
+`python tools/steifigkeit_pruefen.py` (siehe README).
+
 **Sensorfehler:** Steht der Messwert am Anschlag des ADC (z. B. Aderbruch, fehlende Brückenspeisung) oder ändert er
 sich 64 Werte lang überhaupt nicht (ADC oder SPI hängt), ist die Kraft unbekannt. Dann hält jede Abwärtsfahrt sofort
 an („Sensorfehler“), und keine neue startet. Hochfahren mit `mot auf <mm>` bleibt möglich. Im Protokoll steht
@@ -437,6 +460,14 @@ Pressungen. **Fügetiefe** = Weg vom Kontakt bis zum Endpunkt minus „Anschlag 
 - **Wegfenster** – Kraft an festen Wegen ab Kontakt (Standard 1, 2, 3, 4 mm), Grundlage für spätere OK/NOK-Fenster.
 - **Trend** – Ein Kennwert über die Pressnummer mit Mittel und ±3σ. Ein langsamer Anstieg der Plateaukraft oder der
   Laufruhe deutet auf Verschleiß oder nachlassende Schmierung.
+- **Nachgiebigkeit abziehen** – Unter Last federn Rahmen, Spindel, Werkzeug und Wägezelle ein; der gemessene Weg
+  enthält diese Durchbiegung (z. B. 0,9 mm bei 20 kg). Mit dem Haken zieht die Seite von jedem Kurvenpunkt die
+  Durchbiegung bei seiner Kraft ab (Weg − d(F)), Kurven, Wege, Fügetiefe, Steigung und Plateauarbeit zeigen dann nur das
+  Werkstück. d(F) kommt aus der Belastungskurve der [Steifigkeitsprüfung](#steifigkeit-prüfen) („Für die Pressseite
+  übernehmen“ oder „Steifigkeits-CSV laden …“), ist also auch bei nicht linearer Steifigkeit richtig; über die
+  gemessene Höchstkraft hinaus wird mit der Steigung des oberen Drittels verlängert – dafür besser bis zur höchsten
+  Presskraft prüfen. Die Kurve bleibt im Browser (localStorage), Pico-Werte (Arbeit, `/sitzung/export`) bleiben
+  unkorrigiert. Nach Umbauten an Rahmen oder Werkzeug neu messen.
 
 „Auswertung als CSV“ exportiert alle Kennwerte und die Statistik in der gewählten Krafteinheit.
 Die Krafteinheit (N, kg oder lbs) ist über dem Diagramm wählbar; sie gilt auch für den CSV-Export.

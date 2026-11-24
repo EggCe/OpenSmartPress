@@ -343,6 +343,28 @@ python tools/waegezelle_plot.py --port COM5 --rate 2000 --fenster 10
 
 Der serielle Monitor muss dabei geschlossen sein. Weboberfläche und PC-Programm können gleichzeitig laufen.
 
+### Steifigkeitsprüfung bis 20 kg
+
+Im Browser: Knopf **„Steifigkeit prüfen …“** auf der Messseite (Einrichten, Karte Antrieb), siehe
+[help.md](help.md#steifigkeit-prüfen). Über USB ohne Browser: `tools/steifigkeit_pruefen.py` belastet die Zelle über den Antrieb schrittweise bis zur Zielkraft (Standard 20 kg)
+und wieder zurück. An jedem Punkt steht der Antrieb, die Kraft wird gemittelt. Ausgabe: Steifigkeit in kg/mm
+(Ausgleichsgerade ab 20 % der Spitzenkraft), Linearität, Hysterese (Be- gegen Entlastung) und Nullpunktrückkehr.
+Werkzeug auf der Zelle, **ohne Werkstück**; ist der Hub noch nicht kalibriert, fragt das Skript und führt `mot kal`
+aus. Während der Prüfung steht `mp fmax` auf Ziel + 10 %, die Firmware stoppt jede Abwärtsfahrt dort. Danach
+werden `fmax` und der Ausgabemodus zurückgesetzt (nicht gespeichert). Strg+C sendet `x` und entlastet.
+Die Belastungskurve (aus dem Browser übernommen oder als CSV geladen) nutzt die Pressseite, um die Nachgiebigkeit der
+Maschine vom Weg abzuziehen (Karte Auswertung, „Nachgiebigkeit abziehen“).
+
+```
+pip install pyserial numpy matplotlib
+python tools/steifigkeit_pruefen.py                       # 20 kg, Port automatisch
+python tools/steifigkeit_pruefen.py --ziel 20000 --punkte 20 --csv steif.csv --plot
+python tools/steifigkeit_pruefen.py --k-min 100 --hyst-max 2 --null-max 50   # mit Grenzwerten, Exit-Code 0/1
+```
+
+`--help` zeigt alle Optionen (Schrittweiten, Beruhigungs- und Messzeit, `--max-weg`, `--kal` erzwingt `mot kal`).
+Der serielle Monitor muss geschlossen sein.
+
 ## Beispielmessung: Rauschen nach Datenrate
 
 Unbelastete Zelle in der Presse, Motor eingeschaltet (stehend), WLAN an, PGA 64, Faktor 11,62 Counts/g, je 3 s
@@ -415,6 +437,7 @@ Waegezelle_Test/
 │       └── seiten/            webui.h (Messseite), presse.h (Pressseite), wlan_seite.h (WLAN), webstil.h,
 │                              sprache.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
 ├── tools/waegezelle_plot.py   PC-Programm für Live-Anzeige und Aufzeichnung über USB
+├── tools/steifigkeit_pruefen.py  Steifigkeitsprüfung bis 20 kg (Kraft-Weg, Linearität, Hysterese) über USB
 ├── tools/motortest/          eigener Sketch nur für den Antrieb (Fehlersuche, OHNE Kraftüberwachung;
 │                             Befehle über seriellen Monitor/Plotter, 'h' = Hilfe)
 ├── tools/sprache_pruefen.py   prüft, ob jeder Text der Weboberfläche eine englische Übersetzung hat
