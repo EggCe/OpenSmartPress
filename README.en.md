@@ -385,6 +385,8 @@ code are German.
 Waegezelle_Test/
 ├── Waegezelle_Test.ino        setup/loop (core 0) and setup1/loop1 (core 1)
 ├── wlan_zugang.beispiel.h     template for wlan_zugang.h (optional WLAN default for development)
+├── LICENSE                    GPL-3.0-or-later (software, docs)
+├── LICENSE-HARDWARE           CERN-OHL-S-2.0 (board, 3D-printed parts)
 ├── src/
 │   ├── konfig.h               pins, reference, rated load, limits
 │   ├── adc.*                  ADS1256 object, mailbox core 0 → core 1, init, data rate
@@ -505,4 +507,10 @@ curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
 
 ## Licence
 
-Not decided yet.
+- **Software** (firmware `Waegezelle_Test.ino`, `src/`, `tools/`, `tests/`, `pcb/werkzeug/`): GNU General Public
+  License v3.0 or later (`GPL-3.0-or-later`), see [LICENSE](LICENSE).
+- **Hardware** (control board `pcb/steuerplatine/`, 3D-printed parts `3dprint/`): CERN Open Hardware Licence v2 –
+  Strongly Reciprocal (`CERN-OHL-S-2.0`), see [LICENSE-HARDWARE](LICENSE-HARDWARE).
+- **Documentation** (`*.md`, `docs/`): same as the software, GPL-3.0-or-later.
+
+Copyright © 2026 EggCe
