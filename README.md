@@ -420,7 +420,8 @@ Waegezelle_Test/
 ├── tools/seiten_packen.py     erzeugt src/web/seiten/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
 ├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
-└── docs/                      Verdrahtungsplan, Hardwaredaten (hardware.md / hardware.en.md)
+├── docs/                      Verdrahtungsplan, Hardwaredaten (hardware.md / hardware.en.md)
+└── pcb/                       Steuerplatine (KiCad 10, Entwurf): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
 ```
 
 ### Datenformate
