@@ -42,7 +42,14 @@ DREH_KORREKTUR = [  # (Muster auf den Footprint-Namen, Grad)
 ]
 
 
-def korrektur(fpname):
+# Einzelne Teile, deren JLCPCB-Modell vom Footprint-Muster abweicht (Vorrang vor DREH_KORREKTUR):
+# U1 LMR16006XDDCR (C87080, SOT-23-6): vom JLCPCB-Techniker 2026-11-25 auf 0° korrigiert (Punkt = Pin 1 oben links)
+DREH_TEIL = {'U1': 0}
+
+
+def korrektur(fpname, ref=''):
+    if ref in DREH_TEIL:
+        return DREH_TEIL[ref]
     for muster, grad in DREH_KORREKTUR:
         if re.search(muster, fpname):
             return grad
@@ -99,7 +106,7 @@ def stueckliste_und_cpl():
             xs = [p.GetPosition().x for p in tht]
             ys = [p.GetPosition().y for p in tht]
             pos = pcbnew.VECTOR2I((min(xs) + max(xs)) // 2, (min(ys) + max(ys)) // 2)
-        rot = (fp.GetOrientationDegrees() + korrektur(fpname)) % 360
+        rot = (fp.GetOrientationDegrees() + korrektur(fpname, ref)) % 360
         cpl.append((ref, '%.4fmm' % pcbnew.ToMM(pos.x), '%.4fmm' % -pcbnew.ToMM(pos.y),
                     'Top' if fp.GetLayer() == pcbnew.F_Cu else 'Bottom', '%g' % rot))
 

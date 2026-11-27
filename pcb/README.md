@@ -63,7 +63,8 @@ SCLK-Grenze f/4 = 2 MHz (Firmware 1,9 MHz) und die Wartezeiten t6/t10/t11 passen
 
 `von_hand.csv` bleibt leer, solange jedes Teil eine LCSC-Nummer hat.
 
-Drehwinkel in der JLCPCB-Vorschau geprüft (2026-11-24): ICs, SOT-23/-6, SOT-223 mit Korrektur richtig; Dioden und
+Drehwinkel in der JLCPCB-Vorschau geprüft (2026-11-24): ICs, SOT-23/-6, SOT-223 mit Korrektur richtig – außer U1
+(LMR16006, C87080): der JLCPCB-Techniker hat sie 2026-11-25 auf 0° gesetzt (Einzelkorrektur `DREH_TEIL`); Dioden und
 Elko ohne Korrektur; Stift-/Buchsenleisten +270°. Für die steckbaren Klemmen J1–J4 (noch ohne Korrektur) die
 Vorschau ansehen: die Steckeröffnung muss zum Platinenrand zeigen (auch bei der Hohlbuchse J1).
 
