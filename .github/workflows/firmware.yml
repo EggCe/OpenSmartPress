@@ -2,7 +2,7 @@
 #  - Tests der hardwareunabhängigen Logik auf dem PC (tests/host)
 #  - jeder Text der Weboberfläche hat eine englische Übersetzung (tools/sprache_pruefen.py)
 #  - die ausgelieferten gzip-Seiten passen zu src/web/seiten/*.h (tools/seiten_packen.py --pruefen)
-#  - Übersetzen der Firmware wie in CLAUDE.md beschrieben (Zweig rp2350: Raspberry Pi Pico 2 W, ARM), ohne wlan_zugang.h
+#  - Übersetzen der Firmware wie in CLAUDE.md beschrieben (Raspberry Pi Pico 2 W, ARM), ohne wlan_zugang.h
 #    (wie ein ausgeliefertes Gerät): ohne Compiler-Warnungen und mit höchstens RAM_MAX Byte statischem RAM (Reserve
 #    für Heap und Stapel, siehe CLAUDE.md)
 #  - Interrupt-Routinen rufen nichts im Flash auf (tools/ram_pruefen.py)

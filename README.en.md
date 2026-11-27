@@ -6,8 +6,7 @@ Precise force and weight measurement with a 50 kg load cell, a 24-bit **ADS1256*
 **Raspberry Pi Pico 2 W**. Readings appear live in the browser over WLAN and on the PC over USB.
 Data rates from 2.5 to 30 000 samples per second can be switched during operation.
 
-> Branch `rp2350`: this version only runs on the **Raspberry Pi Pico 2 W (RP2350)**. The version for the
-> Raspberry Pi Pico W (RP2040) is on the `main` branch.
+> The firmware only runs on the **Raspberry Pi Pico 2 W (RP2350)**.
 
 > Status: test setup. Firmware and web interface work; settings and limits are tailored to the setup
 > described below.
@@ -105,10 +104,10 @@ with `wlan aus` / `wlan an` and a noise comparison.
 
 1. Install the **Arduino IDE** and add the core **"Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower**
    via the boards manager (developed with version 6.3.2). No other libraries are needed.
-2. Clone the repository with the `rp2350` branch. The folder must be named `Waegezelle_Test` so that the
+2. Clone the repository. The folder must be named `Waegezelle_Test` so that the
    Arduino IDE opens the sketch.
    ```
-   git clone -b rp2350 https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
+   git clone https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
    ```
 3. *Optional (development):* copy `wlan_zugang.beispiel.h` to **`wlan_zugang.h`** and enter SSID and password
    (2.4 GHz networks only). This file is not committed to the repository; it only applies as long as no
@@ -116,8 +115,7 @@ with `wlan aus` / `wlan an` and a noise comparison.
    (see [WLAN setup](#wlan-setup)).
 4. Open `Waegezelle_Test.ino`, select board **"Raspberry Pi Pico 2W"**, under *Tools → CPU Architecture*
    **"ARM"** and under *Tools → Flash Size* **"4MB (Sketch: 2MB, FS: 2MB)"**, then upload (any other board or
-   RISC-V stops the build with a message). The file system holds the sessions. Sessions and settings of a Pico W do
-   not carry over: export them as CSV/JSON first and note the settings (`i`, `mp`). With arduino-cli:
+   RISC-V stops the build with a message). The file system holds the sessions. With arduino-cli:
    ```
    arduino-cli compile --upload -p COM5 --fqbn rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152 .
    ```

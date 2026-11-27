@@ -4,11 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**Branch `rp2350`:** long-lived port to the Raspberry Pi Pico 2 W (RP2350, ARM only), never merged into `main`
-(`main` = Pico W / RP2040). RP2350-only: no RP2040 `#if` guards; `src/konfig.h` stops the build (`#error`) for any
-other board or RISC-V. Fixes for both go into `main` first, then `main` is merged into `rp2350` (doc/CLAUDE.md
-conflicts resolve to the Pico 2 W wording). Open items (hardware checks, encoder wiring) are in `TODO-rp2350.md` —
-nothing has been verified on a Pico 2 W yet.
+**Target:** Raspberry Pi Pico 2 W (RP2350, ARM) only — the Pico W / RP2040 version is discontinued. No RP2040 `#if`
+guards; `src/konfig.h` stops the build (`#error`) for any other board or RISC-V. Open items (hardware checks, encoder
+wiring) are in `TODO.md` — nothing has been verified on a Pico 2 W yet.
 
 Firmware for a Raspberry Pi Pico 2 W (RP2350) that reads a 50 kg load cell through an ADS1256 24-bit ADC, drives a
 Nema-23 closed-loop stepper (HB808C driver), and runs a production press process: every press is recorded as a
@@ -68,15 +66,14 @@ translation (see "Bilingual docs and UI" above).
 
 ## Control board (`pcb/`)
 
-KiCad 10 project `pcb/steuerplatine/` for a JLCPCB-assembled carrier board (Pico W / Pico 2 W on sockets, ADS1256,
+KiCad 10 project `pcb/steuerplatine/` for a JLCPCB-assembled carrier board (Pico 2 W on sockets, ADS1256,
 LT3042, 24 V). It is generated, not hand-drawn: `pcb/werkzeug/entwurf.py` holds parts, nets, placement and LCSC
 numbers; `platine_erzeugen.py` writes schematic + unrouted board (**overwrites routing**), `routen.py --behalten`
 routes with Freerouting 2.5 (Java 25) and runs `nachbearbeiten.py`, `jlcpcb_export.py` writes Gerber/BOM/CPL to
 `fertigung/`. Run them with KiCad's python (`C:/Program Files/KiCad/10.0/bin/python.exe`). Value/LCSC-only changes:
 `platine_erzeugen.py --nur-felder`. After every change: ERC, DRC with `--schematic-parity` must be clean. Status,
 part choices, bring-up and open checks are in `pcb/README.md` (German). The board uses an 8 MHz ADS1256 crystal; the
-firmware still assumes 7.68 MHz and is only changed once the boards exist. Board/licence changes are made on `main`
-and merged into `rp2350`.
+firmware still assumes 7.68 MHz and is only changed once the boards exist.
 
 ## Architecture
 

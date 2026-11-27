@@ -1,4 +1,4 @@
-# TODO: Port auf den Raspberry Pi Pico 2 W (Zweig `rp2350`)
+# TODO: Inbetriebnahme auf dem Raspberry Pi Pico 2 W
 
 Offen, bis die Hardware (Pico 2 W) da ist. Firmware übersetzt ohne Warnungen, `tools/ram_pruefen.py`, Host-Tests und
 Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.

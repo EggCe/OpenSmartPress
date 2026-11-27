@@ -7,11 +7,10 @@
 
 #include <Arduino.h>
 
-// Diese Fassung (Zweig rp2350) ist nur für den Raspberry Pi Pico 2 W mit ARM-Kernen (Cortex-M33).
-// Die Fassung für den Pico W (RP2040) liegt im Zweig main. RISC-V geht nicht: Inline-Assembler
+// Die Firmware ist nur für den Raspberry Pi Pico 2 W mit ARM-Kernen (Cortex-M33). RISC-V geht nicht: Inline-Assembler
 // (Stapelzeiger in watchdog.cpp) und __dmb() sind ARM-spezifisch.
 #if !defined(ARDUINO_RASPBERRY_PI_PICO_2W)
-#error "Board 'Raspberry Pi Pico 2W' waehlen (die Fassung fuer den Pico W liegt im Zweig main)."
+#error "Board 'Raspberry Pi Pico 2W' waehlen."
 #endif
 #if !defined(__ARM_ARCH_8M_MAIN__)
 #error "Unter Werkzeuge -> CPU Architecture 'ARM' waehlen (RISC-V wird nicht unterstuetzt)."

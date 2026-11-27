@@ -6,8 +6,7 @@ Präzise Kraft- und Gewichtsmessung mit einer 50-kg-Wägezelle, einem 24-Bit-ADC
 **Raspberry Pi Pico 2 W**. Die Messwerte erscheinen live im Browser über WLAN und über USB auf dem PC.
 Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umschalten.
 
-> Zweig `rp2350`: diese Fassung läuft nur auf dem **Raspberry Pi Pico 2 W (RP2350)**. Die Fassung für den
-> Raspberry Pi Pico W (RP2040) liegt im Zweig `main`.
+> Die Firmware läuft nur auf dem **Raspberry Pi Pico 2 W (RP2350)**.
 
 > Status: Testaufbau. Firmware und Weboberfläche laufen, Einstellungen und Grenzwerte sind auf den
 > unten beschriebenen Aufbau zugeschnitten.
@@ -104,10 +103,10 @@ Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des
 
 1. **Arduino IDE** installieren und den Core **„Raspberry Pi Pico/RP2040/RP2350“ von Earle Philhower**
    über den Boardverwalter hinzufügen (entwickelt mit Version 6.3.2). Weitere Bibliotheken sind nicht nötig.
-2. Repository mit dem Zweig `rp2350` klonen. Der Ordner muss `Waegezelle_Test` heißen, damit die Arduino IDE
+2. Repository klonen. Der Ordner muss `Waegezelle_Test` heißen, damit die Arduino IDE
    den Sketch öffnet.
    ```
-   git clone -b rp2350 https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
+   git clone https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
    ```
 3. *Optional (Entwicklung):* `wlan_zugang.beispiel.h` nach **`wlan_zugang.h`** kopieren und SSID und Passwort
    eintragen (nur 2,4-GHz-Netze). Diese Datei wird nicht ins Repository übernommen; sie gilt nur, solange keine
@@ -116,8 +115,7 @@ Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des
 4. `Waegezelle_Test.ino` öffnen, Board **„Raspberry Pi Pico 2W“**, unter *Werkzeuge → CPU Architecture*
    **„ARM“** und unter *Werkzeuge → Flash Size* **„4MB (Sketch: 2MB, FS: 2MB)“** wählen, dann hochladen
    (ein anderes Board oder RISC-V bricht das Übersetzen mit einer Meldung ab). Im Dateisystem liegen die
-   Sitzungen. Sitzungen und Einstellungen eines Pico W wandern nicht mit: vorher als CSV/JSON exportieren und die
-   Einstellungen (`i`, `mp`) notieren. Mit arduino-cli:
+   Sitzungen. Mit arduino-cli:
    ```
    arduino-cli compile --upload -p COM5 --fqbn rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152 .
    ```
