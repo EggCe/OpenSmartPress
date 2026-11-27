@@ -287,6 +287,8 @@ press depth, mean force, standard deviation, range, press work and times, each w
 mean. The session statistics summarise mean, σ and range of all indicators.
 Sessions can be created, opened, renamed, deleted and exported as **CSV** (Excel: semicolon, decimal comma) or
 **JSON**. Aborted presses are saved with a mark and do not count towards the statistics.
+When storage runs low, **Archive** saves a batch losslessly as a `.wza` file on the PC; it can then be deleted and
+loaded back later (also onto another Pico) with **Import batch archive …**.
 **Analysis** (in the browser from the stored curves, settings on the page):
 curves optionally aligned **from contact**; **joining force** without the end stop at the end point; **insertion peak**;
 **plateau line** in an adjustable window (slope, intercept, **smoothness** = scatter around the line, work);
@@ -427,6 +429,7 @@ Waegezelle_Test/
 │   ├── einstellungen.*        settings in flash (/einst.bin, fallback EEPROM): tare, factor, drive;
 │   │                          WLAN credentials (/wlan.bin)
 │   ├── meldung.*              messages to USB and web log
+│   ├── archiv.h               batch archive (.wza): layout, chunked reader (export/import)
 │   ├── pruefsumme.*           CRC-32 (flash) and CRC-8 (binary frame)
 │   ├── rahmen.h               USB binary frame (mode 4)
 │   ├── welford.h              Welford statistics (mean, variance)
@@ -492,6 +495,8 @@ grams = (counts − tara) / faktor
 | `GET /sitzungen` | JSON: all sessions and storage usage |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binary: headers of all presses / one press (format in `src/sitzungen.h`) |
 | `GET /sitzung/export?id=&f=csv\|json` | export for download (the JSON contains the additional data under `sitzung.zusatz`) |
+| `GET /sitzung/archiv?id=` | batch archive `los_NNNN.wza`: all files of the batch folder unchanged (layout see below); 409 while the drive is moving |
+| `POST /sitzung/import` | body = batch archive (`application/octet-stream`), header `X-Waegezelle: 1` → `{"ok":1,"id":<no>}` or 422 (reason in the log). The old number is kept if it is free, otherwise the next free one is used; the active batch stays active |
 | `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | additional data of the main page (`/s/<id>/zusatz.json`: load data, sorting, next case number, per press case/MV/CBTO/flyer/remark) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 16 KB, header `X-Waegezelle: 1`; 409 while the drive is moving |
 | `POST /sitzung` with `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | manage sessions (new/select/close/rename/delete; `presse_loeschen` with `id` and `nr` deletes one press; header `X-Waegezelle: 1`) |
 | `POST /zeit` with `t=<unix>&tz=<min>` | time from the browser (header `X-Waegezelle: 1`) |
@@ -500,13 +505,25 @@ grams = (counts − tara) / faktor
 | `GET /wlan/netze` | JSON: result of the network search, `[ssid, rssi, open]` per network (`{"such":1}` while it runs) |
 | `POST /wlan` with `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | start network search, save credentials (`ssid`, `pw` – if missing, the current one is kept –, `name`), open/close hotspot, delete credentials (header `X-Waegezelle: 1`) |
 
-Writing requests (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/zeit`, `/wlan`) must send the header `X-Waegezelle: 1`, otherwise the
+Writing requests (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/sitzung/import`, `/zeit`, `/wlan`) must send the header `X-Waegezelle: 1`, otherwise the
 Pico answers with 403. A browser only sets such a header for a foreign web page after a
 CORS preflight, which the Pico never allows. So no other web page (link, image, form) can trigger a command or
 a move. From the command line:
 
 ```
 curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
+```
+
+**Batch archive (`.wza`, `src/archiv.h`):** all files of `/s/<id>/` unchanged (little-endian). Header 16 bytes:
+`"WZA1"` | version u16 (1) | number of files u16 | sum of file sizes u32 | batch number u16 | 0 u16. Then per
+file: name (16 bytes, padded with `\0`, `[a-z0-9._]`) | size u32 | content | CRC-32 of the content. `meta.bin` comes
+first. Import writes into a new folder carrying the marker `import.lauf` and creates `meta.bin` (with the new
+number) last; a marker left behind by a power failure is cleaned up at the next start. Saving and restoring from
+the command line:
+
+```
+curl -o los_0007.wza "http://waegezelle.local/sitzung/archiv?id=7"
+curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --data-binary @los_0007.wza http://waegezelle.local/sitzung/import
 ```
 
 ## Notes

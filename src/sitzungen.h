@@ -6,6 +6,7 @@
  *   /s/<id>/meta.bin    SitzungMeta
  *   /s/<id>/index.bin   PressKopf je Pressung, hintereinander (schnelle Übersicht)
  *   /s/<id>/pNNNN.bin   PressKopf + Punkte einer Pressung (<= 8 KB = zwei Flash-Blöcke)
+ *   /s/<id>/import.lauf nur während eines Imports (Archiv .wza); steht sie beim Start noch da, wird der Ordner entfernt
  *   /s/<id>/zusatz.json Daten der Pressseite (Ladedaten, Sortierung, je Pressung Hülse/v0/CBTO), JSON-Objekt
  *                       <= SITZUNG_ZUSATZ_MAX Byte; der Pico speichert es unverändert (nur Rahmen { } geprüft)
  *
@@ -129,3 +130,12 @@ bool     speicherReichtFuerPresse();
 void     sitzungPfad(char *puf, size_t n, uint16_t id, const char *datei);   // "/s/0007/<datei>"
 void     pressePfad(char *puf, size_t n, uint16_t id, uint32_t nr);         // "/s/0007/p0012.bin"
 void     sitzungenInfo();                         // Befehl 'sit'
+
+// ----- Los-Archiv (.wza, Aufbau in archiv.h) -----
+// Dateien des Los-Ordners fürs Archiv (meta.bin zuerst); Rückgabe Anzahl, 0 = Sitzung gibt es nicht
+uint16_t sitzungArchivDateien(uint16_t id, void (*cb)(const char *name, uint32_t groesse, void *ctx), void *ctx);
+// Import stückweise: Start, Daten (false = Fehler, Rest nur noch verwerfen), Ende -> neue Nummer, 0 = Fehler
+// (Meldung schon ausgegeben, halber Ordner entfernt). Die alte Nummer wird übernommen, wenn sie frei ist.
+bool     sitzungImportStart();
+bool     sitzungImportDaten(const uint8_t *p, size_t n);
+uint16_t sitzungImportEnde(bool abgebrochen);

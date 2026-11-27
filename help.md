@@ -600,6 +600,14 @@ Messwerte sie liefert.
 Im Flash des Pico ist Platz für etwa 200 Pressungen. Sitzungen lassen sich als CSV (für Excel: Semikolon,
 Dezimalkomma) oder JSON herunterladen. Danach alte Sitzungen löschen.
 
+**Los sichern und zurückholen:** „Archiv“ in der Los-Liste lädt das Los als `los_NNNN.wza` herunter – verlustfrei,
+mit allen Kurven, Kennwerten, Ladedaten, Hülsen/v0/CBTO-Angaben und gelöschten Nummern. Danach das Los löschen, um
+Platz zu schaffen. **Los-Archiv importieren …** spielt die Datei wieder ein (auch auf einem anderen Pico); das Los
+bekommt seine alte Nummer, wenn sie frei ist, sonst die nächste freie, und das aktive Los bleibt aktiv. Der Import
+geht nur im Stillstand und prüft vorher den freien Speicher; ist die Datei beschädigt oder bricht die Verbindung ab,
+wird nichts Halbes gespeichert. Die Rohdaten je Motorschritt liegen nur im Browser (IndexedDB) und sind nicht im
+Archiv – nach dem Import zeigt die Auswertung die Pico-Kurve.
+
 **Einzelne Pressung löschen:** Pressung auswählen, in den Details unter „Verwaltung“ auf
 „Pressung löschen“ klicken und bestätigen (oder `sit pl <Nr> ja` für die aktive Sitzung). Die Pressung fehlt danach
 in Diagramm, Tabelle, Statistik, Trend und Export, ihre Rohdaten im Browser werden entfernt und ihr Flash-Block

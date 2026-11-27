@@ -57,7 +57,7 @@ translation (see "Bilingual docs and UI" above).
   sketch (or anything it calls) branches into flash or a veneer. Upload: same FQBN with `upload -p COMx` (or the
   Arduino IDE).
 - Host tests: `sh tests/host/run.sh` (g++; on this Windows machine `wsl -e sh tests/host/run.sh`). They cover the
-  Arduino-free headers `pruefsumme.*`, `rahmen.h`, `welford.h`, `treiber/SensorWaechter.h` — keep those free of
+  Arduino-free headers `pruefsumme.*`, `rahmen.h`, `welford.h`, `treiber/SensorWaechter.h`, `archiv.h` — keep those free of
   `<Arduino.h>` and put new pure logic there with a test. `.github/workflows/firmware.yml` runs the tests and the
   compile check (no warnings, RAM limit, `ram_pruefen.py`). Everything else is verified on hardware via the serial monitor (newline
   line ending; `h` = help, `i` = status) or the web UI at `http://waegezelle.local/`.
@@ -126,6 +126,11 @@ firmware still assumes 7.68 MHz and is only changed once the boards exist.
   `zusatz.neu`) is owned by the press page: load data, sorting limits, next case number, per press nr
   `{h case, v MV [m/s], c CBTO, f flyer, b remark}`. The Pico only checks the `{ }` frame and embeds it as
   `sitzung.zusatz` in the JSON export; the body arrives as arg `plain` and sits in the heap twice, hence the cap.
+- **Batch archive** (`.wza`, `src/archiv.h`): `GET /sitzung/archiv?id=` streams every file of `/s/<id>/` unchanged
+  (header + name/size/content/CRC-32 per file), `POST /sitzung/import` takes it as a raw body (`webImportDaten()`, the
+  WebServer's raw handler, `hintergrund()` per chunk) and `ArchivLeser` feeds `ImportZiel` in `sitzungen.cpp`: new
+  folder with marker `import.lauf`, `meta.bin` (with the new number; the old one if free) written last, anything
+  half-done removed (also at boot). New files in a session folder must be accepted in `ImportZiel::beginn()`.
 - **Reloading analysis** (all in the press page): mean plateau force (default sorting value), compression (rise above
   the extended plateau line), hold relaxation, frame compliance; class A/B/reject around median or target (`SI`,
   `klasse()`), histogram, strings, Cpk, chronograph CSV import, value ↔ MV correlation, session comparison (Welch t /

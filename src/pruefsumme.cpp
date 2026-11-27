@@ -2,13 +2,16 @@
 
 static uint8_t crcTabelle[256];
 
-uint32_t crc32(const uint8_t *daten, size_t laenge) {
-  uint32_t c = 0xFFFFFFFFUL;
+uint32_t crc32Weiter(uint32_t c, const uint8_t *daten, size_t laenge) {
   while (laenge--) {
     c ^= *daten++;
     for (uint8_t i = 0; i < 8; i++) c = (c & 1) ? ((c >> 1) ^ 0xEDB88320UL) : (c >> 1);
   }
-  return ~c;
+  return c;
+}
+
+uint32_t crc32(const uint8_t *daten, size_t laenge) {
+  return crc32Weiter(CRC32_START, daten, laenge) ^ CRC32_START;
 }
 
 void crc8Init() {

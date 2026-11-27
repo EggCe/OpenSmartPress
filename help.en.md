@@ -605,6 +605,14 @@ samples it delivers.
 The Pico's flash has room for about 200 presses. Sessions can be downloaded as CSV (for Excel: semicolon,
 decimal comma, German headers) or JSON. Then delete old sessions.
 
+**Saving and restoring a batch:** "Archive" in the batch list downloads the batch as `los_NNNN.wza` – lossless,
+with all curves, indicators, load data, case/MV/CBTO entries and deleted numbers. Then delete the batch to free
+space. **Import batch archive …** loads the file back (also onto another Pico); the batch gets its old number if it
+is free, otherwise the next free one, and the active batch stays active. Import works only at standstill and checks
+the free storage first; if the file is damaged or the connection drops, nothing half-finished is stored. The raw
+per-step data lives only in the browser (IndexedDB) and is not part of the archive – after an import the analysis
+shows the Pico curve.
+
 **Delete a single press:** select the press, click "Delete press" under "Management" in the details and
 confirm (or `sit pl <no> ja` for the active session). The press then no longer appears in the chart, table,
 statistics, trend and export, its raw data in the browser is removed and its flash block is freed. The number stays

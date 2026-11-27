@@ -8,6 +8,8 @@
  *   GET  /sitzung/index?id=         binär: PressKopf je Pressung (128 Byte)
  *   GET  /sitzung/presse?id=&nr=    binär: PressKopf + Punkte
  *   GET  /sitzung/export?id=&f=&e=  CSV (Excel, ';' und Dezimalkomma, Kraft in e = N|kg|lbs) bzw. JSON (immer N)
+ *   GET  /sitzung/archiv?id=        Los-Archiv (.wza, archiv.h): alle Dateien des Loses verlustfrei
+ *   POST /sitzung/import            Rumpf = Los-Archiv (application/octet-stream) -> {"ok":1,"id":neu}; 422 bei Fehler
  *   GET  /sitzung/zusatz?id=        JSON der Pressseite (Ladedaten, Sortierung, je Pressung Hülse/v0/CBTO), "{}" ohne Datei
  *   POST /sitzung/zusatz?id=        Rumpf (text/plain) = neues JSON-Objekt, <= SITZUNG_ZUSATZ_MAX; 409 während der Fahrt
  *   POST /sitzung  a=neu|wahl|zu|aendern|loeschen|presse_loeschen, id, name, notiz, nr
@@ -21,6 +23,7 @@
 #include "../meldung.h"
 #include "../einstellungen.h"
 #include "../adc.h"
+#include "../archiv.h"
 #include "../filter.h"
 #include "../auftraege.h"
 #include "../motor.h"
@@ -443,6 +446,102 @@ static void webExport() {
 }
 
 // ===========================================================================
+// Los-Archiv (.wza, Aufbau in archiv.h): verlustfreie Sicherung, auf diesem oder einem anderen Pico
+// wieder einspielbar. Export liest nur, Import schreibt stückweise in den Flash.
+// ===========================================================================
+struct ArchivExport {
+  uint16_t id;
+  uint32_t summe;       // Summe der Dateigrößen
+  bool     fehler;
+};
+
+static void archivZaehlen(const char *, uint32_t groesse, void *ctx) {
+  ((ArchivExport *)ctx)->summe += groesse;
+}
+
+// Datei als Archiveintrag senden: Name, Größe, Inhalt, CRC-32
+static void archivDateiSenden(const char *name, uint32_t groesse, void *ctx) {
+  ArchivExport *e = (ArchivExport *)ctx;
+  if (e->fehler) return;
+  uint8_t kopf[ARCHIV_EINTRAG];
+  archivEintragSchreiben(kopf, name, groesse);
+  srv->sendContent((const char *)kopf, sizeof(kopf));
+  static uint8_t puf[1024];
+  char p[40];
+  sitzungPfad(p, sizeof(p), e->id, name);
+  File f = LittleFS.open(p, "r");
+  uint32_t crc = CRC32_START, rest = groesse;
+  while (f && rest) {
+    const int n = f.read(puf, min<uint32_t>(rest, sizeof(puf)));
+    if (n <= 0) break;
+    crc = crc32Weiter(crc, puf, (size_t)n);
+    srv->sendContent((const char *)puf, (size_t)n);
+    rest -= (uint32_t)n;
+    hintergrund();
+  }
+  if (f) f.close();
+  if (rest) { e->fehler = true; return; }                 // Datei kürzer als gezählt: Download unvollständig
+  uint8_t c[4];
+  archivU32(c, crc ^ CRC32_START);
+  srv->sendContent((const char *)c, sizeof(c));
+}
+
+static void webArchiv() {
+  ArchivExport e{argId("id"), 0, false};
+  if (presseLaeuft() || antrieb::beschaeftigt()) { srv->send(409, "text/plain", "Antrieb faehrt - Export erst im Stillstand"); return; }
+  const uint16_t dateien = sitzungArchivDateien(e.id, archivZaehlen, &e);
+  if (!dateien) { srv->send(404, "text/plain", "Sitzung nicht gefunden"); return; }
+
+  char datei[80];
+  snprintf(datei, sizeof(datei), "attachment; filename=\"los_%04u.wza\"", e.id);
+  srv->sendHeader("Content-Disposition", datei);
+  srv->sendHeader("Cache-Control", "no-store");
+  srv->setContentLength(ARCHIV_KOPF + (size_t)dateien * (ARCHIV_EINTRAG + 4) + e.summe);
+  srv->send(200, "application/octet-stream", "");
+  uint8_t k[ARCHIV_KOPF];
+  archivKopfSchreiben(k, e.id, dateien, e.summe);
+  srv->sendContent((const char *)k, sizeof(k));
+  sitzungArchivDateien(e.id, archivDateiSenden, &e);
+  if (e.fehler) {
+    meld.printf("# FEHLER: Archiv von Sitzung %u unvollstaendig (Datei nicht lesbar).\n", e.id);
+    srv->client().stop();                                 // Browser meldet den Download als fehlgeschlagen
+  }
+}
+
+// Import: der Rumpf (application/octet-stream) kommt stückweise im raw-Handler an, danach webImport()
+static bool     importAngenommen = false;
+static uint16_t importNeu = 0;
+
+static void webImportDaten() {
+  HTTPRaw &r = srv->raw();
+  if (r.status == RAW_START) {
+    importNeu = 0;
+    // Kopfzeile hier nur prüfen; die 403-Antwort sendet webImport()
+    const bool erlaubt = srv->method() == HTTP_POST && srv->header("X-Waegezelle") == "1";
+    if (erlaubt && (presseLaeuft() || antrieb::beschaeftigt())) meld.println(F("# Antrieb faehrt - Import erst im Stillstand."));
+    importAngenommen = erlaubt && !presseLaeuft() && !antrieb::beschaeftigt() && sitzungImportStart();
+    if (importAngenommen) meld.println(F("# Import eines Los-Archivs ..."));
+  } else if (r.status == RAW_WRITE) {
+    if (importAngenommen) sitzungImportDaten(r.buf, r.currentSize);
+    hintergrund();                                        // 2 MB über WLAN dauern länger als der Watchdog
+  } else if (r.status == RAW_END) {
+    if (importAngenommen) importNeu = sitzungImportEnde(false);
+    importAngenommen = false;
+  } else if (r.status == RAW_ABORTED) {
+    if (importAngenommen) sitzungImportEnde(true);
+    importAngenommen = false;
+  }
+}
+
+static void webImport() {
+  if (!webSchreibenErlaubt()) return;
+  char a[32];
+  snprintf(a, sizeof(a), "{\"ok\":%u,\"id\":%u}", importNeu ? 1u : 0u, importNeu);
+  srv->send(importNeu ? 200 : 422, "application/json", a);
+  importNeu = 0;
+}
+
+// ===========================================================================
 void presseWebRouten() {
   srv = &webServer();
   srv->on("/", HTTP_GET, webPresseSeite);          // Hauptseite (Setzen, Auswertung, Einstellungen)
@@ -453,6 +552,8 @@ void presseWebRouten() {
   srv->on("/sitzung/index", HTTP_GET, webSitzungIndex);
   srv->on("/sitzung/presse", HTTP_GET, webEinzelpresse);
   srv->on("/sitzung/export", HTTP_GET, webExport);
+  srv->on("/sitzung/archiv", HTTP_GET, webArchiv);
+  srv->on("/sitzung/import", HTTP_POST, webImport, webImportDaten);
   srv->on("/sitzung/zusatz", HTTP_GET, webZusatzLesen);
   srv->on("/sitzung/zusatz", HTTP_POST, webZusatzSchreiben);
   srv->on("/sitzung", HTTP_POST, webSitzungAktion);

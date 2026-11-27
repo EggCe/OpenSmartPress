@@ -2,6 +2,7 @@
 
 #include <LittleFS.h>
 #include <time.h>
+#include "archiv.h"
 #include "meldung.h"
 #include "verarbeitung.h"
 #include "watchdog.h"
@@ -121,6 +122,53 @@ static void aktivSpeichern() {
   if (f) { f.printf("%u", aktivId); f.close(); }
 }
 
+// nächste freie Nummer: eins über der höchsten vorhandenen
+static uint16_t naechsteNummer() {
+  uint16_t id = 0;
+  Dir d = LittleFS.openDir("/s");
+  while (d.next()) {
+    const long n = d.fileName().toInt();
+    if (n > id && n < 9999) id = (uint16_t)n;
+  }
+  return (uint16_t)(id + 1);
+}
+
+// Ordner /s/<id> mit allen Dateien entfernen
+static void ordnerEntfernen(uint16_t id) {
+  char p[40];
+  snprintf(p, sizeof(p), "/s/%04u", id);
+  // jeweils den ersten Eintrag löschen und neu öffnen (Löschen während des Durchlaufs kann Einträge überspringen)
+  for (uint32_t n = 0; n < 2000; n++) {
+    Dir d = LittleFS.openDir(p);
+    if (!d.next()) break;
+    char f[64];
+    snprintf(f, sizeof(f), "%s/%s", p, d.fileName().c_str());
+    if (!LittleFS.remove(f)) break;
+    if ((n & 15) == 15) nachSchreiben();         // viele Dateien: Watchdog zwischendurch bedienen
+  }
+  LittleFS.rmdir(p);
+}
+
+static constexpr const char *IMPORT_MARKE = "import.lauf";   // liegt im Ordner, solange ein Import läuft
+
+// Ordner mit Importmarke stammen von einem unterbrochenen Import (meta.bin fehlt dort noch)
+static void importResteEntfernen() {
+  uint16_t reste[8];
+  uint8_t n = 0;
+  Dir d = LittleFS.openDir("/s");
+  while (d.next() && n < 8) {
+    const long id = d.fileName().toInt();
+    if (id <= 0 || id >= 10000) continue;
+    char p[40];
+    sitzungPfad(p, sizeof(p), (uint16_t)id, IMPORT_MARKE);
+    if (LittleFS.exists(p)) reste[n++] = (uint16_t)id;
+  }
+  for (uint8_t i = 0; i < n; i++) {
+    ordnerEntfernen(reste[i]);
+    meld.printf("# Unterbrochenen Import (Sitzung %u) entfernt.\n", reste[i]);
+  }
+}
+
 // ===========================================================================
 // Start, Uhr
 // ===========================================================================
@@ -132,6 +180,7 @@ bool sitzungenStarten() {
     return false;
   }
   if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
+  importResteEntfernen();          // unterbrochener Import (Stromausfall): halben Ordner entfernen
   nachSchreiben();                 // auch: Belegung bestimmen
 
   File f = LittleFS.open("/aktiv", "r");
@@ -233,14 +282,7 @@ bool sitzungPresseSpeichern(PressKopf &k, const PressPunkt *punkte, uint16_t n) 
 uint16_t sitzungNeu(const char *name, const char *notiz) {
   if (!schreibenErlaubt()) return 0;
   if (!speicherReichtFuerPresse()) { meld.println(F("# Speicher voll - erst alte Sitzungen loeschen.")); return 0; }
-  // naechste freie Nummer
-  uint16_t id = 0;
-  Dir d = LittleFS.openDir("/s");
-  while (d.next()) {
-    const long n = d.fileName().toInt();
-    if (n > id && n < 9999) id = (uint16_t)n;
-  }
-  id++;
+  const uint16_t id = naechsteNummer();
 
   SitzungMeta m;
   memset(&m, 0, sizeof(m));
@@ -314,16 +356,7 @@ bool sitzungLoeschen(uint16_t id) {
   char p[40];
   snprintf(p, sizeof(p), "/s/%04u", id);
   if (!LittleFS.exists(p)) { meld.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
-  // jeweils den ersten Eintrag löschen und neu öffnen (Löschen während des Durchlaufs kann Einträge überspringen)
-  for (uint32_t n = 0; n < 2000; n++) {
-    Dir d = LittleFS.openDir(p);
-    if (!d.next()) break;
-    char f[64];
-    snprintf(f, sizeof(f), "%s/%s", p, d.fileName().c_str());
-    if (!LittleFS.remove(f)) break;
-    if ((n & 15) == 15) nachSchreiben();         // viele Dateien: Watchdog zwischendurch bedienen
-  }
-  LittleFS.rmdir(p);
+  ordnerEntfernen(id);
   if (id == aktivId) { aktivId = 0; aktivAnzahl = 0; LittleFS.remove("/aktiv"); }
   nachSchreiben();
   meld.printf("# Sitzung %u geloescht.\n", id);
@@ -435,4 +468,183 @@ void sitzungenInfo() {
               (unsigned long)(b / 1024), (unsigned long)(g / 1024));
   sitzungenAuflisten(infoZeile, nullptr);
   if (!aktivId) meld.println(F("# Keine aktive Sitzung ('sit neu <Name>' oder 'sit wahl <Nr>')."));
+}
+
+// ===========================================================================
+// Los-Archiv (.wza, archiv.h): Export und Import
+// ===========================================================================
+uint16_t sitzungArchivDateien(uint16_t id, void (*cb)(const char *name, uint32_t groesse, void *ctx), void *ctx) {
+  SitzungMeta m;
+  uint32_t anzahl;
+  if (!sitzungMetaLesen(id, m, anzahl)) return 0;
+  uint16_t n = 1;
+  cb("meta.bin", sizeof(SitzungMeta), ctx);                // zuerst
+  char p[40];
+  snprintf(p, sizeof(p), "/s/%04u", id);
+  Dir d = LittleFS.openDir(p);
+  while (d.next()) {
+    const String name = d.fileName();
+    if (d.isDirectory() || name == "meta.bin" || name == "zusatz.neu" || name == IMPORT_MARKE ||
+        !archivNameOk(name.c_str()))
+      continue;
+    cb(name.c_str(), (uint32_t)d.fileSize(), ctx);
+    n++;
+  }
+  return n;
+}
+
+// Empfänger des Imports: schreibt in einen neuen Ordner (mit Importmarke), meta.bin mit der
+// neuen Nummer erst ganz am Ende - bis dahin taucht das Los nirgends auf.
+class ImportZiel : public ArchivZiel {
+ public:
+  uint16_t    id = 0;
+  bool        metaDa = false;
+  SitzungMeta meta;
+
+  void zuruecksetzen() {
+    id = 0; metaDa = false; art = NICHTS;
+    if (f) f.close();
+  }
+
+  bool kopf(uint16_t altId, uint16_t dateien, uint32_t summe) override {
+    const uint64_t bedarf = (uint64_t)summe + (uint64_t)dateien * 4096u + RESERVE_BYTES;   // je Datei bis ein Block mehr
+    const uint32_t frei = gesamtCache > belegtCache ? gesamtCache - belegtCache : 0;
+    if (bedarf > frei) {
+      meld.printf("# FEHLER: Speicher reicht nicht - das Archiv braucht ca. %lu KB, frei sind %lu KB.\n",
+                  (unsigned long)(bedarf / 1024), (unsigned long)(frei / 1024));
+      return false;
+    }
+    char p[40];
+    snprintf(p, sizeof(p), "/s/%04u", altId);
+    id = (altId > 0 && altId < 9999 && !LittleFS.exists(p)) ? altId : naechsteNummer();   // alte Nummer, wenn frei
+    snprintf(p, sizeof(p), "/s/%04u", id);
+    if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
+    if (!LittleFS.mkdir(p) && !LittleFS.exists(p)) {
+      meld.println(F("# FEHLER: Ordner fuer den Import nicht anlegbar."));
+      id = 0;
+      return false;
+    }
+    sitzungPfad(p, sizeof(p), id, IMPORT_MARKE);
+    File m = LittleFS.open(p, "w");
+    const bool ok = (bool)m;
+    if (m) m.close();
+    geschrieben();
+    if (!ok) meld.println(F("# FEHLER: Import nicht moeglich (Dateisystem)."));
+    return ok;
+  }
+
+  bool beginn(const char *name, uint32_t groesse) override {
+    if (antrieb::beschaeftigt()) { meld.println(F("# Antrieb faehrt - Import abgebrochen.")); return false; }
+    pos = 0;
+    if (strcmp(name, "meta.bin") == 0) {
+      if (groesse != sizeof(SitzungMeta)) return falscheGroesse(name);
+      art = META;
+      return true;
+    }
+    bool ok;
+    if (strcmp(name, "index.bin") == 0) {
+      ok = groesse % sizeof(PressKopf) == 0;
+    } else if (strcmp(name, "zusatz.json") == 0) {
+      ok = groesse <= SITZUNG_ZUSATZ_MAX;
+    } else if (istPressdatei(name)) {
+      ok = groesse >= sizeof(PressKopf) && (groesse - sizeof(PressKopf)) % sizeof(PressPunkt) == 0 &&
+           groesse <= sizeof(PressKopf) + PRESSE_PUNKTE_MAX * sizeof(PressPunkt);
+    } else {
+      meld.printf("# Import: unbekannte Datei '%s' uebersprungen.\n", name);
+      art = UEBERSPRINGEN;
+      return true;
+    }
+    if (!ok) return falscheGroesse(name);
+    char p[40];
+    sitzungPfad(p, sizeof(p), id, name);
+    f = LittleFS.open(p, "w");
+    if (!f) { meld.printf("# FEHLER: %s nicht schreibbar (Speicher voll?).\n", name); return false; }
+    art = DATEI;
+    return true;
+  }
+
+  bool daten(const uint8_t *p, size_t n) override {
+    if (art == META) {
+      if (pos + n > sizeof(meta)) return false;
+      memcpy((uint8_t *)&meta + pos, p, n);
+      pos += n;
+      return true;
+    }
+    if (art != DATEI) return true;
+    if (antrieb::beschaeftigt()) { meld.println(F("# Antrieb faehrt - Import abgebrochen.")); return false; }
+    const bool ok = f.write(p, n) == n;
+    geschrieben();
+    if (!ok) meld.println(F("# FEHLER: Schreiben beim Import fehlgeschlagen (Speicher voll?)."));
+    return ok;
+  }
+
+  bool ende() override {
+    if (art == META) metaDa = true;
+    if (art == DATEI) { f.close(); geschrieben(); }
+    art = NICHTS;
+    return true;
+  }
+
+ private:
+  enum Art : uint8_t { NICHTS, META, DATEI, UEBERSPRINGEN };
+  Art      art = NICHTS;
+  File     f;
+  uint32_t pos = 0;
+
+  static bool istPressdatei(const char *n) {               // "p0001.bin"
+    if (strlen(n) != 9 || n[0] != 'p' || strcmp(n + 5, ".bin") != 0) return false;
+    for (int i = 1; i < 5; i++) if (n[i] < '0' || n[i] > '9') return false;
+    return true;
+  }
+  static bool falscheGroesse(const char *name) {
+    meld.printf("# FEHLER: %s im Archiv hat eine unpassende Groesse.\n", name);
+    return false;
+  }
+  static void geschrieben() { watchdogWarten(); messTimeoutNeustart(); }   // Flash schreiben hält Kern 1 an
+};
+
+static ImportZiel  importZiel;
+static ArchivLeser importLeser;
+static bool        importAktiv = false;
+
+bool sitzungImportStart() {
+  if (!schreibenErlaubt()) return false;
+  importZiel.zuruecksetzen();
+  importLeser.start(&importZiel);
+  importAktiv = true;
+  return true;
+}
+
+bool sitzungImportDaten(const uint8_t *p, size_t n) {
+  if (!importAktiv || importLeser.fehler() != ArchivFehler::KEINER) return false;   // nach Fehler: Rest verwerfen
+  return importLeser.schreiben(p, n);
+}
+
+uint16_t sitzungImportEnde(bool abgebrochen) {
+  if (!importAktiv) return 0;
+  importAktiv = false;
+  bool ok = !abgebrochen && importLeser.fertig();
+  if (abgebrochen) meld.println(F("# Import abgebrochen (Verbindung unterbrochen)."));
+  else if (!ok)    meld.printf("# FEHLER: Import - %s.\n", archivFehlerText(importLeser.fehler()));
+  const uint16_t id = importZiel.id;
+  SitzungMeta &m = importZiel.meta;
+  if (ok && (!importZiel.metaDa || m.magic != META_MAGIC || m.version != META_VERSION)) {
+    meld.println(F("# FEHLER: Import - meta.bin fehlt oder ist ungueltig."));
+    ok = false;
+  }
+  if (ok) {
+    m.id = id;                                             // Nummer auf diesem Pico
+    m.name[sizeof(m.name) - 1] = '\0';
+    m.notiz[sizeof(m.notiz) - 1] = '\0';
+    char p[40];
+    sitzungPfad(p, sizeof(p), id, IMPORT_MARKE);
+    ok = metaSchreiben(m) && LittleFS.remove(p);
+    if (!ok) meld.println(F("# FEHLER: Import - meta.bin nicht schreibbar."));
+  }
+  importZiel.zuruecksetzen();
+  if (!ok && id) ordnerEntfernen(id);                      // nichts Halbes stehen lassen
+  nachSchreiben();
+  if (!ok) return 0;
+  meld.printf("# Sitzung %u '%s' importiert (%lu Pressungen).\n", id, m.name, (unsigned long)sitzungAnzahlGueltig(id));
+  return id;
 }

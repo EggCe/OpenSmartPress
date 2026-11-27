@@ -331,7 +331,10 @@ td.unters{color:var(--warn)}
     <input type="text" id="neuNotiz" maxlength="95" placeholder="Notiz (optional)">
     <button class="primaer sendet" id="neu">Neues Los anlegen</button>
     <button class="sendet" id="schliessen">Aktives Los schließen</button>
+    <button class="sendet" id="importieren" title="Ein gesichertes Los (.wza) wieder auf den Pico laden">Los-Archiv importieren …</button>
+    <input type="file" id="importDatei" accept=".wza" hidden>
   </div>
+  <div class="sub">Speicher voll? Ein Los mit „Archiv“ verlustfrei auf dem PC sichern, dann löschen – später per Import zurückholen.</div>
   <div class="scroll"><table id="liste"></table></div>
 </div>
 </section>
@@ -2214,6 +2217,7 @@ async function listeLaden(){
         (akt?'':'<button class="sendet" data-a="wahl" data-id="'+s.id+'">'+T("Öffnen")+'</button> ')+
         '<a class="chip" href="/sitzung/export?id='+s.id+'&f=csv&e='+$("einheit").value+'" download>CSV</a> '+
         '<a class="chip" href="/sitzung/export?id='+s.id+'&f=json" download>JSON</a> '+
+        '<a class="chip" href="/sitzung/archiv?id='+s.id+'" download title="'+T("Los verlustfrei sichern (.wza) – später wieder importierbar")+'">'+T("Archiv")+'</a> '+
         '<button class="einr sendet" data-a="aendern" data-id="'+s.id+'" data-name="'+esc(s.name)+'" data-notiz="'+esc(s.notiz)+'">'+T("Umbenennen")+'</button> '+
         '<button class="einr sendet" data-a="loeschen" data-id="'+s.id+'" data-name="'+esc(s.name)+'" data-n="'+s.n+'">'+T("Löschen")+'</button></td></tr>';
     }
@@ -2223,12 +2227,27 @@ async function listeLaden(){
       e.stopPropagation();
       const a=b.dataset.a,id=b.dataset.id;
       if(a==="wahl")aktion({a,id});
-      else if(a==="loeschen"){if(confirm(T("Los {0} „{1}“ mit {2} Patronen endgültig löschen?",id,b.dataset.name,b.dataset.n)+"\n"+T("Vorher exportieren!")))aktion({a,id});}
+      else if(a==="loeschen"){if(confirm(T("Los {0} „{1}“ mit {2} Patronen endgültig löschen?",id,b.dataset.name,b.dataset.n)+"\n"+T("Vorher als Archiv sichern!")))aktion({a,id});}
       else if(a==="aendern"){$("umbName").value=b.dataset.name;$("umbNotiz").value=b.dataset.notiz;$("umbDlg").dataset.id=id;
         $("umbDlg").showModal();$("umbName").focus();}
     });
   }catch(e){}
 }
+// Los-Archiv (.wza) importieren: Datei unverändert als Rumpf an den Pico, der schreibt sie stückweise in den Flash
+$("importieren").onclick=()=>$("importDatei").click();
+$("importDatei").onchange=async()=>{
+  const d=$("importDatei").files[0];$("importDatei").value="";
+  if(!d)return;
+  if(S&&(S.bes||S.pr.lauf)){meldung(T("Antrieb fährt – erst im Stillstand importieren."),"warn");return;}
+  meldung(T("Importiere „{0}“ ({1} KB) …",d.name,fmt(d.size/1024,0)),"");
+  rmBis=Date.now()+3500;
+  try{const r=await fetch("/sitzung/import",{method:"POST",headers:{"X-Waegezelle":"1","Content-Type":"application/octet-stream"},body:d});
+    const j=await r.json().catch(()=>({}));
+    if(j.ok===1)meldung(T("Los {0} importiert.",j.id),"");
+    else meldung(T("Import fehlgeschlagen – Grund im Protokoll"),"fehler");}
+  catch(e){meldung(T("Import: keine Verbindung zum Pico"),"fehler");}
+  listeLaden();
+};
 // Umbenennen
 $("umbZu").onclick=()=>$("umbDlg").close();
 $("umbOk").onclick=async()=>{

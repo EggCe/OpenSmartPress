@@ -3,7 +3,7 @@
  *
  * Aufruf: sh tests/host/run.sh   (läuft auch in .github/workflows/firmware.yml)
  *
- * Geprüft: CRC-8/CRC-32, USB-Binärrahmen, Welford-Statistik, SensorWaechter.
+ * Geprüft: CRC-8/CRC-32, USB-Binärrahmen, Welford-Statistik, SensorWaechter, Los-Archiv (.wza).
  * Der Ordner tests/ wird von der Arduino IDE nicht übersetzt (nur das Sketch-
  * Verzeichnis und src/).
  */
@@ -11,6 +11,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <string>
+#include <vector>
+
+#include "archiv.h"
 #include "pruefsumme.h"
 #include "rahmen.h"
 #include "welford.h"
@@ -36,6 +40,10 @@ static void testCrc() {
   PRUEFE(crc8(text, sizeof(text)) == 0xF4);                // Prüfwert CRC-8/SMBUS
   PRUEFE(crc32(text, sizeof(text)) == 0xCBF43926UL);       // Prüfwert CRC-32 (IEEE)
   PRUEFE(crc8(text, 0) == 0x00);
+  uint32_t c = CRC32_START;                                // stückweise = am Stück
+  c = crc32Weiter(c, text, 4);
+  c = crc32Weiter(c, text + 4, 5);
+  PRUEFE((c ^ CRC32_START) == 0xCBF43926UL);
 }
 
 // Gegenstück zu tools/waegezelle_plot.py: Rahmen prüfen und zerlegen
@@ -126,11 +134,98 @@ static void testSensorWaechter() {
   PRUEFE(s.art == SensorWaechter::UEBERSTEUERT);
 }
 
+// ---------------------------------------------------------------------------
+// Los-Archiv: Ziel sammelt die Dateien
+struct TestZiel : ArchivZiel {
+  struct Datei { std::string name; std::vector<uint8_t> inhalt; bool fertig = false; };
+  std::vector<Datei> dateien;
+  uint16_t id = 0, anzahl = 0;
+  uint32_t summe = 0;
+  bool ablehnen = false;
+  bool kopf(uint16_t i, uint16_t d, uint32_t s) override { id = i; anzahl = d; summe = s; return true; }
+  bool beginn(const char *name, uint32_t) override { if (ablehnen) return false; dateien.push_back({name, {}, false}); return true; }
+  bool daten(const uint8_t *p, size_t n) override { dateien.back().inhalt.insert(dateien.back().inhalt.end(), p, p + n); return true; }
+  bool ende() override { dateien.back().fertig = true; return true; }
+};
+
+static void archivDatei(std::vector<uint8_t> &a, const char *name, const std::vector<uint8_t> &inhalt) {
+  uint8_t e[ARCHIV_EINTRAG];
+  PRUEFE(archivEintragSchreiben(e, name, (uint32_t)inhalt.size()));
+  a.insert(a.end(), e, e + ARCHIV_EINTRAG);
+  a.insert(a.end(), inhalt.begin(), inhalt.end());
+  uint8_t c[4];
+  archivU32(c, crc32(inhalt.data(), inhalt.size()));
+  a.insert(a.end(), c, c + 4);
+}
+
+static std::vector<uint8_t> archivBeispiel() {
+  std::vector<uint8_t> meta(156, 0x11), index(3 * 128), leer;
+  for (size_t i = 0; i < index.size(); i++) index[i] = (uint8_t)(i * 7);
+  std::vector<uint8_t> a(ARCHIV_KOPF);
+  archivKopfSchreiben(a.data(), 42, 3, (uint32_t)(meta.size() + index.size()));
+  archivDatei(a, "meta.bin", meta);
+  archivDatei(a, "index.bin", index);
+  archivDatei(a, "zusatz.json", leer);                    // leere Datei ist erlaubt
+  return a;
+}
+
+static ArchivFehler archivLesen(const std::vector<uint8_t> &a, size_t stueck, TestZiel &z) {
+  ArchivLeser l;
+  l.start(&z);
+  for (size_t i = 0; i < a.size(); i += stueck) {
+    if (!l.schreiben(a.data() + i, a.size() - i < stueck ? a.size() - i : stueck)) return l.fehler();
+  }
+  l.fertig();
+  return l.fehler();
+}
+
+static void testArchiv() {
+  PRUEFE(archivNameOk("meta.bin") && archivNameOk("p0012.bin") && archivNameOk("zusatz.json"));
+  PRUEFE(!archivNameOk("") && !archivNameOk("..") && !archivNameOk(".x") && !archivNameOk("a/b") &&
+         !archivNameOk("A.bin") && !archivNameOk("sechzehn_zeichen"));
+
+  const std::vector<uint8_t> a = archivBeispiel();
+  for (size_t stueck : {(size_t)1, (size_t)3, (size_t)20, (size_t)1436, a.size()}) {   // jede Stückelung
+    TestZiel z;
+    PRUEFE(archivLesen(a, stueck, z) == ArchivFehler::KEINER);
+    PRUEFE(z.id == 42 && z.anzahl == 3 && z.summe == 156 + 384);
+    PRUEFE(z.dateien.size() == 3);
+    if (z.dateien.size() == 3) {
+      PRUEFE(z.dateien[0].name == "meta.bin" && z.dateien[0].inhalt.size() == 156 && z.dateien[0].fertig);
+      PRUEFE(z.dateien[1].name == "index.bin" && z.dateien[1].inhalt.size() == 384 && z.dateien[1].inhalt[5] == 35);
+      PRUEFE(z.dateien[2].name == "zusatz.json" && z.dateien[2].inhalt.empty() && z.dateien[2].fertig);
+    }
+  }
+
+  TestZiel z;
+  std::vector<uint8_t> b = a;
+  b[0] ^= 1;
+  PRUEFE(archivLesen(b, 64, z) == ArchivFehler::FORMAT);
+  b = a; b[4] = 9;
+  PRUEFE(archivLesen(b, 64, z) == ArchivFehler::VERSION);
+  b = a; b[ARCHIV_KOPF + ARCHIV_EINTRAG + 10] ^= 0x80;    // ein Bit im Inhalt von meta.bin
+  PRUEFE(archivLesen(b, 64, z) == ArchivFehler::PRUEFSUMME);
+  b = a; b[ARCHIV_KOPF] = '/';                            // Pfad statt Name
+  PRUEFE(archivLesen(b, 64, z) == ArchivFehler::NAME);
+  b = a; b.resize(b.size() - 1);                          // abgeschnitten
+  PRUEFE(archivLesen(b, 64, z) == ArchivFehler::UNVOLLSTAENDIG);
+  b = a; b.push_back(0);
+  PRUEFE(archivLesen(b, 64, z) == ArchivFehler::ZU_LANG);
+  b = a; archivU32(b.data() + 8, 156 + 384 + 1);          // Kopf verspricht ein Byte mehr
+  PRUEFE(archivLesen(b, 64, z) == ArchivFehler::LAENGE);
+  b = a; archivU32(b.data() + 8, 100);                    // meta.bin größer als die Summe
+  PRUEFE(archivLesen(b, 64, z) == ArchivFehler::LAENGE);
+  TestZiel nein;
+  nein.ablehnen = true;
+  PRUEFE(archivLesen(a, 64, nein) == ArchivFehler::ZIEL);
+}
+
 int main() {
   testCrc();
   testRahmen();
   testWelford();
   testSensorWaechter();
+  testArchiv();
   printf("%d Pruefungen, %d Fehler\n", pruefungen, fehler);
   return fehler ? 1 : 0;
 }
