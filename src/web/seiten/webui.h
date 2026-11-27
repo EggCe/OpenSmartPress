@@ -1,5 +1,10 @@
 /*
- * webui.h - Weboberfläche für Waegezelle_Test (eine Seite, ohne externe Dateien)
+ * webui.h - Seite „Waage & Antrieb“ der Weboberfläche (/geraet, ohne externe Dateien)
+ *
+ * Live-Waage mit Verlauf, Messeinstellungen (Rate, Glättung, Statistik), Rauschtests, Antrieb (Tippbetrieb,
+ * Hub kalibrieren, Steifigkeitsprüfung), Protokoll und der Einrichtungs-Assistent (#assistent):
+ * Tara -> Prüfgewicht (k <g>) -> Hub kalibrieren (mot kal) -> Rauschcheck (n) -> Speichern (s).
+ * Kopfleiste und Farbschema wie die Hauptseite (presse.h); erreichbar über Einstellungen.
  *
  * Der Browser fragt 4x pro Sekunde /daten ab (JSON: Graphpunkte, Statistik,
  * Konfiguration, neue Log-Zeilen) und schickt Befehle per POST an /cmd.
@@ -13,50 +18,81 @@
 static const char WEBUI_HTML[] = R"WEBUI(<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wägezelle</title>
+<title>Wägezelle – Waage &amp; Antrieb</title>
 <link rel="stylesheet" href="/stil.css">
-<script>try{document.documentElement.dataset.thema=localStorage.getItem("wz_thema")||"";
-document.documentElement.dataset.modus=JSON.parse(localStorage.getItem("wz_modus")||'"bedienen"');}catch(e){document.documentElement.dataset.modus="bedienen";}</script>
-<script src="/sprache.js"></script></head><body>
+<script>try{const t=localStorage.getItem("wz_thema");if(t==="hell"||t==="dunkel")document.documentElement.dataset.thema=t;}catch(e){}</script>
+<script src="/sprache.js"></script>
+<style>
+.seitenkopf{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between}
+.seitenkopf h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
+.oben{display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:0 20px}
+.unten{display:grid;grid-template-columns:minmax(300px,480px) minmax(0,1fr);gap:0 20px}
+@media (max-width:900px){.oben,.unten{grid-template-columns:1fr}}
+#plot{width:100%;height:420px;display:block;cursor:ns-resize}
+@media (max-width:700px){#plot{height:300px}.wert{font-size:42px}}
+.yfest{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.yfest button{min-height:34px;padding:0 12px}
+.leiste label{font-size:13px}
+/* Assistent */
+#kalDlg{width:720px}
+.aswaage{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding:14px 16px;margin:14px 0 4px;
+border-radius:14px;background:var(--bg2);border:1px solid var(--rand)}
+.aswaage .wert{font-size:40px}
+.aswaage .einh{font-size:18px}
+#kalDlg .schritt:not(.jetzt):not(.ok) .knoepfe{opacity:.75}
+#kalDlg .schritt.jetzt b{color:var(--text)}
+#kalDlg input[type=number]{width:120px}
+</style></head><body>
 <div class="banner offline" id="offlineBanner" role="alert" hidden>Keine Verbindung zum Pico – Befehle sind gesperrt, die Seite verbindet sich von selbst neu.</div>
-<main>
-<header>
-  <div class="marke">
-    <div class="logo"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2"
-      stroke-linecap="round" stroke-linejoin="round"><polyline points="1,11 5,11 7.5,4 11,16 13.5,8 15.5,11 19,11"/></svg></div>
-    <h1>EcklC <em>OpenSmartPress</em> <span>Wägezelle · ADS1256</span></h1>
-  </div>
-  <div class="kopfrechts">
-    <div class="modus" title="Bedienen: nur was für die Produktion nötig ist · Einrichten: alle Einstellungen, Diagnose, Protokoll"><button data-m="bedienen">Bedienen</button><button data-m="einrichten">Einrichten</button></div>
-    <div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div>
-    <div class="themen" title="Farbschema"><button data-t="" title="Grün / Schwarz"></button><button data-t="rot" title="Rot / Schwarz"></button><button data-t="hell" title="Blau / Hell"></button></div>
+<header class="kopf"><div class="innen">
+  <a class="marke" href="/#setzen"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" fill="#283A44"/><path d="M11 22V12l3-5 3 5v10z" stroke="#9CC3A4" stroke-width="1.8" stroke-linejoin="round" fill="none"/><path d="M11 16h6" stroke="#E0894A" stroke-width="1.8"/></svg>
+    <span>Wägezelle<small>OpenSmartPress</small></span></a>
+  <nav class="haupt" aria-label="Hauptnavigation">
+    <a href="/#setzen">Setzen</a>
+    <a href="/#auswertung">Auswertung</a>
+    <a href="/#einstellungen" class="aktiv">Einstellungen</a>
+  </nav>
+  <div class="rechts">
     <div class="status" id="status">verbinde …</div>
-    <a class="chip" href="/presse">Pressen</a>
-    <a class="chip einr" href="/wlan" title="WLAN-Netz und Gerätename einstellen">WLAN</a>
+    <button class="symbol" id="themaKnopf" title="Hell / dunkel" aria-label="Hell / dunkel umschalten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div>
     <a class="chip" href="https://github.com/EggCe/OpenSmartPress/blob/main/help.md" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.en.md" target="_blank" rel="noopener">Hilfe</a>
   </div>
-</header>
+</div></header>
+<main>
+<div class="seitenkopf">
+  <div><div class="sub"><a href="/#einstellungen">Einstellungen</a> ›</div><h1>Waage &amp; Antrieb</h1></div>
+  <div class="knoepfe" style="margin:0"><a class="knopf" href="/wlan" title="WLAN-Netz und Gerätename einstellen">WLAN</a>
+    <button class="primaer sendet" id="kalOeffnen" title="Tara, Prüfgewicht, Hub-Kalibrierung, Rauschcheck und Speichern der Reihe nach">Assistent starten</button></div>
+</div>
 
 <div class="oben">
-  <div class="karte glow">
-    <div class="titel">Gewicht</div>
+  <div class="karte">
+    <div class="etikett">Waage live</div>
     <div><span class="wert" id="wert">–</span><span class="einh" id="wertEinh">g</span></div>
     <div class="sub" id="wertSub">&nbsp;</div>
+    <div class="knoepfe">
+      <button data-c="t" title="Mittelt etwa 2 s und setzt den Wert als Nullpunkt – nur bei entlasteter, ruhiger Zelle">Tara</button>
+      <button data-c="s" title="Tara, Faktor, Glättung, Datenrate und Ausgabemodus dauerhaft speichern (Befehl s)">Speichern</button>
+      <button data-c="x" title="Bricht Tara, Kalibrierung oder Rauschtest ab (wie STOPP)">Auftrag abbrechen</button>
+    </div>
   </div>
   <div class="karte">
-    <div class="titel">Steuerung</div>
+    <div class="titel">Messung</div>
     <div class="leiste">
-      <label class="einr">Datenrate <select id="rate"></select></label>
+      <label>Datenrate <select id="rate"></select></label>
       <label>Anzeige <select id="einheit"><option value="Gramm">Gramm</option><option value="µV">µV</option><option value="Counts">Counts</option></select></label>
       <label>Fenster [s] <input type="number" id="fenster" value="10" min="1" max="600" step="1"></label>
-      <label class="einr">Glättung <select id="fl"><option value="0">aus</option><option value="0.02">0,02 s</option>
+      <label>Glättung <select id="fl"><option value="0">aus</option><option value="0.02">0,02 s</option>
         <option value="0.05">0,05 s</option><option value="0.1">0,1 s</option><option value="0.2">0,2 s</option>
         <option value="0.5">0,5 s</option><option value="1">1 s</option><option value="2">2 s</option>
         <option value="5">5 s</option><option value="10">10 s</option><option value="30">30 s</option>
         <option value="60">60 s</option></select></label>
-      <label class="einr"><input type="checkbox" id="roh" checked> Rohsignal</label>
-      <label class="einr">Statistik [s] <select id="ws"><option>0.5</option><option>1</option><option>2</option><option>5</option><option>10</option><option>30</option><option>60</option></select></label>
-      <label class="einr"><input type="checkbox" id="band" checked> Min/Max-Band</label>
+      <label>Statistik [s] <select id="ws"><option>0.5</option><option>1</option><option>2</option><option>5</option><option>10</option><option>30</option><option>60</option></select></label>
+    </div>
+    <div class="leiste" style="margin-top:12px">
+      <label><input type="checkbox" id="roh" checked> Rohsignal</label>
+      <label><input type="checkbox" id="band" checked> Min/Max-Band</label>
       <label><input type="checkbox" id="pause"> Pause</label>
       <label>Y-Skala <select id="ymodus"><option value="auto">Auto</option><option value="null">Auto mit Null</option>
         <option value="fest">Fest</option></select></label>
@@ -67,19 +103,15 @@ document.documentElement.dataset.modus=JSON.parse(localStorage.getItem("wz_modus
       </span>
     </div>
     <div class="knoepfe">
-      <button class="primaer" data-c="t" title="Mittelt etwa 2 s und setzt den Wert als Nullpunkt – nur bei entlasteter, ruhiger Zelle">Tara</button>
-      <button class="einr sendet" id="kalOeffnen" title="Faktor mit einem bekannten Gewicht bestimmen">Waage kalibrieren …</button>
-      <button class="einr" data-c="s" title="Tara, Faktor, Glättung, Datenrate und Ausgabemodus dauerhaft speichern (Befehl s)">Speichern</button>
-      <button class="einr" data-c="n" title="Misst etwa 5 s ungeglättet und schreibt eine Rauschanalyse ins Protokoll – Zelle nicht berühren">Rauschtest</button>
-      <button class="einr" data-c="nv" title="Misst nacheinander bei mehreren Datenraten (etwa 25 s) und vergleicht das Rauschen">Rauschvergleich</button>
-      <button class="einr" data-c="i" title="Gerätestatus ins Protokoll schreiben">Info</button>
-      <button data-c="x" title="Bricht Tara, Kalibrierung oder Rauschtest ab (wie STOPP)">Auftrag abbrechen</button>
+      <button data-c="n" title="Misst etwa 5 s ungeglättet und schreibt eine Rauschanalyse ins Protokoll – Zelle nicht berühren">Rauschtest</button>
+      <button data-c="nv" title="Misst nacheinander bei mehreren Datenraten (etwa 25 s) und vergleicht das Rauschen">Rauschvergleich</button>
+      <button data-c="i" title="Gerätestatus ins Protokoll schreiben">Info</button>
       <button id="csv" title="Diagrammdaten herunterladen (Zeit, Mittel, Min, Max, geglättet)">CSV speichern</button>
     </div>
   </div>
 </div>
 
-<div class="karte glow">
+<div class="karte">
   <div class="plotkopf"><div class="titel">Verlauf · Zeit / Gewicht</div>
     <div class="sub">Mausrad: zoomen · Ziehen: verschieben · Doppelklick: Auto</div></div>
   <canvas id="plot"></canvas>
@@ -88,71 +120,86 @@ document.documentElement.dataset.modus=JSON.parse(localStorage.getItem("wz_modus
 <div class="karte" id="antriebKarte">
   <div class="plotkopf"><div class="titel">Antrieb · HB808C</div><div class="status" id="motStatus"></div></div>
   <div class="motraster">
-    <div><div class="sub">Position</div><div class="motwert" id="motPos">–</div><div class="sub" id="motPosSub">&nbsp;</div></div>
-    <div><div class="sub">Letzte Hub-Kalibrierung</div><div class="motkal" id="motKal">–</div></div>
+    <div><div class="etikett">Position</div><div class="motwert" id="motPos">–</div><div class="sub" id="motPosSub">&nbsp;</div></div>
+    <div><div class="etikett">Letzte Hub-Kalibrierung</div><div class="motkal" id="motKal">–</div></div>
   </div>
   <div class="knoepfe">
-    <button class="primaer" data-c="mot kal" title="Fährt langsam auf das Werkzeug, merkt sich den Werkzeug-Endpunkt (Weg 0) und fährt zurück – ohne Werkstück">Hub kalibrieren</button>
-    <button class="einr" data-c="mot auf 5">Auf 5 mm</button>
-    <button class="einr" data-c="mot auf 1">Auf 1 mm</button>
-    <button class="einr" data-c="mot ab 1">Ab 1 mm</button>
-    <button class="einr" data-c="mot ab 0.1">Ab 0,1 mm</button>
-    <button class="einr" id="sfOeffnen" title="Belastet die Zelle schrittweise bis zur Zielkraft und zurück: Steifigkeit, Linearität, Hysterese – ohne Werkstück">Steifigkeit prüfen …</button>
+    <button data-c="mot kal" title="Fährt langsam auf die Matrize, merkt sich den Endpunkt (Weg 0) und fährt zurück – ohne Patrone">Hub kalibrieren</button>
+    <button data-c="mot auf 5">▲ 5 mm</button>
+    <button data-c="mot auf 1">▲ 1 mm</button>
+    <button data-c="mot ab 1">▼ 1 mm</button>
+    <button data-c="mot ab 0.1">▼ 0,1 mm</button>
+    <button id="sfOeffnen" title="Belastet die Zelle schrittweise bis zur Zielkraft und zurück: Steifigkeit, Linearität, Hysterese – ohne Patrone">Steifigkeit prüfen …</button>
     <button class="stopp" data-c="x" title="Taste Esc">STOPP</button>
   </div>
-  <div class="sub einr" id="motParam">&nbsp;</div>
+  <div class="sub" id="motParam">&nbsp;</div>
 </div>
 
-<div class="unten einr">
+<div class="unten">
   <div class="karte"><div class="titel">Live-Statistik</div><div id="stat">warte auf Daten …</div></div>
   <div class="karte">
     <div class="titel">Protokoll</div>
     <pre id="log"></pre>
-    <div style="display:flex;gap:6px;margin-top:8px">
+    <div style="display:flex;gap:8px;margin-top:10px">
       <input type="text" id="befehl" style="flex:1;min-width:0" placeholder="Befehl, z. B. r 2000 · nv 3 500 1000 2000 · k 5000">
       <button id="senden">Senden</button>
     </div>
   </div>
 </div>
+
 <dialog id="kalDlg">
-  <div class="titel">Waage kalibrieren</div>
-  <div class="sub">Bestimmt den Faktor Counts → Gramm mit einem bekannten Gewicht. Vorher 15–30 min warmlaufen lassen,
-    Datenrate 2000 SPS.</div>
+  <div class="titel">Waage &amp; Hub einrichten</div>
+  <div class="sub">Der Reihe nach durchgehen; jeder Schritt lässt sich überspringen. Nach jedem Einschalten reichen meist Tara und Hub.
+    Für das Prüfgewicht vorher 15–30 min warmlaufen lassen, Datenrate 2000 SPS.</div>
+  <div class="aswaage">
+    <div><div class="etikett">Waage live</div><span class="wert" id="asWert">–</span><span class="einh">g</span></div>
+    <div class="sub" id="kalLauf">&nbsp;</div>
+  </div>
   <div class="schritt" id="k1"><div class="nr">1</div><div>
-    <b>Waage entlasten und tarieren</b>
-    <div class="sub">Alles abnehmen und warten, bis die Anzeige ruhig ist.</div>
-    <div class="knoepfe"><button class="sendet" id="kalTara">Tara</button></div></div></div>
+    <b>Matrize einsetzen und tarieren</b>
+    <div class="sub">Keine Patrone, nichts berühren. Mittelt etwa 2 s.</div>
+    <div class="knoepfe"><button class="sendet" id="kalTara">Tara setzen</button></div></div></div>
   <div class="schritt" id="k2"><div class="nr">2</div><div>
-    <b>Bekanntes Gewicht auflegen</b>
-    <div class="sub">Mittig, möglichst 5 kg oder mehr (kleine Gewichte vergrößern jeden Fehler). Etwa 10 s warten.</div>
-    <div class="knoepfe"><label>Gewicht [g] <input type="number" id="kalG" min="1" max="50000" step="any" value="5000"></label>
-      <button class="primaer sendet" id="kalStart">Kalibrieren</button></div></div></div>
-  <div class="schritt" id="k3"><div class="nr">3</div><div>
-    <b>Ergebnis prüfen und speichern</b>
+    <b>Prüfgewicht auflegen (optional)</b>
+    <div class="sub">Mittig, möglichst 5 kg oder mehr (10 % der Nennlast). Etwa 10 s warten, bis die Anzeige ruhig ist.</div>
     <div class="sub" id="kalErg">–</div>
-    <div class="knoepfe"><button class="sendet" id="kalSpeichern">Speichern</button></div></div></div>
-  <div class="sub" id="kalLauf">&nbsp;</div>
-  <div class="knoepfe"><button id="kalZu">Schließen</button></div>
+    <div class="knoepfe"><label>Gewicht [g] <input type="number" id="kalG" min="1" max="50000" step="any" value="5000"></label>
+      <button class="sendet" id="kalStart">Kalibrieren</button></div></div></div>
+  <div class="schritt" id="k3"><div class="nr">3</div><div>
+    <b>Hub kalibrieren</b>
+    <div class="sub">Prüfgewicht abnehmen, Matrize eingesetzt, keine Patrone. Der Antrieb fährt langsam auf die Matrize und zurück.</div>
+    <div class="sub" id="asHub">–</div>
+    <div class="knoepfe"><button class="sendet" id="asHubStart">Hub kalibrieren</button><button class="stopp" data-c="x">STOPP</button></div></div></div>
+  <div class="schritt" id="k4"><div class="nr">4</div><div>
+    <b>Rauschcheck (optional)</b>
+    <div class="sub">Misst etwa 5 s ungeglättet – Zelle nicht berühren. Ergebnis im Protokoll und in der Live-Statistik.</div>
+    <div class="sub" id="asRausch">–</div>
+    <div class="knoepfe"><button class="sendet" id="asRauschStart">Rauschcheck</button></div></div></div>
+  <div class="schritt" id="k5"><div class="nr">5</div><div>
+    <b>Im Flash speichern</b>
+    <div class="sub">Tara, Faktor und Einstellungen überstehen danach einen Neustart. Der Hub muss nach jedem Einschalten neu kalibriert werden.</div>
+    <div class="knoepfe"><button class="primaer sendet" id="kalSpeichern">Speichern</button></div></div></div>
+  <div class="knoepfe"><a class="knopf" href="/#setzen">Zum Setzen</a><button id="kalZu">Schließen</button></div>
 </dialog>
-<dialog id="sfDlg" style="width:760px;max-width:calc(100vw - 32px)">
+<dialog id="sfDlg" style="width:780px;max-width:calc(100vw - 32px)">
   <div class="titel">Steifigkeit prüfen</div>
-  <div class="sub">Werkzeug über der Zelle, <b>kein Werkstück</b>. Der Antrieb fährt in Schritten bis zur Zielkraft
+  <div class="sub">Matrize über der Zelle, <b>keine Patrone</b>. Der Antrieb fährt in Schritten bis zur Zielkraft
     und zurück, an jedem Punkt steht er und die Kraft wird gemittelt. Während der Prüfung stoppt die Firmware jede
     Abwärtsfahrt bei Zielkraft + 10 % (fmax), danach gilt wieder der alte Wert.</div>
-  <div class="leiste" style="margin-top:8px">
+  <div class="leiste" style="margin-top:12px">
     <label>Zielkraft [kg] <input type="number" id="sfZiel" min="0.5" max="50" step="any" value="20"></label>
     <label>Punkte <input type="number" id="sfPunkte" min="5" max="100" step="1" value="20"></label>
-    <label title="Startpunkt über dem Werkzeug-Endpunkt (Weg 0)">Abstand [mm] <input type="number" id="sfAbstand" min="0.02" max="2" step="any" value="0.1"></label>
+    <label title="Startpunkt über dem Endpunkt (Weg 0)">Abstand [mm] <input type="number" id="sfAbstand" min="0.02" max="2" step="any" value="0.1"></label>
     <label title="Wartezeit nach jedem Schritt, danach wird 0,5 s gemittelt">Beruhigen [s] <input type="number" id="sfRuhe" min="0" max="10" step="any" value="0.5"></label>
   </div>
-  <canvas id="sfPlot" style="width:100%;height:260px;display:block;margin-top:10px"></canvas>
+  <canvas id="sfPlot" style="width:100%;height:260px;display:block;margin-top:12px"></canvas>
   <div class="sub" id="sfLauf">&nbsp;</div>
   <div id="sfErg"></div>
   <div class="knoepfe">
     <button class="primaer" id="sfStart">Prüfung starten</button>
     <button class="stopp" id="sfStopp" title="Taste Esc">STOPP</button>
     <button id="sfCsv" disabled>CSV speichern</button>
-    <button id="sfUebernehmen" disabled title="Belastungskurve in diesem Browser speichern: die Pressseite zieht damit die Nachgiebigkeit der Maschine vom Weg ab">Für die Pressseite übernehmen</button>
+    <button id="sfUebernehmen" disabled title="Belastungskurve in diesem Browser speichern: die Setzseite zieht damit die Nachgiebigkeit der Maschine vom Weg ab">Für die Setzseite übernehmen</button>
     <button id="sfZu">Schließen</button>
   </div>
 </dialog>
@@ -163,26 +210,18 @@ document.documentElement.dataset.modus=JSON.parse(localStorage.getItem("wz_modus
 <script>
 "use strict";
 
-// ---------- Farbschema (gilt für beide Seiten, im Browser gespeichert) ----------
-function themaSetzen(t){
-  document.documentElement.dataset.thema=t;
-  try{localStorage.setItem("wz_thema",t);}catch(e){}
-  document.querySelectorAll(".themen button").forEach(b=>b.classList.toggle("aktiv",b.dataset.t===t));
-}
-document.querySelectorAll(".themen button").forEach(b=>b.onclick=()=>themaSetzen(b.dataset.t));
-themaSetzen(document.documentElement.dataset.thema||"");
 const RATEN=[2.5,5,10,15,25,30,50,60,100,500,1000,2000,3750,7500,15000,30000];
 const $=id=>document.getElementById(id);
 let cfg=null,pn=null,ln=null,P=[],st=null,letzt=null,online=false,wsGesetzt=false,logRest="",offlineSeit=Date.now();
 
-// ---------- Modus Bedienen / Einrichten (gilt für beide Seiten, im Browser gespeichert) ----------
-function modusSetzen(m){
-  document.documentElement.dataset.modus=m;
-  try{localStorage.setItem("wz_modus",JSON.stringify(m));}catch(e){}
-  document.querySelectorAll(".modus button").forEach(b=>b.classList.toggle("aktiv",b.dataset.m===m));
-}
-document.querySelectorAll(".modus button").forEach(b=>b.onclick=()=>modusSetzen(b.dataset.m));
-modusSetzen(document.documentElement.dataset.modus==="einrichten"?"einrichten":"bedienen");
+// ---------- Farbschema: "" = wie das System, "hell", "dunkel" (gilt für alle Seiten; Auswahl unter Einstellungen) ----------
+// Die Diagramme lesen die Farben bei jedem Bild neu, ein Wechsel wirkt sofort.
+$("themaKnopf").onclick=()=>{
+  const t=document.documentElement.dataset.thema||"",sysDunkel=!window.matchMedia||window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const neu=(t||(sysDunkel?"dunkel":"hell"))==="dunkel"?"hell":"dunkel";
+  document.documentElement.dataset.thema=neu;
+  try{localStorage.setItem("wz_thema",neu);}catch(e){}
+};
 
 // ---------- Bedienelemente ----------
 const selRate=$("rate");
@@ -361,40 +400,69 @@ function verarbeiten(d){
   wertZeigen();statusZeigen();motZeigen();kalZeigen();sfZeigen();leistenZeigen();
 }
 
-// ---------- Waage kalibrieren (Dialog): Tara -> k <g> -> s ----------
-let kalWarten=null,kalTaraOk=false,kalOk=false;
-function kalAuftrag(art,c){kalWarten={art,gesehen:false,t0:Date.now(),faktor:cfg?cfg.faktor:NaN};befehl(c);kalZeigen();}
+// ---------- Einrichtungs-Assistent (Dialog): Tara -> k <g> -> mot kal -> n -> s ----------
+// Tara, Kalibrieren und Rauschcheck sind Aufträge der Firmware (/daten: auftrag), die Hub-Kalibrierung eine Fahrt
+// (mot.lauf). Ein Schritt gilt als erledigt, wenn sein Auftrag lief und endete (Kalibrieren: Faktor geändert,
+// Hub: Position danach referenziert). Der aktuelle Schritt ist der erste nicht erledigte.
+let kalWarten=null;
+const asOk={tara:false,kal:false,hub:false,rausch:false,speichern:false};
+function kalAuftrag(art,c){
+  kalWarten={art,gesehen:false,t0:Date.now(),faktor:cfg?cfg.faktor:NaN,stId:st?st.id:null};
+  befehl(c);kalZeigen();
+}
 function kalZeigen(){
-  if(!$("kalDlg").open||!letzt)return;
-  const w=kalWarten;
+  if(!$("kalDlg").open||!letzt||!cfg)return;
+  const w=kalWarten,m=letzt.mot||{};
   if(w){
-    if(letzt.auftrag)w.gesehen=true;
-    else if(w.gesehen||Date.now()-w.t0>2500){                // Auftrag beendet (oder nie gestartet)
-      if(w.art==="tara")kalTaraOk=w.gesehen;
-      if(w.art==="kal")kalOk=w.gesehen&&cfg.faktor!==w.faktor;
+    const laeuft=w.art==="hub"?!!m.lauf:!!letzt.auftrag;
+    if(laeuft)w.gesehen=true;
+    else if(w.gesehen||Date.now()-w.t0>(w.art==="hub"?4000:2500)){    // beendet (oder nie gestartet)
+      if(w.art==="tara")asOk.tara=w.gesehen;
+      if(w.art==="kal")asOk.kal=w.gesehen&&cfg.faktor!==w.faktor;
+      if(w.art==="hub")asOk.hub=w.gesehen&&!!m.ref;
+      if(w.art==="rausch")asOk.rausch=w.gesehen;
       kalWarten=null;
     }
   }
-  $("k1").classList.toggle("ok",kalTaraOk);
-  $("k2").classList.toggle("ok",kalOk);
-  $("kalLauf").textContent=kalWarten?(kalWarten.art==="tara"?T("Tara läuft …"):T("Kalibrierung läuft … Gewicht nicht berühren")):" ";
-  $("kalErg").innerHTML=kalOk?T("Neuer Faktor <b>{0}</b> Counts/g · Anzeige jetzt <b>{1} g</b>. Details (Empfindlichkeit, Unsicherheit) im Protokoll.",
+  if(!asOk.hub&&m.ref&&m.kal&&!(kalWarten&&kalWarten.art==="hub"))asOk.hub=true;   // seit dem Einschalten schon kalibriert
+  const reihe=["tara","kal","hub","rausch","speichern"],jetzt=reihe.find(k=>!asOk[k]);
+  reihe.forEach((k,i)=>{const el=$("k"+(i+1));el.classList.toggle("ok",asOk[k]);el.classList.toggle("jetzt",k===jetzt);});
+  $("asWert").textContent=f(umrechnenG(letzt.w),1);
+  const art=kalWarten&&kalWarten.art;
+  $("kalLauf").textContent=art==="tara"?T("Tara läuft …"):art==="kal"?T("Kalibrierung läuft … Gewicht nicht berühren"):
+    art==="hub"?T("Hub-Kalibrierung läuft …")+(m.ok?" "+f(m.pos/m.spmm,2)+" mm":""):art==="rausch"?T("Rauschcheck läuft … Zelle nicht berühren"):
+    (cfg.filter>0?T("geglättet über {0} s",f(cfg.filter_ist,3)):T("ungeglättet"));
+  $("kalErg").innerHTML=asOk.kal?T("Neuer Faktor <b>{0}</b> Counts/g · Anzeige jetzt <b>{1} g</b>. Details (Empfindlichkeit, Unsicherheit) im Protokoll.",
     f(cfg.faktor,5),f(umrechnenG(letzt.w),1)):
-    (cfg&&cfg.kal?T("Aktueller Faktor {0} Counts/g",f(cfg.faktor,5)):T("Noch nicht kalibriert (Schätzwert)"));
-  for(const id of ["kalTara","kalStart","kalSpeichern"])$(id).disabled=!!kalWarten||!!letzt.auftrag;
+    (cfg.kal?T("Aktueller Faktor {0} Counts/g",f(cfg.faktor,5)):T("Noch nicht kalibriert (Schätzwert)"));
+  $("asHub").innerHTML=!m.ok?'<span class="warn">'+T("Antrieb nicht eingerichtet (mp spmm).")+'</span>':
+    m.kal&&m.ref?T("Kontakt {0} mm unter dem Start",f(m.kt/m.spmm,3))+" · "+T("Endpunkt <b>+{0} Schritte</b> bei <b>{1} kg</b>",m.ke,f(m.kk/1000,2)):
+    T("seit dem Einschalten noch nicht kalibriert");
+  $("asRausch").innerHTML=asOk.rausch&&st&&st.sigma>0?T("σ = <b>{0} g</b> je Messwert",f(st.sigma/(Math.abs(cfg.faktor)||1),3))+
+    (cfg.filter>0&&st.sg>0?" · "+T("σ geglättet <b>{0} g</b>",f(st.sg/(Math.abs(cfg.faktor)||1),4)):""):"–";
+  const sperre=!!kalWarten||!!letzt.auftrag||!!m.lauf;
+  for(const id of ["kalTara","kalStart","asRauschStart","kalSpeichern"])$(id).disabled=sperre;
+  $("asHubStart").disabled=sperre||!m.ok;
 }
 const umrechnenG=c=>(c-cfg.tara)/cfg.faktor;
-$("kalOeffnen").onclick=()=>{kalTaraOk=false;kalOk=false;kalWarten=null;$("k3").classList.remove("ok");$("kalDlg").showModal();kalZeigen();};
+function assistentOeffnen(){
+  for(const k of Object.keys(asOk))asOk[k]=false;
+  kalWarten=null;$("kalDlg").showModal();kalZeigen();
+}
+$("kalOeffnen").onclick=assistentOeffnen;
 $("kalTara").onclick=()=>kalAuftrag("tara","t");
 $("kalStart").onclick=()=>{
   const g=parseFloat(String($("kalG").value).replace(",","."));
   if(!(g>0)){$("kalG").focus();return;}
-  if(!kalTaraOk&&!confirm(T("Ohne Tara im Dialog kalibrieren? Der aktuelle Nullpunkt wird verwendet.")))return;
+  if(!asOk.tara&&!confirm(T("Ohne Tara im Assistenten kalibrieren? Der aktuelle Nullpunkt wird verwendet.")))return;
   kalAuftrag("kal","k "+g);
 };
-$("kalSpeichern").onclick=()=>{befehl("s");$("k3").classList.add("ok");};
+$("asHubStart").onclick=()=>kalAuftrag("hub","mot kal");
+$("asRauschStart").onclick=()=>kalAuftrag("rausch","n");
+$("kalSpeichern").onclick=()=>{befehl("s");asOk.speichern=true;kalZeigen();};
 $("kalZu").onclick=()=>$("kalDlg").close();
-if(location.hash==="#kalibrieren")setTimeout(()=>$("kalOeffnen").click(),0);   // Link von der Pressseite
+// #assistent (Verweis aus Einstellungen/Setzen) und das frühere #kalibrieren öffnen den Assistenten
+if(location.hash==="#assistent"||location.hash==="#kalibrieren")setTimeout(assistentOeffnen,0);
 
 // ---------- Antrieb ----------
 document.addEventListener("keydown",e=>{if(e.key==="Escape")befehl("x");});   // Esc = STOPP
@@ -409,7 +477,7 @@ function motZeigen(){
   $("motStatus").innerHTML=h;
   if(m.ok){
     $("motPos").textContent=f(m.pos/m.spmm,3)+" mm";
-    $("motPosSub").textContent=T("{0} Schritte",m.pos)+" · "+(m.ref?T("ab Werkzeug-Endpunkt"):T("relativ, noch nicht kalibriert"))+
+    $("motPosSub").textContent=T("{0} Schritte",m.pos)+" · "+(m.ref?T("ab Matrizen-Endpunkt"):T("relativ, noch nicht kalibriert"))+
       (m.stopp&&m.stopp!=="-"?" · "+T("letzter Stopp:")+" "+TF(m.stopp):"");
   }else{
     $("motPos").textContent="–";
@@ -479,7 +547,7 @@ async function sfStarten(){
   if(!(ziel>=500&&ziel<=cfg.nennlast)){$("sfZiel").focus();return;}
   if(!(anzahl>=5&&anzahl<=100)){$("sfPunkte").focus();return;}
   if(!(abstand>=0.02&&abstand<=2)){$("sfAbstand").focus();return;}
-  if(!m.ref&&!confirm(T("Der Hub ist noch nicht kalibriert. Jetzt kalibrieren? Werkzeug über der Zelle, kein Werkstück.")))return;
+  if(!m.ref&&!confirm(T("Der Hub ist noch nicht kalibriert. Jetzt kalibrieren? Matrize über der Zelle, keine Patrone.")))return;
   Object.assign(sf,{lauf:true,abbruch:false,belastet:false,fmaxAlt:null,punkte:[],erg:null,ziel});
   sfErgZeigen();sfZeichnen();
   try{
@@ -495,7 +563,7 @@ async function sfStarten(){
     await sfBefehl("mp fmax "+grenze);
     await sfBis(d=>Math.abs(d.mot.fmax-grenze)<1,3000,T("fmax wurde nicht übernommen."));
     const nullPos=-Math.round(abstand*spmm);
-    sfText(T("Fahre auf {0} mm über den Werkzeug-Endpunkt …",f(abstand,2)));
+    sfText(T("Fahre auf {0} mm über den Matrizen-Endpunkt …",f(abstand,2)));
     let g=await sfFahren(nullPos-letzt.mot.pos);
     if(g!==SF_ZIEL)throw sfFehler(T("Anfahrt gestoppt: {0}",TF(g)));
     sfText(T("Nullkraft messen …"));
@@ -508,7 +576,7 @@ async function sfStarten(){
     let schr=minS,kr=0,krAlt=0,posAlt=letzt.mot.pos;
     for(;;){
       const pos=letzt.mot.pos;
-      if(pos+schr>maxTief)throw sfFehler(T("Zielkraft 3 mm unter dem Werkzeug-Endpunkt nicht erreicht (zuletzt {0} kg).",f(kr/1000,2)));
+      if(pos+schr>maxTief)throw sfFehler(T("Zielkraft 3 mm unter dem Matrizen-Endpunkt nicht erreicht (zuletzt {0} kg).",f(kr/1000,2)));
       g=await sfFahren(schr);
       liste.push(letzt.mot.pos-pos);
       kr=await sfPunkt("belasten",f0);
@@ -630,7 +698,7 @@ function sfZeichnen(){
   for(let v=Math.ceil(y0/ys)*ys;v<=y1;v+=ys){const y=Math.round(Y(v))+.5;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(L+pw,y);ctx.stroke();ctx.fillText(f(v,yd),L-6,y);}
   ctx.textAlign="center";ctx.textBaseline="top";
   for(let v=Math.ceil(x0/xs)*xs;v<=x1+1e-12;v+=xs){const x=Math.round(X(v))+.5;ctx.beginPath();ctx.moveTo(x,O);ctx.lineTo(x,O+ph);ctx.stroke();ctx.fillText(f(v,xd),x,O+ph+5);}
-  ctx.fillText(T("Weg ab Werkzeug-Endpunkt [mm]"),L+pw/2,O+ph+17);
+  ctx.fillText(T("Weg ab Matrizen-Endpunkt [mm]"),L+pw/2,O+ph+17);
   ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.fillText("kg",4,12);
   const reihe=(ph2,farb)=>{const d=pk.filter(p=>p.ph===ph2||(ph2==="belasten"&&p.ph==="null"));if(!d.length)return;
     ctx.strokeStyle=ctx.fillStyle=farb;ctx.lineWidth=1.8;ctx.beginPath();
@@ -662,7 +730,7 @@ $("sfUebernehmen").onclick=()=>{
   const punkte=sf.punkte.filter(p=>p.ph==="belasten").map(p=>[+p.x.toFixed(5),+p.kr.toFixed(2)]);
   if(punkte.length<3)return;
   try{localStorage.setItem("wz_nachgiebigkeit",JSON.stringify({an:true,zeit:Date.now(),quelle:"",punkte}));
-    meldung(T("Übernommen – die Pressseite zieht die Nachgiebigkeit jetzt vom Weg ab (abschaltbar unter Auswertung)."));}
+    meldung(T("Übernommen – die Setzseite zieht die Nachgiebigkeit jetzt vom Weg ab (abschaltbar unter Einstellungen › Auswertung)."));}
   catch(e){meldung(T("Speichern im Browser nicht möglich."),"fehler");}
 };
 window.addEventListener("resize",sfZeichnen);

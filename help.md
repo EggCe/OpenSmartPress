@@ -39,7 +39,7 @@ Einrichtungsseite öffnet sich von selbst (sonst `http://192.168.42.1/wlan`): **
 Passwort eingeben, **Speichern und verbinden**. Steht die Verbindung, schließt der Hotspot nach 60 s; die Waage ist
 dann unter `http://waegezelle.local` (bzw. dem eingestellten Gerätenamen) erreichbar.
 
-- **Netz wechseln:** Messseite, Ansicht Einrichten, Link **WLAN** (Seite `/wlan`).
+- **Netz wechseln:** Einstellungen › **WLAN einstellen** (Seite `/wlan`).
 - **Hotspot erzwingen**, z. B. wenn das alte Netz nicht mehr da ist: beim Einschalten START und STOPP gedrückt
   halten. Ist das eingestellte Netz 2 Minuten nach dem Einschalten nicht erreichbar, öffnet er sich auch von selbst.
 - Über den Hotspot ist nur die WLAN-Seite erreichbar. Er hat kein Passwort – nur zur Einrichtung offen lassen.
@@ -55,7 +55,7 @@ dann unter `http://waegezelle.local` (bzw. dem eingestellten Gerätenamen) errei
 → **ADS1256** (24 Bit, PGA 64, Messbereich ±78,125 mV, 1 Count = 9,313 nV)
 → **Pico, Kern 1** (liest jeden Wert sofort nach dem DRDY-Signal und puffert ihn)
 → **Pico, Kern 0** (Glättung, Statistik, Überlastwarnung, WLAN und USB)
-→ **Browser / USB** (Messseite 50 Punkte pro Sekunde, Pressseite jeder einzelne Wert, über USB jeder einzelne Wert)
+→ **Browser / USB** (Waage & Antrieb 50 Punkte pro Sekunde, Hauptseite beim Setzen jeder einzelne Wert, über USB jeder einzelne Wert)
 
 Bei 50 kg nutzt das Signal nur etwa ein Achtel des ADC-Bereichs. Der Rest ist Reserve, damit auch Überlast
 noch gemessen werden kann.
@@ -67,21 +67,26 @@ Tara ist der Nullpunkt in Counts, der Faktor sind Counts pro Gramm (zuletzt etwa
 
 ## Regler
 
-### Bedienen und Einrichten
+### Aufbau der Oberfläche
 
-Oben rechts (Messseite) bzw. im Menü links (Pressseite) wählt **Bedienen / Einrichten**, wie viel die Seiten zeigen.
-Der Browser merkt sich die Wahl für beide Seiten; ein neuer Browser startet mit **Bedienen**.
+Die Hauptseite `http://waegezelle.local/` hat drei Ansichten (Navigation oben):
 
-- **Bedienen** – nur was für die Produktion nötig ist: Tara, Hub kalibrieren, Sitzung wählen, START/STOPP,
-  Diagramm, Pressungen, Trend und Statistik.
-- **Einrichten** – zusätzlich Datenrate, Glättung, Statistik, Rauschtests, Waage kalibrieren, Speichern,
-  Tippbetrieb des Motors, Simulation, Pressparameter, Auswerteeinstellungen, Umbenennen/Löschen von Sitzungen,
-  Löschen einzelner Pressungen,
-  Protokoll und Befehlszeile.
+- **Setzen** – Setzkurve, Ergebnis der letzten Patrone (Klasse, Halsdruck, Lage im Toleranzfeld, Losfortschritt),
+  Bereitschaft als Checkliste (Matrize tariert, Hub kalibriert, Los gewählt), nächste Hülse Nr., START/STOPP,
+  Ladedaten kurz, Tabelle der Patronen und Details der ausgewählten Patrone.
+- **Auswertung** – Sortierung und Verteilung, „Lohnt das Sortieren?“ (Kennwert ↔ v0, Chronograph-Import), Serien,
+  Trend, Statistik des Loses, Ladedaten, Lose vergleichen und Lose verwalten.
+- **Einstellungen** – Setzablauf (Wege, Geschwindigkeiten, Kontakt, Maximalkraft, Haltezeit), Auswertung,
+  Darstellung, Simulation, WLAN, Protokoll mit Befehlszeile und der Weg zu **Waage & Antrieb** (`/geraet`) mit dem
+  Einrichtungs-Assistenten.
 
-Das ist eine Ansichtswahl, kein Zugriffsschutz.
+Begriffe: Pressung = **Patrone**, Sitzung = **Los**, Werkzeug = **Matrize**; Hersteller-Lose von Geschoss und Hülse
+heißen **Charge**. Befehle und Protokoll behalten die technischen Namen (`sit`, `pr`). Es gibt keinen Zugriffsschutz.
 
-Auf beiden Seiten gilt:
+**Farbschema:** Sonne/Mond oben rechts schaltet zwischen hell und dunkel; unter Einstellungen › Darstellung gibt es
+zusätzlich „System“ (folgt dem Gerät, Standard). Der Browser merkt sich die Wahl für alle Seiten.
+
+Auf allen Seiten gilt:
 
 - **STOPP-Leiste** – Solange der Antrieb fährt, steht unten in der Mitte eine Leiste mit Zustand, Position, Kraft
   und **STOPP**, auch wenn weiter unten gescrollt ist. Die Taste **Esc** hält ebenfalls an.
@@ -89,34 +94,35 @@ Auf beiden Seiten gilt:
   (gelb = Hinweis, rot = Fehler). Fehlermeldungen des Pico erscheinen dort immer. Alles steht weiterhin im Protokoll.
 - **Keine Verbindung** – Antwortet der Pico länger als etwa 1 s nicht, erscheint oben ein roter Balken und alle
   Befehlsknöpfe außer STOPP sind gesperrt, bis die Verbindung wieder steht.
-- **Neuladen während der Fahrt** – Beide Seiten lassen sich jederzeit laden, auch während einer Pressung (die
-  Pico-Kurve bleibt vollständig). Nur die Pressseite fragt vor dem Neuladen oder Verlassen nach, solange der Antrieb
+- **Neuladen während der Fahrt** – Alle Seiten lassen sich jederzeit laden, auch während einer Pressung (die
+  Pico-Kurve bleibt vollständig). Nur die Hauptseite fragt vor dem Neuladen oder Verlassen nach, solange der Antrieb
   fährt, weil die Rohdaten der laufenden Pressung im Browser sonst unvollständig bleiben.
 - **Sprache** – **DE / EN** schaltet die Oberfläche sofort und ohne Neuladen um (also auch während einer Pressung).
   Zahlen, Datum und die CSV-Exporte des Browsers folgen der Sprache. Protokoll und Meldungen des Pico bleiben deutsch.
 - Über unterstrichene Begriffe (z. B. Kennwerte) fahren zeigt eine kurze Erklärung.
 
-### Steuerung auf der Messseite
+### Waage & Antrieb (`/geraet`)
 
-Regler mit (E) erscheinen nur im Modus Einrichten.
+Erreichbar über Einstellungen › Waage & Antrieb. Oben stehen Live-Waage und Messeinstellungen, darunter der Verlauf,
+der Antrieb, Live-Statistik und Protokoll.
 
 | Regler | Was er tut | Tipp |
 |---|---|---|
-| Datenrate (E) | Wie oft der ADC pro Sekunde misst (2,5 bis 30000 SPS). Nach jedem Wechsel kalibriert sich der ADC kurz selbst. | Siehe [Datenrate](#datenrate). Für Wägungen 2000 SPS. |
+| Datenrate | Wie oft der ADC pro Sekunde misst (2,5 bis 30000 SPS). Nach jedem Wechsel kalibriert sich der ADC kurz selbst. | Siehe [Datenrate](#datenrate). Für Wägungen 2000 SPS. |
 | Anzeige | Einheit für Gewichtsanzeige und Diagramm: Gramm, µV (Brückenspannung) oder Counts (Rohwert). | µV und Counts helfen bei der Fehlersuche, weil sie nicht von Tara und Faktor abhängen. |
 | Fenster | Wie viele Sekunden das Diagramm zeigt (1–600 s). | Kurz (2–5 s) für schnelle Vorgänge, lang (60 s und mehr) für Drift. |
-| Glättung (E) | Gleitender Mittelwert über die gewählte Zeit. Wirkt auf die Gewichtsanzeige und die grüne Linie, nicht auf die Statistik. | Die Anzeige hinkt etwa um die halbe Glättungszeit hinterher. |
-| Rohsignal (E) | Blendet die blasse, ungeglättete Linie ein oder aus. | Aus, wenn nur der geglättete Verlauf interessiert. |
-| Statistik (E) | Über wie viele Sekunden die Live-Statistik gerechnet wird. Danach beginnt eine neue Runde. | 2–5 s für den Alltag, 30–60 s für genaue Rauschwerte. |
-| Min/Max-Band (E) | Grüne Fläche zwischen kleinstem und größtem Rohwert je Diagrammpunkt (je 20 ms). | Wird das Band plötzlich breiter, kommt eine Störung dazu. |
+| Glättung | Gleitender Mittelwert über die gewählte Zeit. Wirkt auf die Gewichtsanzeige und die grüne Linie, nicht auf die Statistik. | Die Anzeige hinkt etwa um die halbe Glättungszeit hinterher. |
+| Rohsignal | Blendet die blasse, ungeglättete Linie ein oder aus. | Aus, wenn nur der geglättete Verlauf interessiert. |
+| Statistik | Über wie viele Sekunden die Live-Statistik gerechnet wird. Danach beginnt eine neue Runde. | 2–5 s für den Alltag, 30–60 s für genaue Rauschwerte. |
+| Min/Max-Band | Grüne Fläche zwischen kleinstem und größtem Rohwert je Diagrammpunkt (je 20 ms). | Wird das Band plötzlich breiter, kommt eine Störung dazu. |
 | Pause | Friert den angezeigten Verlauf ein. Die Messung läuft weiter. | Im angehaltenen Verlauf kann weiter gezoomt und verschoben werden. |
 | Y-Skala | **Auto** passt die Achse laufend an. **Auto mit Null** hält die Null-Linie im Bild. **Fest** nutzt die Werte für „von“ und „bis“ in der gewählten Einheit. | Im Diagramm: Mausrad zoomt um den Mauszeiger, Ziehen verschiebt, Doppelklick schaltet auf Auto. Bei fester Skala zeigt „▲ Werte darüber“ bzw. „▼ darunter“, dass etwas abgeschnitten ist. Beim Wechsel der Einheit springt die Skala auf Auto. |
 | Tara | Mittelt etwa 2 s und setzt diesen Wert als Nullpunkt. | Nur bei entlasteter, ruhiger Zelle drücken. |
-| Waage kalibrieren … (E) | Öffnet den Kalibrierdialog: entlasten und tarieren, bekanntes Gewicht auflegen und Gewicht in Gramm eingeben, Ergebnis speichern. | Siehe [Kalibrieren](#kalibrieren). |
-| Speichern (E) | Speichert Tara, Faktor, Glättung, Datenrate und Ausgabemodus dauerhaft (wie `s`). | Ohne Speichern gelten Änderungen nur bis zum Neustart. |
-| Rauschtest (E) | Misst etwa 5 s ungeglättet und schreibt eine ausführliche Rauschanalyse ins Protokoll. | Zelle dabei nicht berühren. |
-| Rauschvergleich (E) | Misst nacheinander bei mehreren Datenraten und gibt eine Vergleichstabelle aus. | Dauert etwa 25 s. Danach wird die vorherige Datenrate wiederhergestellt. |
-| Info (E) | Schreibt den aktuellen Gerätestatus ins Protokoll. | Zeigt auch verlorene Werte und die WLAN-Verbindung. |
+| Assistent starten | Öffnet den Einrichtungs-Assistenten: tarieren, Prüfgewicht auflegen und kalibrieren, Hub kalibrieren, Rauschcheck, speichern. Jeder Schritt lässt sich überspringen. | Siehe [Kalibrieren](#kalibrieren). |
+| Speichern | Speichert Tara, Faktor, Glättung, Datenrate und Ausgabemodus dauerhaft (wie `s`). | Ohne Speichern gelten Änderungen nur bis zum Neustart. |
+| Rauschtest | Misst etwa 5 s ungeglättet und schreibt eine ausführliche Rauschanalyse ins Protokoll. | Zelle dabei nicht berühren. |
+| Rauschvergleich | Misst nacheinander bei mehreren Datenraten und gibt eine Vergleichstabelle aus. | Dauert etwa 25 s. Danach wird die vorherige Datenrate wiederhergestellt. |
+| Info | Schreibt den aktuellen Gerätestatus ins Protokoll. | Zeigt auch verlorene Werte und die WLAN-Verbindung. |
 | Auftrag abbrechen | Bricht Tara, Kalibrierung oder Rauschtest ab (wie STOPP, hält also auch den Motor an). | Läuft nichts, schaltet er die USB-Ausgabe aus. |
 | CSV speichern | Lädt die Diagrammdaten herunter: Zeit, Mittel, Min, Max und geglätteter Wert, 50 Zeilen pro Sekunde. | Für jeden einzelnen Messwert die Aufzeichnung über USB mit `waegezelle_plot.py` nutzen. |
 
@@ -202,7 +208,7 @@ Für belastbare Zahlen `nv 10 2000 100 2000 100` laufen lassen.
 - 2000–7500 SPS, Glättung aus oder 0,02–0,05 s, sonst werden Spitzen abgeflacht.
 - Min/Max-Band an: zeigt Spitzen auch zwischen zwei Diagrammpunkten.
 - Fenster 2–10 s, mit Pause eine Stelle ansehen.
-- Pressungen: Pressseite geöffnet lassen, dann bekommt der Browser jeden einzelnen Messwert (siehe [Rohdaten](#rohdaten-im-browser)).
+- Pressungen: Hauptseite geöffnet lassen, dann bekommt der Browser jeden einzelnen Messwert (siehe [Rohdaten](#rohdaten-im-browser)).
 
 **Glättung richtig wählen**
 - Verzögerung ≈ halbe Glättungszeit: bei 2 s reagiert die Anzeige etwa 1 s später.
@@ -236,8 +242,8 @@ Für belastbare Zahlen `nv 10 2000 100 2000 100` laufen lassen.
 
 ### Faktor bestimmen
 
-Am einfachsten über **„Waage kalibrieren …“** auf der Messseite (Modus Einrichten): Der Dialog führt durch Tara,
-Kalibrieren mit dem bekannten Gewicht und Speichern und zeigt den neuen Faktor. Steht auf der Pressseite „Waage
+Am einfachsten mit dem **Einrichtungs-Assistenten** (Einstellungen › Assistent starten bzw. `/geraet#assistent`): Er führt
+durch Tara, Kalibrieren mit dem bekannten Gewicht, Hub, Rauschcheck und Speichern und zeigt den neuen Faktor. Steht beim Setzen „Waage
 nicht kalibriert“, öffnet der Link dort diesen Dialog. Von Hand bzw. über USB:
 
 1. Datenrate 2000 SPS, Gerät warmgelaufen.
@@ -286,7 +292,7 @@ an, sobald Kontakt oder die Maximalkraft erreicht ist. Aufwärts darf der Motor 
 
 ### Hub kalibrieren (Endpunkt)
 
-Startet mit dem Knopf **„Hub kalibrieren“** auf der Mess- oder Pressseite oder `mot kal`. Das Werkzeug liegt auf der Zelle, ohne
+Startet mit dem Knopf **„Hub kalibrieren“** unter Setzen (Checkliste), unter Waage & Antrieb oder `mot kal`. Das Werkzeug liegt auf der Zelle, ohne
 Werkstück. Nach jedem Einschalten nötig, weil die Position des Motors dann unbekannt ist.
 
 1. Langsam abwärts (`vsuch`, Standard 1 mm/s), höchstens über den Hub von 45 mm.
@@ -297,7 +303,7 @@ Werkstück. Nach jedem Einschalten nötig, weil die Position des Motors dann unb
 4. Zurück zur Startposition oder, mit `mp kalrueck <mm>` (0–45, Standard 0 = Startposition), nur bis so viele mm
    über den Werkzeug-Endpunkt – auch höher als die Startposition, höchstens aber der nutzbare Hub (`mp hub`).
    Dort beginnen dann die Pressungen; den Wert
-   größer als „Pressen ab“ (`anfahrt`) wählen, sonst entfällt die Anfahrt. Im Protokoll stehen Kontakttiefe, Endpunkt, Kraft am Endpunkt und die Steifigkeit in kg/mm.
+   größer als „Setzen ab“ (`anfahrt`) wählen, sonst entfällt die Anfahrt. Im Protokoll stehen Kontakttiefe, Endpunkt, Kraft am Endpunkt und die Steifigkeit in kg/mm.
 
 Ohne Lastanstieg im ganzen Hub bricht die Fahrt mit „kein Kontakt“ ab. Bei jedem Abbruch bleibt der Motor an der
 Abbruchstelle stehen; mit `mot auf <mm>` wieder hochfahren.
@@ -305,7 +311,7 @@ Abbruchstelle stehen; mit `mot auf <mm>` wieder hochfahren.
 ### Steifigkeit prüfen
 
 Die Steifigkeit aus der Hub-Kalibrierung beruht nur auf den 10 Überlauf-Schritten. Genauer misst der Knopf
-**„Steifigkeit prüfen …“** auf der Messseite (Ansicht Einrichten, Karte Antrieb): Er belastet die Zelle schrittweise bis
+**„Steifigkeit prüfen …“** unter Waage & Antrieb (`/geraet`, Karte Antrieb): Er belastet die Zelle schrittweise bis
 zur Zielkraft (Standard 20 kg) und entlastet sie wieder. Das Werkzeug liegt über der Zelle, ohne Werkstück. Die
 Waage muss kalibriert sein, Datenrate mindestens 500 SPS.
 
@@ -320,7 +326,7 @@ Waage muss kalibriert sein, Datenrate mindestens 500 SPS.
 Ergebnis: Kraft-Weg-Kurve (Be- und Entlastung), **Steifigkeit** in kg/mm (Ausgleichsgerade ab 20 % der
 Spitzenkraft, mit R²), **Linearität** (größte Abweichung von der Geraden), **Hysterese** (Be- gegen Entlastung am
 gleichen Weg) – beide in % der Spitzenkraft – und **Nullpunktrückkehr** in g. „CSV speichern“ lädt die Messpunkte
-herunter, **„Für die Pressseite übernehmen“** speichert die Belastungskurve in diesem Browser für die
+herunter, **„Für die Setzseite übernehmen“** speichert die Belastungskurve in diesem Browser für die
 Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)). STOPP (oder Esc) hält an, fährt die Zelle
 frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen. Dasselbe über USB ohne Browser:
 `python tools/steifigkeit_pruefen.py` (siehe README).
@@ -361,22 +367,22 @@ Closed-Loop-Treiber.
 
 ## Pressen
 
-### Ablauf auf der Pressseite (`/presse`)
+### Ablauf (Ansicht Setzen)
 
-Oben füllen Ablauf (mit Live-Kraft, START/STOPP) und das Diagramm den Bildschirm; Kennwerte, Pressungen, Trend,
-Auswertung, Statistik, Sitzungen, Parameter und Protokoll folgen darunter. Das Menü links (Status, Sprungmarken)
-lässt sich mit « einklappen, damit das Diagramm breiter wird.
-Die drei Farbpunkte unten im Menü (auf der Messseite oben rechts) wählen das Farbschema: Grün/Schwarz,
-Rot/Schwarz oder Blau/Hell. Der Browser merkt sich die Wahl für beide Seiten, ebenso die Sprache (DE / EN).
+Die Setzkurve füllt links den Bildschirm, rechts stehen Ergebnis der letzten Patrone, Bereitschaft und START/STOPP;
+Patronen-Tabelle und Details folgen darunter. Auswertung und Einstellungen sind eigene Ansichten (Navigation oben).
 
-1. **Werkzeug auflegen und tarieren.** Das Gewicht des Werkzeugs wird abgezogen.
-2. **Hub kalibrieren** (ohne Werkstück): Der Motor fährt auf das Werkzeug, merkt sich den Werkzeug-Endpunkt (Weg 0)
+1. **Matrize einsetzen und tarieren.** Das Gewicht der Matrize wird abgezogen.
+2. **Hub kalibrieren** (ohne Patrone): Der Motor fährt auf die Matrize, merkt sich den Endpunkt (Weg 0)
    und den tatsächlichen Endpunkt und fährt zurück.
-3. **Sitzung wählen oder anlegen** („Sitzung wählen …“: neue Sitzung mit vorgeschlagenem Namen „Charge
-   JJJJ-MM-TT“ anlegen oder eine der letzten öffnen). Jede Pressung wird sofort in der aktiven Sitzung gespeichert.
-4. **Werkstück einlegen und START** (Knopf oder Taster): mit Anfahrgeschwindigkeit bis zum Anfahrpunkt, dann mit
-   Pressgeschwindigkeit bis zum kalibrierten Endpunkt (oder bis zur Maximalkraft), Haltezeit, mit
-   Rückfahrgeschwindigkeit zurück zum Start.
+3. **Los wählen oder anlegen** (Knopf „Los“ in der Kopfleiste oder „Los wählen …“: neues Los mit dem heutigen Datum als
+   Namen anlegen oder eines der letzten öffnen). Jede Patrone wird sofort im aktiven Los gespeichert.
+4. **Patrone einsetzen und START** (Knopf oder Taster): mit Anfahrgeschwindigkeit bis „Setzen ab“, dann mit
+   Setzgeschwindigkeit bis zum kalibrierten Endpunkt (oder bis zur Maximalkraft), Haltezeit, mit
+   Rückfahrgeschwindigkeit zurück zum Start. Ist eine Hülsennummer eingetragen, steht sie auf dem START-Knopf.
+
+Fehlt etwas, ist START gesperrt; der Grund steht unter dem Knopf, die offenen Punkte der Checkliste sind nicht
+abgehakt. Tara, Prüfgewicht und Hub zusammen führt der Einrichtungs-Assistent durch.
 
 ### Diagramm und Kennwerte
 
@@ -425,7 +431,7 @@ Treiber). Die Kraft ist durch das Rauschen begrenzt (σ ≈ 0,066 N je Einzelwer
 
 #### Rohdaten im Browser
 
-Solange die Pressseite offen ist, holt der Browser während der Pressung alle 100 ms die neuen Messwerte vom Pico
+Solange die Hauptseite offen ist, holt der Browser während der Pressung alle 100 ms die neuen Messwerte vom Pico
 (Puffer im Pico: 16384 Werte, also etwa 8 s bei 2000 SPS). Nach dem Speichern legt er sie unter Sitzung und
 Pressnummer in der IndexedDB ab. Der Pico rechnet dafür nichts zusätzlich, die Kurve aus jedem Motorschritt, die
 Auswertung und der Export laufen im Browser.
@@ -434,7 +440,7 @@ Auswertung und der Export laufen im Browser.
   Kraft und Phase jedes Messwerts.
 - Rohdaten gibt es nur in dem Browser, der während der Pressung offen war. Fehlen sie (Seite zu, WLAN-Lücke länger
   als der Puffer), nutzt die Seite automatisch die Pico-Kurve.
-- Die Pressseite glättet beide Quellen für Anzeige und Auswertung mit einem gleitenden Mittel über **0,05 mm**
+- Die Hauptseite glättet beide Quellen für Anzeige und Auswertung mit einem gleitenden Mittel über **0,05 mm**
   Weg. Das ist genau eine Periode der Kraftwelligkeit des Antriebs (40 Schritte bei 800 Schritten/mm =
   1/100 Umdrehung der 5-mm-Spindel), die sich so herausmittelt. Sitzungsstatistik und Trend bleiben so
   vergleichbar, die Positionen (z. B. Weg der Fügekraft) werden mit Rohdaten genauer. Die Kennwerte des Pico
@@ -463,20 +469,20 @@ Pressungen. **Fügetiefe** = Weg vom Kontakt bis zum Endpunkt minus „Anschlag 
 - **Nachgiebigkeit abziehen** – Unter Last federn Rahmen, Spindel, Werkzeug und Wägezelle ein; der gemessene Weg
   enthält diese Durchbiegung (z. B. 0,9 mm bei 20 kg). Mit dem Haken zieht die Seite von jedem Kurvenpunkt die
   Durchbiegung bei seiner Kraft ab (Weg − d(F)), Kurven, Wege, Fügetiefe, Steigung und Plateauarbeit zeigen dann nur das
-  Werkstück. d(F) kommt aus der Belastungskurve der [Steifigkeitsprüfung](#steifigkeit-prüfen) („Für die Pressseite
+  Werkstück. d(F) kommt aus der Belastungskurve der [Steifigkeitsprüfung](#steifigkeit-prüfen) („Für die Setzseite
   übernehmen“ oder „Steifigkeits-CSV laden …“), ist also auch bei nicht linearer Steifigkeit richtig; über die
   gemessene Höchstkraft hinaus wird mit der Steigung des oberen Drittels verlängert – dafür besser bis zur höchsten
   Presskraft prüfen. Die Kurve bleibt im Browser (localStorage), Pico-Werte (Arbeit, `/sitzung/export`) bleiben
   unkorrigiert. Nach Umbauten an Rahmen oder Werkzeug neu messen.
 
 „Auswertung als CSV“ exportiert alle Kennwerte und die Statistik in der gewählten Krafteinheit.
-Die Krafteinheit (N, kg oder lbs) ist über dem Diagramm wählbar; sie gilt auch für den CSV-Export.
+Die Krafteinheit (N, kg oder lbs) ist über dem Diagramm und unter Einstellungen › Darstellung wählbar; sie gilt auch für den CSV-Export.
 Gespeichert wird immer in N.
 
 ### Wiederladen: Geschosse setzen
 
 Beim Geschosssetzen ist die Kraft ein Maß für den **Halsdruck** (neck tension). Streut er, streut die
-Mündungsgeschwindigkeit (v0) und damit die Höhenlage auf große Entfernung. Die Pressseite bietet dafür:
+Mündungsgeschwindigkeit (v0) und damit die Höhenlage auf große Entfernung. Die Auswertung bietet dafür:
 
 - **Mittlere Kraft im Plateau** – Mittelwert der Kraft im Plateaufenster (Standard 20–80 % der Fügetiefe): die Kraft
   im Hals ohne Einführen und ohne Kompression. Standard-Kennwert der Sortierung.
@@ -540,7 +546,7 @@ gilt der zuletzt gespeicherte Stand; ein anderer Browser sieht Änderungen nach 
 
 ### Einstellungen
 
-Gepresst und aufgezeichnet wird ab „Pressen ab“ über dem kalibrierten Werkzeug-Endpunkt, höchstens **45 mm**
+Gepresst und aufgezeichnet wird ab „Setzen ab“ über dem kalibrierten Werkzeug-Endpunkt, höchstens **45 mm**
 (größter Hub, `PRESSWEG_MAX_MM` in `src/konfig.h`); darüber fährt der Antrieb mit der Anfahrgeschwindigkeit.
 
 `mp anfahrt <mm>` (0–45, Standard 5): ab so vielen mm über dem Werkzeug-Endpunkt wird mit Pressgeschwindigkeit
@@ -552,25 +558,25 @@ Pressweg dauert aber entsprechend länger (bei 1 mm/s eine Sekunde je mm).
 `mp vanfahrt <mm/s>` (0,1–50, Standard 3): Anfahrt von der Startposition bis zum Anfahrpunkt.
 `mp vrueck <mm/s>` (0,1–50, Standard 3): Rückfahrt nach dem Pressen. Danach `s`.
 
-Auf der Pressseite (Modus Einrichten) stehen diese Werte unter **Pressparameter**, in drei Gruppen:
+Unter Einstellungen stehen diese Werte in der Karte **Setzablauf**, in drei Gruppen:
 
 | Gruppe | Felder (Befehl) |
 |---|---|
-| Weg | Pressen ab (`mp anfahrt`), Rückstellweg nach Kalibrieren (`mp kalrueck`) – beide in mm über dem Endpunkt |
-| Geschwindigkeit | Anfahrt (`mp vanfahrt`), Pressen (`mp vpress`), Rückfahrt (`mp vrueck`) in mm/s |
+| Weg | Setzen ab (`mp anfahrt`), Rückstellweg nach Kalibrieren (`mp kalrueck`) – beide in mm über dem Endpunkt |
+| Geschwindigkeit | Eilgang zur Patrone (`mp vanfahrt`), Setzgeschwindigkeit (`mp vpress`), Rückfahrt (`mp vrueck`) in mm/s |
 | Kraft und Zeit | Kontakt ab (`mp kontakt`), Maximalkraft (`mp fmax`) in der gewählten Krafteinheit (der Pico rechnet in Gramm), Haltezeit (`mp halt`) in ms |
 
 Geänderte Felder sind gelb markiert, Werte außerhalb des erlaubten Bereichs rot (dann ist „Übernehmen“ gesperrt).
 „Übernehmen“ (oder Enter im Feld) sendet nur die geänderten Werte, „Verwerfen“ setzt sie auf die Werte des Pico
 zurück. „Im Flash speichern“ übernimmt offene Änderungen und speichert dauerhaft (`s`). Liegt der Rückstellweg unter
-„Pressen ab“, weist die Karte darauf hin.
+„Setzen ab“, weist die Karte darauf hin.
 
 ### Simulation ohne Motor
 
-`sim an` oder der Schalter auf der Pressseite (Modus Einrichten): Die Kraft wird aus der Position berechnet – virtuelles Werkzeug
+`sim an` oder der Schalter unter Einstellungen › Simulation: Die Kraft wird aus der Position berechnet – virtuelles Werkzeug
 unter der aktuellen Position, je Pressung ein Werkstück mit zufälliger Spitzenkraft. ADC und Zelle müssen
 angeschlossen sein, `mp spmm` gesetzt. Danach Hub kalibrieren und pressen. Simulierte Pressungen sind markiert;
-nach einem Neustart ist die Simulation aus. Solange sie läuft, steht oben auf der Pressseite ein gelb-gestreifter
+nach einem Neustart ist die Simulation aus. Solange sie läuft, steht oben auf der Hauptseite ein orangefarbener
 Balken mit „Simulation beenden“ – in beiden Modi.
 
 Der Knopf **„Parameter …“** neben dem Schalter öffnet das Simulationsfenster (oder `sim par` / `sim <name> <wert>`):
@@ -594,7 +600,7 @@ Messwerte sie liefert.
 Im Flash des Pico ist Platz für etwa 200 Pressungen. Sitzungen lassen sich als CSV (für Excel: Semikolon,
 Dezimalkomma) oder JSON herunterladen. Danach alte Sitzungen löschen.
 
-**Einzelne Pressung löschen** (Modus Einrichten): Pressung auswählen, in den Details unter „Verwaltung“ auf
+**Einzelne Pressung löschen:** Pressung auswählen, in den Details unter „Verwaltung“ auf
 „Pressung löschen“ klicken und bestätigen (oder `sit pl <Nr> ja` für die aktive Sitzung). Die Pressung fehlt danach
 in Diagramm, Tabelle, Statistik, Trend und Export, ihre Rohdaten im Browser werden entfernt und ihr Flash-Block
 wird frei. Die Nummer bleibt belegt (die nächste Pressung bekommt nicht dieselbe Nummer), damit Nummern in

@@ -135,7 +135,16 @@ and merged into `rp2350`.
   F test via `betai()`). Kennwerte for MV/CBTO read the global `Z`; `mitZusatz()` swaps it for the comparison session.
 - **Flash writes pause core 1** (ADC ISR, step counting). All writes go through `sitzungen.cpp`, which refuses while
   `antrieb::beschaeftigt()`, and call `watchdogWarten()` + `messTimeoutNeustart()` afterwards.
-- Web: `/presse` page, routes in `src/web/presse_web.cpp` (status, sessions, binary curves, CSV/JSON export). Long
+- Web UI layout: `/` (also `/presse`) is the main page `presse.h` with three hash views (`#setzen`, `#auswertung`,
+  `#einstellungen`; `hashAnwenden()` opens the view containing any other anchor), `/geraet` is `webui.h` (scale & drive,
+  setup assistant `#assistent`: tare → `k <g>` → `mot kal` → `n` → `s`), `/wlan` is `wlan_seite.h`. The UI uses
+  reloading terms (press = Patrone, session = Los, tool = Matrize, plateau force = Halsdruck, insertion peak =
+  Losbrechkraft, manufacturer lot = Charge); commands, log, firmware texts and formats keep the technical names
+  (firmware reasons are mapped for display in `DE_TEXT`). Colour scheme: `wz_thema` = "" (system) / "hell" / "dunkel",
+  tokens in `webstil.h` (light values exist twice: `[data-thema="hell"]` and the `prefers-color-scheme` block; canvas
+  code reads `--akzent`, `--ar`, `--wr`, `--fr`, `--hell` etc., keep those names). Charts in a hidden view are skipped
+  (`sichtbar()`). The previous UI is kept in `backup/web-v1/` (not compiled).
+- Web: main page routes in `src/web/presse_web.cpp` (status, sessions, binary curves, CSV/JSON export). Long
   responses call `hintergrund()` = `webHintergrund()` (feed watchdog, drain ADC samples, `presseSchritt()`). JSON helpers `jsonStart/jsonf/jsonEnde` live in
   `webserver.cpp`. The START button (GP6) starts a press; calibration only via web/`mot kal`.
 - **Simulation** (`sim an`, RAM only): `Param::simulation` makes `messwertIsr()` replace the measured load with a

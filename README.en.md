@@ -136,43 +136,47 @@ below explain each command in English.
 
 | Address | Content |
 |---|---|
-| `http://waegezelle.local/presse` | **Press page** (production): procedure, force-path chart, indicators, sessions |
-| `http://waegezelle.local/` | Measurement page (service): weight, chart, statistics, log, commands |
-| `http://waegezelle.local/wlan` | WLAN setup: search networks, credentials, device name, hotspot (link "WLAN" on the measurement page in the Setup view) |
+| `http://waegezelle.local/` | **Main page** with three views: **Seating** (seating curve, result of the last cartridge, readiness, START/STOP, cartridges), **Evaluation** (sorting, distribution, MV, strings, trend, statistics, load data, compare and manage batches), **Settings** (seating sequence, evaluation, appearance, simulation, log). `/presse` shows the same page. |
+| `http://waegezelle.local/geraet` | **Scale & drive** (service, via Settings): live scale with history, data rate, smoothing, noise tests, jog mode, stroke calibration, stiffness test, log and the **setup assistant** (`/geraet#assistent`) |
+| `http://waegezelle.local/wlan` | WLAN setup: search networks, credentials, device name, hotspot (Settings › WLAN) |
 
 If `waegezelle.local` does not work, use the IP address from the serial monitor. The pages are stored in the
 Pico's flash and need no internet. The "Help" button opens [help.en.md](help.en.md) (or the German
 [help.md](help.md)) on GitHub (this needs internet): every control and figure explained, tuning tips, calibration.
 
-**Language:** both pages have a **DE / EN** switch (measurement page top right, press page in the left menu). The
-choice is stored in the browser and applies to both pages; without a choice the browser language decides. Switching
+The interface speaks the reloader's language: a press is called a **cartridge**, a session a **batch** (German
+"Los"), the tool the **die**, the mean plateau force **neck tension**, the insertion peak **breakaway force**;
+manufacturer lots of bullets and cases are called **lot** (German "Charge"). Commands, log and file formats keep the
+technical names (`sit`, `pr`, session, press).
+
+**Language and colour scheme:** at the top right **DE / EN** switches the language and sun/moon switches between
+**light** and **dark**; Settings › Appearance additionally offers "System" (follows the laptop/tablet, default). Both
+are stored in the browser and apply to all pages; without a language choice the browser language decides. Switching
 is instant and does not reload the page, so it also works while the drive is moving. Number and date formats follow
 the language, and so do the browser's CSV exports (German: `;` and decimal comma, English: `,` and decimal point).
-The log, the Pico's feedback messages and the server-side session export (`/sitzung/export`) stay German.
+The log, the Pico's feedback messages and the server-side batch export (`/sitzung/export`) stay German.
 
-Both pages have the **Operate / Setup** view (stored in the browser, new browser = Operate):
-Operate shows only tare, calibrate stroke, session, START/STOP, chart and analysis; Setup additionally shows
-data rate, noise tests, calibrate scale (dialog), save, jog mode, simulation, press parameters
-(incl. max. force/contact), log and command line. No access protection. While the drive is moving, a STOP bar
-appears at the bottom; responses and errors of the Pico briefly appear at the bottom right; without a connection a
-red bar locks the command buttons (except STOP).
+Designed for a laptop or tablet at the loading bench (from about 1180 px width the Seating view fits on one screen
+without scrolling; on touch devices every control is at least 48 px high); on a phone the cards stack. No access
+protection. While the drive is moving, a STOP bar appears at the bottom; responses and errors of the Pico briefly
+appear at the bottom right; without a connection a red bar locks the command buttons (except STOP).
 
-**Press page – procedure and force-path chart** (here in simulation, aligned from contact, with
-plateau window, plateau line and one press with suspected crack):
+**Seating – seating curve, result, readiness and START** (sample data, aligned from contact, with neck tension
+window, plateau line and one cartridge with too little neck tension):
 
-![Press page: procedure and force-path chart](docs/press-view.png)
+![Seating: seating curve, result and START](docs/press-view.png)
 
-**Press page – indicators of the selected press and list of all presses of the session:**
+**Settings – seating sequence, evaluation, appearance and simulation** (light mode):
 
-![Press page: indicators and presses](docs/stats-view.png)
+![Settings in light mode](docs/stats-view.png)
 
-**Press page – trend of an indicator with ±3σ, analysis settings, session statistics and sessions:**
+**Evaluation – sorting, distribution, "Is sorting worth it?" (neck tension ↔ MV), strings, trend and statistics:**
 
-![Press page: trend, analysis and session statistics](docs/trend-view.png)
+![Evaluation](docs/trend-view.png)
 
-**Measurement page – weight, controls, time/weight history with min/max band and drive:**
+**Scale & drive – live scale, history, drive and setup assistant:**
 
-![Measurement page: weight, history and drive](docs/weight-view.png)
+![Scale & drive](docs/weight-view.png)
 
 (The screenshots show the German interface.)
 
@@ -196,7 +200,7 @@ updates).
    Opened by hand (buttons, `wlan hotspot`, button), it stays open until new credentials are saved or it is
    closed; while the scale is connected it closes at the latest after 10 min without a device in the hotspot.
 
-Through the hotspot **only the WLAN page** is reachable, not the measurement or press page (every other address
+Through the hotspot **only the WLAN page** is reachable, not the other pages (every other address
 is redirected to `/wlan`). The hotspot is open, i.e. without a password: while it is open, anyone within radio
 range can change the credentials. That is why it only runs for setup. The network can also be changed later from
 the configured network via `/wlan`; if the new network is not reachable for 2 minutes, the hotspot opens again.
@@ -266,13 +270,16 @@ Stop at any time with `x`, the Esc key in the browser, the STOP button or the ST
 
 ### Pressing (production)
 
-On the press page `http://waegezelle.local/presse`:
+On the main page `http://waegezelle.local/` (Seating view):
 
-1. **Place the tool and tare** – the tool weight is subtracted.
-2. **Calibrate stroke** (without workpiece, required after every power-up): tool end point = path 0, plus the
+Readiness is shown on the right as a checklist; while something is open, START is locked and the reason is shown
+below it. The setup assistant (Settings › Start assistant) walks through tare, test weight and stroke in one go.
+
+1. **Insert the die and tare** – the weight of the die is subtracted.
+2. **Calibrate stroke** (without cartridge, required after every power-up): die end point = path 0, plus the
    actual end point (contact + `ueber` steps or `fmax`).
-3. **Select or create a session.**
-4. **Insert the workpiece, START** (button on the page, START push-button or `pr`): with `vanfahrt` (default 3 mm/s) to `anfahrt` mm
+3. **Select or create a batch** ("Batch" button in the header; internally a session).
+4. **Insert the cartridge, START** (button on the page, START push-button or `pr`): with `vanfahrt` (default 3 mm/s) to `anfahrt` mm
    (default 5, at most 45 mm, as close above the workpiece as possible) above the
    tool end point, with `vpress` to the **calibrated end point** (earlier at `fmax`), hold for `halt` ms, return with `vrueck` (default 3 mm/s).
 
@@ -294,13 +301,13 @@ per round, load data per session; **chronograph import** (CSV) with correlation 
 sessions** (mean curves, Welch t-test and F-test). Details in [help.en.md](help.en.md#reloading-seating-bullets).
 In the simulation the curves have an insertion peak, and roughly every twelfth press gets a crack.
 
-The **force unit** can be selected above the chart (**N, kg, lbs**) and applies to the chart, indicators, statistics
+The **force unit** can be selected above the chart and under Settings › Appearance (**N, kg, lbs**) and applies to the chart, indicators, statistics
 and CSV export; the browser remembers the choice. Data is always stored in N, the JSON export stays in N.
 With **Axes …** the range (auto or fixed from/to) and the grid (spacing of the grid lines) can be set separately for
 path and force.
 
 **Curve resolution:** The Pico stores at most 1984 path segments over the press path (force averaged per segment).
-If the press page is open during the press, the browser additionally fetches **every single sample**
+If the main page is open during the press, the browser additionally fetches **every single sample**
 (`GET /presse/roh`, every 100 ms; buffer in the Pico 16384 samples ≈ 8 s at 2000 SPS) and stores it in its
 IndexedDB. From this it builds a curve with one point per motor step (e.g. 3.1 µm at 320 steps/mm), which is used
 for the selected curve, the analysis and the "Raw data CSV" download (time, path, force, phase incl. hold time).
@@ -308,7 +315,7 @@ Presses with raw data are marked **R** in the table. Without raw data (page was 
 WLAN gap longer than the buffer, other browser) the Pico curve applies. Details in
 [help.en.md](help.en.md#curve-resolution).
 
-**Simulation without motor:** `sim an` (or the switch on the press page). The step pulses go nowhere, the
+**Simulation without motor:** `sim an` (or the switch under Settings › Simulation). The step pulses go nowhere, the
 position still counts; the force is calculated from the position: a virtual tool (default 15 mm below
 the current position) and per press a virtual workpiece (default 3 mm high) with a random peak force
 (default **25–35 kg**) plus noise. All values (press speed, tool distance, joining path, force range,
@@ -329,7 +336,7 @@ session active, enough storage, drive above the end point. If something is missi
 | `sit` | show sessions and storage usage |
 | `sit neu <name>` / `sit wahl <no>` / `sit zu` | create / open / close a session |
 | `sit loeschen <no> ja` | delete a session |
-| `sit pl <no> ja` | delete a single press of the active session (also via a button in the press page details) |
+| `sit pl <no> ja` | delete a single press of the active session (also via a button in the cartridge details) |
 | `mp anfahrt <mm>` / `mp vpress <mm/s>` / `mp halt <ms>` | approach point (0–45 mm, default 5), press speed, hold time (then `s`) |
 | `mp vanfahrt <mm/s>` / `mp vrueck <mm/s>` | pressing: approach to the approach point and return (0.1–50 mm/s, default 3 each) |
 
@@ -348,14 +355,14 @@ The serial monitor must be closed. Web interface and PC program can run at the s
 
 ### Stiffness check up to 20 kg
 
-In the browser: button **"Check stiffness …"** on the measurement page (Setup, drive card), see
+In the browser: button **"Test stiffness …"** under Scale & drive (`/geraet`, drive card), see
 [help.en.md](help.en.md#checking-the-stiffness). Over USB without a browser: `tools/steifigkeit_pruefen.py` loads the cell step by step via the drive up to the target force (default 20 kg)
 and back. The drive stands still at every point and the force is averaged. Output: stiffness in kg/mm
 (fitted line from 20 % of the peak force), linearity, hysteresis (loading vs. unloading) and zero return.
 Tool resting on the cell, **without workpiece**; if the stroke is not calibrated yet, the script asks and runs
 `mot kal`. During the check `mp fmax` is set to target + 10 %, the firmware stops every downward move there.
 Afterwards `fmax` and the output mode are restored (not saved). Ctrl+C sends `x` and unloads.
-The press page uses the loading curve (taken over in the browser or loaded as CSV) to subtract the machine's
+The main page uses the loading curve (taken over in the browser or loaded as CSV) to subtract the machine's
 compliance from the path (Analysis card, "Subtract compliance").
 
 ```
@@ -436,9 +443,9 @@ Waegezelle_Test/
 │       ├── wlan.*             WLAN connection, mDNS, setup hotspot, command 'wlan'
 │       ├── wlan_web.cpp       routes of the WLAN page, redirect of hotspot requests
 │       ├── webserver.*        HTTP routes, JSON for /daten
-│       ├── presse_web.cpp     press page routes, sessions, export
+│       ├── presse_web.cpp     main page routes (/, /presse), sessions, export
 │       ├── livedaten.*        chart points and live statistics
-│       └── seiten/            webui.h (measurement page), presse.h (press page), wlan_seite.h (WLAN), webstil.h,
+│       └── seiten/            webui.h (scale & drive), presse.h (main page: seating, evaluation, settings), wlan_seite.h (WLAN), webstil.h,
 │                              sprache.h (DE/EN); gz/ = gzip versions served by the firmware
 ├── tools/waegezelle_plot.py   PC program for live display and recording over USB
 ├── tools/steifigkeit_pruefen.py  stiffness check up to 20 kg (force-path, linearity, hysteresis) over USB
@@ -478,7 +485,7 @@ grams = (counts − tara) / faktor
 
 | Address | Content |
 |---|---|
-| `GET /` / `GET /presse` | measurement page / press page, gzip-compressed (`Content-Encoding: gzip`). Also while the drive is moving: the Pico sends in 2 KB pieces and drains the buffers for samples and the press recording in between. The press page asks before leaving while the drive is moving (otherwise the browser's raw data of the running press would be incomplete). |
+| `GET /` (also `/presse`) / `GET /geraet` | main page / scale & drive, gzip-compressed (`Content-Encoding: gzip`). Also while the drive is moving: the Pico sends in 2 KB pieces and drains the buffers for samples and the press recording in between. The main page asks before leaving while the drive is moving (otherwise the browser's raw data of the running press would be incomplete). |
 | `GET /stil.css` / `GET /sprache.js` | shared stylesheet / language switch with the English texts of both pages (gzip, cached for 5 min) |
 | `GET /daten?p=<point>&l=<log>` | JSON: configuration, chart points (time, mean, min, max, smoothed), statistics, new log lines |
 | `POST /cmd` with `c=<command>` | executes a command (header `X-Waegezelle: 1` required, see below) |
@@ -487,7 +494,7 @@ grams = (counts − tara) / faktor
 | `GET /sitzungen` | JSON: all sessions and storage usage |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binary: headers of all presses / one press (format in `src/sitzungen.h`) |
 | `GET /sitzung/export?id=&f=csv\|json` | export for download (the JSON contains the additional data under `sitzung.zusatz`) |
-| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | additional data of the press page (`/s/<id>/zusatz.json`: load data, sorting, next case number, per press case/MV/CBTO/flyer/remark) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 16 KB, header `X-Waegezelle: 1`; 409 while the drive is moving |
+| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | additional data of the main page (`/s/<id>/zusatz.json`: load data, sorting, next case number, per press case/MV/CBTO/flyer/remark) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 16 KB, header `X-Waegezelle: 1`; 409 while the drive is moving |
 | `POST /sitzung` with `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | manage sessions (new/select/close/rename/delete; `presse_loeschen` with `id` and `nr` deletes one press; header `X-Waegezelle: 1`) |
 | `POST /zeit` with `t=<unix>&tz=<min>` | time from the browser (header `X-Waegezelle: 1`) |
 | `GET /wlan` | WLAN page; the only page through the setup hotspot (everything else: 302 redirect to it) |

@@ -1,12 +1,12 @@
 /*
  * webserver.h - HTTP-Server der Weboberfläche (nur Kern 0)
  *
- *   GET  /          Messseite (seiten/webui.h)
+ *   GET  /geraet    Waage & Antrieb mit Einrichtungs-Assistent (seiten/webui.h)
  *   GET  /stil.css  gemeinsames Stylesheet (seiten/webstil.h)
  *   GET  /daten     JSON: Konfiguration, Graphpunkte, Statistik, Antrieb, neue Log-Zeilen
  *                   Parameter p/l = ab Punkt/Log-Position
  *   POST /cmd       Parameter c = Befehl (wie im seriellen Monitor)
- *   Pressseite und Sitzungen: siehe presse_web.cpp
+ *   Hauptseite / (Setzen, Auswertung, Einstellungen) und Sitzungen: siehe presse_web.cpp
  *   WLAN-Einrichtung (/wlan ...): siehe wlan_web.cpp
  *
  * Schreibende Anfragen (POST /cmd, /sitzung, /zeit, /wlan) brauchen die Kopfzeile

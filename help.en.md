@@ -6,8 +6,8 @@ This page explains every control and every figure of the web interface and gives
 All values refer to this setup: 50 kg load cell with 1.0–2.0 mV/V, 5.00 V excitation from the LT3042,
 ADS1256 with PGA 64. Wiring, data formats and file layout are in the [README](README.en.md).
 
-The web interface can be switched between German and English (**DE / EN**, measurement page top right, press page
-in the left menu). The log and the Pico's messages stay German; commands are German words (e.g. `an` = on,
+The web interface can be switched between German and English (**DE / EN**, top right on every
+page). The log and the Pico's messages stay German; commands are German words (e.g. `an` = on,
 `aus` = off, `ja` = yes) and are explained in the [command table](#commands).
 
 **Contents:** [Quick start](#quick-start) · [Signal path](#signal-path) · [Controls](#controls) ·
@@ -43,7 +43,7 @@ opens by itself (otherwise `http://192.168.42.1/wlan`): **Search networks**, cho
 **Save and connect**. Once connected, the hotspot closes after 60 s; the scale is then reachable at
 `http://waegezelle.local` (or the device name you set).
 
-- **Change network:** measurement page, Setup view, link **WLAN** (page `/wlan`).
+- **Change network:** Settings › **Set up Wi-Fi** (page `/wlan`).
 - **Force the hotspot**, e.g. when the old network is gone: hold START and STOPP while switching on. If the
   configured network is not reachable 2 minutes after power-on, it also opens by itself.
 - Only the WLAN page is reachable through the hotspot. It has no password – only leave it open for setup.
@@ -59,7 +59,7 @@ opens by itself (otherwise `http://192.168.42.1/wlan`): **Search networks**, cho
 → **ADS1256** (24 bit, PGA 64, range ±78.125 mV, 1 count = 9.313 nV)
 → **Pico, core 1** (reads every value immediately after the DRDY signal and buffers it)
 → **Pico, core 0** (smoothing, statistics, overload warning, WLAN and USB)
-→ **Browser / USB** (measurement page 50 points per second, press page every single value, over USB every single value)
+→ **Browser / USB** (scale & drive 50 points per second, main page while seating every single value, over USB every single value)
 
 At 50 kg the signal uses only about one eighth of the ADC range. The rest is headroom so that an overload
 can still be measured.
@@ -71,21 +71,26 @@ Tare is the zero point in counts, the factor is counts per gram (most recently a
 
 ## Controls
 
-### Operate and Setup
+### Layout of the interface
 
-At the top right (measurement page) or in the left menu (press page), **Operate / Setup** selects how much the pages
-show. The browser remembers the choice for both pages; a new browser starts with **Operate**.
+The main page `http://waegezelle.local/` has three views (navigation at the top):
 
-- **Operate** – only what production needs: tare, calibrate stroke, select session, START/STOP,
-  chart, presses, trend and statistics.
-- **Setup** – additionally data rate, smoothing, statistics, noise tests, calibrate scale, save,
-  motor jog mode, simulation, press parameters, analysis settings, renaming/deleting sessions,
-  deleting single presses,
-  log and command line.
+- **Seating** – seating curve, result of the last cartridge (class, neck tension, position in the tolerance band,
+  batch progress), readiness as a checklist (die tared, stroke calibrated, batch chosen), next case no.,
+  START/STOP, load data summary, table of cartridges and details of the selected cartridge.
+- **Evaluation** – sorting and distribution, "Is sorting worth it?" (indicator ↔ MV, chronograph import), strings,
+  trend, batch statistics, load data, compare batches and manage batches.
+- **Settings** – seating sequence (paths, speeds, contact, max. force, hold time), evaluation, appearance,
+  simulation, WLAN, log with command line and the way to **Scale & drive** (`/geraet`) with the setup assistant.
 
-This is a view selection, not access protection.
+Terms: press = **cartridge**, session = **batch** (German "Los"), tool = **die**; manufacturer lots of bullets and
+cases are called **lot** (German "Charge"). Commands and log keep the technical names (`sit`, `pr`). There is no
+access protection.
 
-On both pages:
+**Colour scheme:** sun/moon at the top right switches between light and dark; Settings › Appearance additionally
+offers "System" (follows the device, default). The browser remembers the choice for all pages.
+
+On all pages:
 
 - **STOP bar** – While the drive is moving, a bar with state, position, force and **STOP** appears at the bottom
   centre, even when scrolled further down. The **Esc** key also stops.
@@ -94,34 +99,35 @@ On both pages:
   These messages come from the firmware and are German.
 - **No connection** – If the Pico does not answer for more than about 1 s, a red bar appears at the top and all
   command buttons except STOP are locked until the connection is back.
-- **Reloading while moving** – Both pages can be loaded at any time, also during a press (the Pico curve stays
-  complete). Only the press page asks before reloading or leaving while the drive is moving, because the browser's
+- **Reloading while moving** – All pages can be loaded at any time, also during a press (the Pico curve stays
+  complete). Only the main page asks before reloading or leaving while the drive is moving, because the browser's
   raw data of the running press would otherwise stay incomplete.
 - **Language** – **DE / EN** switches the interface language immediately, without a reload (so also during a
   press). Numbers, dates and the browser's CSV exports follow the language.
 - Hovering over underlined terms (e.g. indicators) shows a short explanation.
 
-### Controls on the measurement page
+### Scale & drive (`/geraet`)
 
-Controls marked (S) only appear in Setup mode.
+Reached via Settings › Scale & drive. At the top are the live scale and the measurement settings, below them the
+history, the drive, live statistics and the log.
 
 | Control | What it does | Tip |
 |---|---|---|
-| Data rate (S) | How often the ADC measures per second (2.5 to 30000 SPS). After every change the ADC briefly self-calibrates. | See [Data rate](#data-rate). 2000 SPS for weighing. |
+| Data rate | How often the ADC measures per second (2.5 to 30000 SPS). After every change the ADC briefly self-calibrates. | See [Data rate](#data-rate). 2000 SPS for weighing. |
 | Display | Unit for the weight display and chart: grams, µV (bridge voltage) or counts (raw value). | µV and counts help with troubleshooting because they do not depend on tare and factor. |
 | Window | How many seconds the chart shows (1–600 s). | Short (2–5 s) for fast events, long (60 s and more) for drift. |
-| Smoothing (S) | Moving average over the selected time. Applies to the weight display and the green line, not to the statistics. | The display lags by about half the smoothing time. |
-| Raw signal (S) | Shows or hides the pale, unsmoothed line. | Off if only the smoothed history matters. |
-| Statistics (S) | Over how many seconds the live statistics are calculated. Then a new round begins. | 2–5 s for everyday use, 30–60 s for accurate noise values. |
-| Min/max band (S) | Green area between the smallest and largest raw value per chart point (every 20 ms). | If the band suddenly gets wider, a disturbance has been added. |
+| Smoothing | Moving average over the selected time. Applies to the weight display and the green line, not to the statistics. | The display lags by about half the smoothing time. |
+| Raw signal | Shows or hides the pale, unsmoothed line. | Off if only the smoothed history matters. |
+| Statistics | Over how many seconds the live statistics are calculated. Then a new round begins. | 2–5 s for everyday use, 30–60 s for accurate noise values. |
+| Min/max band | Green area between the smallest and largest raw value per chart point (every 20 ms). | If the band suddenly gets wider, a disturbance has been added. |
 | Pause | Freezes the displayed history. Measuring continues. | In the frozen history you can still zoom and pan. |
 | Y scale | **Auto** adjusts the axis continuously. **Auto with zero** keeps the zero line in view. **Fixed** uses the "from" and "to" values in the selected unit. | In the chart: mouse wheel zooms around the pointer, dragging pans, double-click switches to Auto. With a fixed scale "▲ values above" or "▼ values below" shows that something is cut off. Changing the unit switches the scale to Auto. |
 | Tare | Averages for about 2 s and sets this value as the zero point. | Only press with an unloaded, steady cell. |
-| Calibrate scale … (S) | Opens the calibration dialog: unload and tare, place a known weight and enter its weight in grams, save the result. | See [Calibration](#calibration). |
-| Save (S) | Saves tare, factor, smoothing, data rate and output mode permanently (like `s`). | Without saving, changes only last until restart. |
-| Noise test (S) | Measures about 5 s unsmoothed and writes a detailed noise analysis to the log. | Do not touch the cell meanwhile. |
-| Noise comparison (S) | Measures at several data rates in turn and outputs a comparison table. | Takes about 25 s. Afterwards the previous data rate is restored. |
-| Info (S) | Writes the current device status to the log. | Also shows lost values and the WLAN connection. |
+| Start assistant | Opens the setup assistant: tare, place the test weight and calibrate, calibrate the stroke, noise check, save. Every step can be skipped. | See [Calibration](#calibration). |
+| Save | Saves tare, factor, smoothing, data rate and output mode permanently (like `s`). | Without saving, changes only last until restart. |
+| Noise test | Measures about 5 s unsmoothed and writes a detailed noise analysis to the log. | Do not touch the cell meanwhile. |
+| Noise comparison | Measures at several data rates in turn and outputs a comparison table. | Takes about 25 s. Afterwards the previous data rate is restored. |
+| Info | Writes the current device status to the log. | Also shows lost values and the WLAN connection. |
 | Cancel job | Cancels tare, calibration or noise test (like STOP, so it also stops the motor). | If nothing is running, it switches the USB output off. |
 | Save CSV | Downloads the chart data: time, mean, min, max and smoothed value, 50 rows per second. | For every single sample use recording over USB with `waegezelle_plot.py`. |
 
@@ -207,7 +213,7 @@ For reliable figures run `nv 10 2000 100 2000 100`.
 - 2000–7500 SPS, smoothing off or 0.02–0.05 s, otherwise peaks are flattened.
 - Min/max band on: shows peaks even between two chart points.
 - Window 2–10 s, use Pause to look at a section.
-- Presses: keep the press page open, then the browser gets every single sample (see [Raw data](#raw-data-in-the-browser)).
+- Presses: keep the main page open, then the browser gets every single sample (see [Raw data](#raw-data-in-the-browser)).
 
 **Choosing the smoothing**
 - Delay ≈ half the smoothing time: at 2 s the display reacts about 1 s later.
@@ -241,9 +247,9 @@ For reliable figures run `nv 10 2000 100 2000 100`.
 
 ### Determining the factor
 
-The easiest way is **"Calibrate scale …"** on the measurement page (Setup mode): the dialog guides you through tare,
-calibration with the known weight and saving, and shows the new factor. If the press page says "Scale not
-calibrated", the link there opens this dialog. Manually or over USB:
+The easiest way is the **setup assistant** (Settings › Start assistant or `/geraet#assistent`): it guides you through
+tare, calibration with the known weight, stroke, noise check and saving, and shows the new factor. If the Seating view
+says "Scale not calibrated", the link there opens the assistant. Manually or over USB:
 
 1. Data rate 2000 SPS, device warmed up.
 2. Unload the cell, wait until steady, **Tare**.
@@ -292,7 +298,7 @@ as soon as contact or the maximum force is reached. The motor may always move up
 
 ### Calibrating the stroke (end point)
 
-Starts with the **"Calibrate stroke"** button on the measurement or press page or `mot kal`. The tool rests on the
+Starts with the **"Calibrate stroke"** button in the Seating checklist, under Scale & drive or `mot kal`. The tool rests on the
 cell, without workpiece. Required after every power-up, because the motor position is unknown then.
 
 1. Slowly down (`vsuch`, default 1 mm/s), at most over the 45 mm stroke.
@@ -303,7 +309,7 @@ cell, without workpiece. Required after every power-up, because the motor positi
 4. Back to the start position or, with `mp kalrueck <mm>` (0–45, default 0 = start position), only to this many
    mm above the tool end point – even higher than the start position, but at most the usable stroke (`mp hub`).
    The presses then start there; choose the value
-   larger than "Press from" (`anfahrt`), otherwise the approach is skipped. The log shows contact depth, end point, force at the end point and the stiffness in kg/mm.
+   larger than "Seat from" (`anfahrt`), otherwise the approach is skipped. The log shows contact depth, end point, force at the end point and the stiffness in kg/mm.
 
 Without a load rise over the whole stroke, the move aborts with "no contact". On every abort the motor stays at the
 abort position; move it up again with `mot auf <mm>`.
@@ -311,7 +317,7 @@ abort position; move it up again with `mot auf <mm>`.
 ### Checking the stiffness
 
 The stiffness from the stroke calibration is based on the 10 overtravel steps only. The **"Check stiffness …"**
-button on the measurement page (Setup view, drive card) measures it more accurately: it loads the cell step by step up
+button under Scale & drive (`/geraet`, drive card) measures it more accurately: it loads the cell step by step up
 to the target force (default 20 kg) and unloads it again. The tool is above the cell, without workpiece. The scale
 must be calibrated, data rate at least 500 SPS.
 
@@ -325,8 +331,8 @@ must be calibrated, data rate at least 500 SPS.
 
 Result: force-path curve (loading and unloading), **stiffness** in kg/mm (fitted line from 20 % of the peak force,
 with R²), **linearity** (largest deviation from the line), **hysteresis** (loading vs. unloading at the same path) –
-both in % of the peak force – and **zero return** in g. "Save CSV" downloads the measuring points, **"Use on the
-press page"** stores the loading curve in this browser for the compliance correction (see
+both in % of the peak force – and **zero return** in g. "Save CSV" downloads the measuring points, **"Use for the
+seating page"** stores the loading curve in this browser for the compliance correction (see
 [Analysis](#analysis-analysis-card)). STOP (or Esc) halts, unloads the cell and restores `fmax`. Do not close the page during the check. The same over USB without a
 browser: `python tools/steifigkeit_pruefen.py` (see README).
 
@@ -366,22 +372,23 @@ closed-loop driver.
 
 ## Pressing
 
-### Procedure on the press page (`/presse`)
+### Procedure (Seating view)
 
-At the top, the procedure (with live force, START/STOP) and the chart fill the screen; indicators, presses, trend,
-analysis, statistics, sessions, parameters and log follow below. The left menu (status, jump links)
-can be collapsed with « to make the chart wider.
-The three colour dots at the bottom of the menu (top right on the measurement page) select the colour scheme:
-green/black, red/black or blue/light. The browser remembers the choice for both pages; the same applies to the
-language (DE / EN).
+The seating curve fills the screen on the left; on the right are the result of the last cartridge, readiness and
+START/STOP; the cartridge table and details follow below. Evaluation and Settings are separate views (navigation at
+the top).
 
-1. **Place the tool and tare.** The weight of the tool is subtracted.
-2. **Calibrate stroke** (without workpiece): the motor moves onto the tool, stores the tool end point (path 0)
+1. **Insert the die and tare.** The weight of the die is subtracted.
+2. **Calibrate stroke** (without cartridge): the motor moves onto the die, stores the end point (path 0)
    and the actual end point, and returns.
-3. **Select or create a session** ("Select session …": create a new session with the suggested name "Batch
-   YYYY-MM-DD" or open one of the last ones). Every press is saved immediately in the active session.
-4. **Insert the workpiece and START** (button or push-button): at approach speed to the approach point, then at press
-   speed to the calibrated end point (or to the maximum force), hold time, back to the start at return speed.
+3. **Select or create a batch** ("Batch" button in the header or "Choose batch …": create a new batch named with
+   today's date or open one of the last ones). Every cartridge is saved immediately in the active batch.
+4. **Insert the cartridge and START** (button or push-button): at approach speed to "Seat from", then at seating
+   speed to the calibrated end point (or to the maximum force), hold time, back to the start at return speed. If a
+   case number is entered, it is shown on the START button.
+
+If something is missing, START is locked; the reason is shown below the button and the open items of the checklist
+are not ticked. The setup assistant walks through tare, test weight and stroke in one go.
 
 ### Chart and indicators
 
@@ -431,7 +438,7 @@ driver). The force is limited by noise (σ ≈ 0.066 N per single value at 2000 
 
 #### Raw data in the browser
 
-As long as the press page is open, the browser fetches the new samples from the Pico every 100 ms during the press
+As long as the main page is open, the browser fetches the new samples from the Pico every 100 ms during the press
 (buffer in the Pico: 16384 values, i.e. about 8 s at 2000 SPS). After saving it stores them under session and
 press number in the IndexedDB. The Pico does no extra calculation for this; the curve from each motor step, the
 analysis and the export run in the browser.
@@ -440,7 +447,7 @@ analysis and the export run in the browser.
   force and phase of every sample.
 - Raw data only exists in the browser that was open during the press. If it is missing (page closed, WLAN gap longer
   than the buffer), the page automatically uses the Pico curve.
-- The press page smooths both sources for display and analysis with a moving average over **0.05 mm** of path.
+- The main page smooths both sources for display and analysis with a moving average over **0.05 mm** of path.
   That is exactly one period of the drive's force ripple (40 steps at 800 steps/mm = 1/100 revolution of the 5 mm
   screw), which averages out this way. Session statistics and trend stay comparable, and the positions (e.g. path
   of the joining force) become more precise with raw data. The Pico's indicators (Fmax, Fmean, …) and the raw data
@@ -469,20 +476,20 @@ presses. **Joining depth** = path from contact to the end point minus "Exclude e
 - **Subtract compliance** – under load the frame, screw, tool and load cell deflect; the measured path contains this
   deflection (e.g. 0.9 mm at 20 kg). With the checkbox the page subtracts the deflection at each curve point's force
   from its path (path − d(F)); curves, paths, joining depth, slope and plateau work then show the workpiece only.
-  d(F) comes from the loading curve of the [stiffness check](#checking-the-stiffness) ("Use on the press page" or
+  d(F) comes from the loading curve of the [stiffness check](#checking-the-stiffness) ("Use for the seating page" or
   "Load stiffness CSV …"), so it is correct for a non-linear stiffness too; beyond the measured peak force it is
   extrapolated with the slope of the upper third – better check up to the highest press force. The curve stays in
   the browser (localStorage); Pico values (work, `/sitzung/export`) stay uncorrected. Measure again after changes to
   the frame or tool.
 
 "Analysis as CSV" exports all indicators and the statistics in the selected force unit.
-The force unit (N, kg or lbs) can be selected above the chart; it also applies to the CSV export.
+The force unit (N, kg or lbs) can be selected above the chart and under Settings › Appearance; it also applies to the CSV export.
 Data is always stored in N.
 
 ### Reloading: seating bullets
 
 When seating bullets, the force is a measure of **neck tension**. If it varies, the muzzle velocity (MV) varies and
-with it the vertical position of the shots at long range. The press page offers:
+with it the vertical position of the shots at long range. The evaluation offers:
 
 - **Mean plateau force** – mean force in the plateau window (default 20–80 % of the joining depth): the force in the
   neck without entry and without compression. Default sorting value.
@@ -544,7 +551,7 @@ the last saved state wins; another browser sees changes after reloading the page
 
 ### Settings
 
-Pressing and recording start at "Press from" above the calibrated tool end point, at most **45 mm** (largest
+Pressing and recording start at "Seat from" above the calibrated tool end point, at most **45 mm** (largest
 stroke, `PRESSWEG_MAX_MM` in `src/konfig.h`); above that the drive moves at approach speed.
 
 `mp anfahrt <mm>` (0–45, default 5): from this many mm above the tool end point, pressing happens at press speed;
@@ -556,26 +563,26 @@ correspondingly longer (one second per mm at 1 mm/s).
 `mp vanfahrt <mm/s>` (0.1–50, default 3): approach from the start position to the approach point.
 `mp vrueck <mm/s>` (0.1–50, default 3): return after pressing. Then `s`.
 
-On the press page (Setup mode) these values are under **Press parameters**, in three groups:
+Under Settings these values are in the **Seating sequence** card, in three groups:
 
 | Group | Fields (command) |
 |---|---|
-| Path | Press from (`mp anfahrt`), Retract after calibration (`mp kalrueck`) – both in mm above the end point |
-| Speed | Approach (`mp vanfahrt`), Pressing (`mp vpress`), Return (`mp vrueck`) in mm/s |
+| Path | Seat from (`mp anfahrt`), Retract after calibration (`mp kalrueck`) – both in mm above the end point |
+| Speed | Rapid to the cartridge (`mp vanfahrt`), Seating speed (`mp vpress`), Return (`mp vrueck`) in mm/s |
 | Force and time | Contact at (`mp kontakt`), Max. force (`mp fmax`) in the selected force unit (the Pico calculates in grams), Hold time (`mp halt`) in ms |
 
 Changed fields are marked yellow, values outside the allowed range red ("Apply" is then disabled). "Apply" (or
 Enter in the field) sends only the changed values, "Discard" resets them to the Pico's values. "Save to flash"
-applies pending changes and saves permanently (`s`). If the retract position is below "Press from", the card points
+applies pending changes and saves permanently (`s`). If the retract position is below "Seat from", the card points
 this out.
 
 ### Simulation without motor
 
-`sim an` or the switch on the press page (Setup mode): the force is calculated from the position – virtual tool
+`sim an` or the switch under Settings › Simulation: the force is calculated from the position – virtual tool
 below the current position, per press a workpiece with a random peak force. ADC and cell must be
 connected, `mp spmm` set. Then calibrate the stroke and press. Simulated presses are marked;
-after a restart the simulation is off. While it runs, a yellow-striped bar with "End simulation" appears at the top
-of the press page – in both modes.
+after a restart the simulation is off. While it runs, an orange bar with "End simulation" appears at the top
+of the main page.
 
 The **"Parameters …"** button next to the switch opens the simulation window (or `sim par` / `sim <name> <value>`):
 
@@ -598,7 +605,7 @@ samples it delivers.
 The Pico's flash has room for about 200 presses. Sessions can be downloaded as CSV (for Excel: semicolon,
 decimal comma, German headers) or JSON. Then delete old sessions.
 
-**Delete a single press** (Setup mode): select the press, click "Delete press" under "Management" in the details and
+**Delete a single press:** select the press, click "Delete press" under "Management" in the details and
 confirm (or `sit pl <no> ja` for the active session). The press then no longer appears in the chart, table,
 statistics, trend and export, its raw data in the browser is removed and its flash block is freed. The number stays
 taken (the next press does not get the same number), so numbers in exported files remain unique. Deleting only

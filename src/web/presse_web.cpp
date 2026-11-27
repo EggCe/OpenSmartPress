@@ -1,7 +1,7 @@
 /*
  * presse_web.cpp - HTTP-Routen der Pressseite (nur Kern 0)
  *
- *   GET  /presse                    Pressseite (seiten/presse.h)
+ *   GET  / und /presse             Hauptseite: Setzen, Auswertung, Einstellungen (seiten/presse.h)
  *   GET  /presse/status?ab=&id=&l=  JSON: Bereitschaft, Antrieb, Sitzung, Live-Kurve ab Punkt ab, neue Log-Zeilen ab l
  *   GET  /presse/roh?id=&ab=        binär: Rohdaten der laufenden/letzten Pressung ab Probe ab (Kopf 48 Byte + RohProbe je 8 Byte)
  *   GET  /sitzungen                 JSON: alle Sitzungen, Speicherbelegung
@@ -445,7 +445,8 @@ static void webExport() {
 // ===========================================================================
 void presseWebRouten() {
   srv = &webServer();
-  srv->on("/presse", HTTP_GET, webPresseSeite);
+  srv->on("/", HTTP_GET, webPresseSeite);          // Hauptseite (Setzen, Auswertung, Einstellungen)
+  srv->on("/presse", HTTP_GET, webPresseSeite);    // frühere Adresse, für Lesezeichen
   srv->on("/presse/status", HTTP_GET, webPresseStatus);
   srv->on("/presse/roh", HTTP_GET, webPresseRoh);
   srv->on("/sitzungen", HTTP_GET, webSitzungen);

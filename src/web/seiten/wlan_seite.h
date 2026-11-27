@@ -1,7 +1,7 @@
 /*
  * wlan_seite.h - Seite /wlan: WLAN einrichten (Netz suchen, Zugangsdaten, Hotspot)
  *
- * Erreichbar im eingestellten Netz (Link "WLAN" auf der Messseite) und als einzige Seite über den
+ * Erreichbar im eingestellten Netz (Einstellungen › WLAN bzw. Waage & Antrieb) und als einzige Seite über den
  * offenen Einrichtungs-Hotspot. Fragt /wlan/status ab, sucht über POST /wlan a=suchen und
  * /wlan/netze, speichert über POST /wlan a=speichern (siehe wlan_web.cpp).
  * Sprache: deutsche Texte hier, /sprache.js übersetzt (T(), TF() für Firmware-Fehlertexte).
@@ -13,31 +13,30 @@ static const char WLAN_HTML[] = R"WLANSEITE(<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WLAN-Einrichtung</title>
 <link rel="stylesheet" href="/stil.css">
-<script>try{document.documentElement.dataset.thema=localStorage.getItem("wz_thema")||"";}catch(e){}</script>
+<script>try{const t=localStorage.getItem("wz_thema");if(t==="hell"||t==="dunkel")document.documentElement.dataset.thema=t;}catch(e){}</script>
 <script src="/sprache.js"></script>
 <style>
 .netze{display:flex;flex-direction:column;gap:6px;margin:10px 0}
 .netze button{display:flex;justify-content:space-between;gap:12px;text-align:left}
 .netze button span:last-child{opacity:.7;white-space:nowrap}
 .wlform{display:grid;gap:10px;max-width:420px}
-.wlform label{display:flex;flex-direction:column;gap:4px}
+.wlform label{display:flex;flex-direction:column;align-items:stretch;gap:4px}
 .wlform input[type=text],.wlform input[type=password]{width:100%;box-sizing:border-box}
 .wlstat{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0}
 .wlstat b{font-weight:600}
-.ok{color:#3c3}
+.seitenkopf h1{font-size:28px;font-weight:700}
+.wlform label.zeile{flex-direction:row}
 </style></head><body>
-<main>
-<header>
-  <div class="marke">
-    <div class="logo"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2"
-      stroke-linecap="round" stroke-linejoin="round"><path d="M2 8a12 12 0 0 1 16 0M5 11.5a7.5 7.5 0 0 1 10 0M8 15a3 3 0 0 1 4 0"/></svg></div>
-    <h1>EcklC <em>OpenSmartPress</em> <span>WLAN-Einrichtung</span></h1>
-  </div>
-  <div class="kopfrechts">
+<header class="kopf"><div class="innen">
+  <a class="marke" href="/"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" fill="#283A44"/><path d="M8 12a9 9 0 0 1 12 0M10.5 15a5 5 0 0 1 7 0M12.8 18a2 2 0 0 1 2.4 0" stroke="#9CC3A4" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+    <span>Wägezelle<small>WLAN-Einrichtung</small></span></a>
+  <div class="rechts">
     <div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div>
-    <a class="chip" id="zurueck" href="/" hidden>Messseite</a>
+    <a class="knopf" id="zurueck" href="/#einstellungen" hidden>Zurück zur Waage</a>
   </div>
-</header>
+</div></header>
+<main>
+<div class="seitenkopf"><h1>WLAN</h1></div>
 
 <div class="karte">
   <div class="titel">Verbindung</div>
@@ -62,7 +61,7 @@ static const char WLAN_HTML[] = R"WLANSEITE(<!doctype html>
     <label>Netzname (SSID) <input type="text" id="ssid" maxlength="32" required></label>
     <label>Passwort <input type="password" id="pw" maxlength="63" placeholder="leer lassen = bisheriges behalten"></label>
     <label class="zeile"><span><input type="checkbox" id="pwZeigen"> Passwort anzeigen</span></label>
-    <label>Gerätename <input type="text" id="name" maxlength="22" pattern="[a-zA-Z0-9-]*" title="a–z, 0–9 und -; die Waage ist dann unter http://name.local erreichbar"></label>
+    <label>Gerätename <input type="text" id="name" maxlength="22" pattern="[a-zA-Z0-9\-]*" title="a–z, 0–9 und -; die Waage ist dann unter http://name.local erreichbar"></label>
     <div class="knoepfe"><button class="primaer" type="submit" id="speichern">Speichern und verbinden</button></div>
   </form>
 </div>

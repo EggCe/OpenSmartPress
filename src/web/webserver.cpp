@@ -97,6 +97,7 @@ void webSeiteSenden(const char *typ, const uint8_t *gz, size_t laenge, const cha
 // ===========================================================================
 // Routen
 // ===========================================================================
+// Seite „Waage & Antrieb“ (webui.h); die Hauptseite / liefert presse_web.cpp
 static void webSeite() {
   webSeiteSenden("text/html; charset=utf-8", WEBUI_HTML_GZ, WEBUI_HTML_GZ_LAENGE);
 }
@@ -198,7 +199,7 @@ static void webBefehl() {
   strncpy(puf, server.arg("c").c_str(), sizeof(puf) - 1);
   puf[sizeof(puf) - 1] = '\0';
   server.send(200, "text/plain", "ok");     // erst antworten (z. B. vor 'wlan aus')
-  // Passwort nicht ins Protokoll (das jeder im Netz auf der Messseite sieht)
+  // Passwort nicht ins Protokoll (das jeder im Netz in der Weboberfläche sieht)
   if (strncasecmp(puf, "wlan pw", 7) == 0 && (puf[7] == ' ' || puf[7] == '\0')) meld.println(F("> wlan pw ***   (Web)"));
   else meld.printf("> %s   (Web)\n", puf);
   verarbeiteBefehl(puf);
@@ -206,12 +207,12 @@ static void webBefehl() {
 
 // ===========================================================================
 void webserverStarten() {
-  server.on("/", HTTP_GET, webSeite);
+  server.on("/geraet", HTTP_GET, webSeite);
   server.on("/stil.css", HTTP_GET, webStil);
   server.on("/sprache.js", HTTP_GET, webSprache);
   server.on("/daten", HTTP_GET, webDaten);
   server.on("/cmd", HTTP_POST, webBefehl);
-  presseWebRouten();               // Pressseite, Sitzungen, Export (presse_web.cpp)
+  presseWebRouten();               // Hauptseite / (Setzen, Auswertung, Einstellungen), Sitzungen, Export
   wlanWebRouten();                 // WLAN-Einrichtung, Hotspot-Filter (wlan_web.cpp)
   server.onNotFound([]() { server.send(404, "text/plain", "Nicht gefunden"); });
   server.collectHeaders("X-Waegezelle");   // sonst speichert der Server die Kopfzeile nicht

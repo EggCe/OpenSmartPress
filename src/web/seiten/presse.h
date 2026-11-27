@@ -1,8 +1,18 @@
 /*
- * presse.h - Pressseite der Weboberfläche (/presse, ohne externe Dateien)
+ * presse.h - Hauptseite der Weboberfläche (/ und /presse, ohne externe Dateien)
  *
- * Ablauf: Werkzeug tarieren -> Hub kalibrieren -> Sitzung wählen -> Werkstück einlegen -> START.
- * Jede Pressung erscheint als Kurve Kraft über Weg; alle Pressungen der Sitzung liegen
+ * Drei Ansichten, umgeschaltet über den Hash (#setzen, #auswertung, #einstellungen; ein Sprungziel wie
+ * #bLadedaten öffnet die Ansicht, in der es liegt):
+ *   Setzen        - Setzkurve, Ergebnis der letzten Patrone, Bereitschaft (Tara, Hub, Los), START/STOPP,
+ *                   Ladedaten kurz, Patronen-Tabelle und Details der Auswahl
+ *   Auswertung    - Sortierung, Verteilung, v0-Korrelation, Serien, Trend, Statistik, Ladedaten, Vergleich, Lose
+ *   Einstellungen - Setzablauf (mp …), Auswertung, Darstellung, Simulation, Verweise auf /geraet und /wlan, Protokoll
+ * Begriffe der Oberfläche (Wiederladen): Pressung = Patrone, Sitzung = Los, Werkzeug = Matrize,
+ * mittlere Plateaukraft = Halsdruck, Einführspitze = Losbrechkraft. Firmware und Formate bleiben unverändert.
+ * Farbschema: localStorage "wz_thema" ("" = System, "hell", "dunkel"), Farben in webstil.h.
+ *
+ * Ablauf: Matrize tarieren -> Hub kalibrieren -> Los wählen -> Patrone einsetzen -> START.
+ * Jede Patrone erscheint als Kurve Kraft über Weg; alle Patronen des Loses liegen
  * übereinander. Klick auf eine Kurve (oder eine Tabellenzeile) zeigt ihre Kennwerte.
  *
  * Auswertung (im Browser, aus den gespeicherten Kurvenpunkten, Einstellungen im localStorage):
@@ -36,253 +46,217 @@
 static const char PRESSE_HTML[] = R"PRESSE(<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pressen</title>
+<title>Wägezelle – Setzen</title>
 <link rel="stylesheet" href="/stil.css">
-<script>try{document.documentElement.dataset.thema=localStorage.getItem("wz_thema")||"";
-document.documentElement.dataset.modus=JSON.parse(localStorage.getItem("wz_modus")||'"bedienen"');}catch(e){document.documentElement.dataset.modus="bedienen";}</script>
+<script>try{const t=localStorage.getItem("wz_thema");if(t==="hell"||t==="dunkel")document.documentElement.dataset.thema=t;}catch(e){}</script>
 <script src="/sprache.js"></script>
 <style>
-main{max-width:none;margin:0;padding:14px 16px 28px;min-width:0}
-/* Rahmen: Menü links, Inhalt rechts */
-.rahmen{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
-body.eng .rahmen{grid-template-columns:64px minmax(0,1fr)}
-.menue{position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:16px 12px;
-border-right:1px solid var(--rand);background:var(--menue);backdrop-filter:blur(8px)}
-.menue .kopf{display:flex;align-items:center;gap:10px}
-.menue .bild{flex:none;display:block;filter:drop-shadow(0 0 10px var(--glow))}
-.menue h1{font-size:13px;line-height:1.25;color:var(--leise);font-weight:600}
-.menue h1 em{display:block;font-size:16px;font-weight:750}
-.menue h1 span{display:block;font-size:12px}
-.menue nav{display:flex;flex-direction:column;gap:2px}
-.menue nav a{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:10px;color:var(--leise);font-weight:600;font-size:13px}
-.menue nav a:hover{background:var(--bg2);color:var(--text);text-decoration:none}
-.menue nav a.aktiv{color:var(--akzent);background:rgba(var(--ar),.08)}
-.menue nav a::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--rand2);flex:none}
-.menue nav a.aktiv::before{background:var(--akzent);box-shadow:0 0 6px var(--akzent)}
-.grp{font-size:10.5px;font-weight:650;letter-spacing:.9px;text-transform:uppercase;color:var(--leise);opacity:.75;padding:0 10px;margin-bottom:5px}
-.menue .status{flex-direction:column;align-items:flex-start;padding:0 6px}
-.fuss{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px}
-#einklappen{padding:3px 12px;font-size:16px;line-height:1.2}
-body.eng .menue{padding:16px 8px;align-items:center}
-body.eng .menue .text,body.eng .menue .block{display:none}
-body.eng .fuss{justify-content:center}
-@media (max-width:900px){
-  .rahmen,body.eng .rahmen{grid-template-columns:minmax(0,1fr)}
-  .menue,body.eng .menue{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 18px;
-    border-right:0;border-bottom:1px solid var(--rand);padding:10px 16px}
-  body.eng .menue .text{display:block}
-  body.eng .menue .block{display:flex}
-  .menue nav{flex-direction:row;flex-wrap:wrap}
-  .menue .status{flex-direction:row;flex-wrap:wrap}
-  .menue .grp,#einklappen{display:none}
-  .fuss{margin-top:0}
-  .menue > *{min-width:0}
-}
-/* Bühne: Steuerung + Diagramm auf dem ersten Bildschirm */
-.buehne{display:grid;grid-template-columns:minmax(290px,350px) minmax(0,1fr);gap:14px;height:calc(100vh - 28px);min-height:540px}
-.buehne > .karte{margin-top:0;display:flex;flex-direction:column;min-height:0}
-.steuer{overflow:hidden auto}   /* waagrecht nie scrollen (der Leuchtkreis ragt über den Rand) */
-body.faehrt .buehne{height:calc(100vh - 110px)}   /* Platz für die STOPP-Leiste */
-.plotfl{position:relative;flex:1 1 0;min-height:0;margin-top:8px}
-#plot{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
-.legende{font-size:11.5px;margin-top:6px}
-.kurz{position:absolute;top:10px;right:22px;min-width:210px;padding:8px 12px;border:1px solid var(--rand2);border-radius:12px;
-background:var(--menue);backdrop-filter:blur(6px);font-size:12.5px;font-variant-numeric:tabular-nums;cursor:pointer;user-select:none}
-.kurz .kk{display:flex;justify-content:space-between;gap:10px;font-weight:700;color:var(--akzent)}
-.kurz .kk span{font-weight:500;color:var(--leise)}
-.kurz dl{display:grid;grid-template-columns:auto auto;gap:1px 14px;margin:5px 0 0}
+/* Ansichten Setzen / Auswertung / Einstellungen (Umschalten über den Hash) */
+.seite{display:none}
+.seite.aktiv{display:block}
+.seitenkopf{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between}
+.seitenkopf h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
+.seitenkopf .mono{color:var(--text2)}
+/* Setzen: Kurve links, Steuerung rechts, auf einen Bildschirm */
+.buehne{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;height:calc(100vh - 64px - 48px);min-height:560px}
+.buehne > *{min-height:0}
+.buehne .karte{margin-top:0}
+.plotkarte{display:flex;flex-direction:column}
+.steuer{display:flex;flex-direction:column;gap:16px;overflow:hidden auto;padding-right:2px}
+body.faehrt .buehne{height:calc(100vh - 64px - 140px)}
+@media (max-width:1100px){.buehne{grid-template-columns:1fr;height:auto;min-height:0}.plotfl{flex:none!important;height:58vh;min-height:320px}}
+.plotfl{position:relative;flex:1 1 0;min-height:0;margin-top:10px}
+#plot{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;display:block}
+.plotkopfzeile{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start}
+.plotkopfzeile .live{margin-left:auto;display:flex;gap:28px}
+.live .gross{font-size:36px;font-weight:700;line-height:1.1;letter-spacing:-.5px}
+.live .gross i{font-size:16px;font-style:normal;color:var(--leise);font-weight:500;margin-left:5px}
+.werkzeuge{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px;font-size:13px}
+.werkzeuge label{font-size:13px}
+.werkzeuge select{min-height:34px}
+.legende{font-size:12px;margin-top:8px}
+.kurz{position:absolute;top:10px;right:14px;min-width:220px;padding:10px 14px;border:1px solid var(--rand);border-radius:12px;
+background:var(--menue);backdrop-filter:blur(6px);font-size:13px;cursor:pointer;user-select:none;box-shadow:var(--schatten)}
+.kurz .kk{display:flex;justify-content:space-between;gap:10px;font-weight:650}
+.kurz .kk > span{font-weight:500;color:var(--leise)}
+.kurz dl{display:grid;grid-template-columns:auto auto;gap:2px 14px;margin:6px 0 0}
 .kurz dt{color:var(--leise)}
 .kurz dd{margin:0;text-align:right}
 .kurz.zu dl{display:none}
-@media (max-width:900px){.buehne{grid-template-columns:1fr;height:auto;min-height:0}.plotfl{flex:none;height:62vh;min-height:300px}}
-.live{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:10px 12px;margin-bottom:6px;
-border:1px solid var(--rand2);border-radius:14px;background:var(--bg2)}
-.live .gross{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px;line-height:1.05}
-.live .gross i{font-size:15px;font-style:italic;color:var(--akzent);margin-left:6px}
-.live .neben{text-align:right;font-size:13px;color:var(--leise);font-variant-numeric:tabular-nums}
-.live .neben b{color:var(--text)}
-.abschnitt{display:flex;align-items:center;gap:12px;margin:26px 0 0;color:var(--leise);font-size:11px;font-weight:650;
-letter-spacing:.9px;text-transform:uppercase}
-.abschnitt::after{content:"";flex:1;height:1px;background:var(--rand)}
-.pgrid{display:grid;grid-template-columns:minmax(320px,440px) minmax(0,1fr);gap:0 14px}
-.pgrid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-.pgrid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px);gap:0 14px}
-@media (max-width:900px){.pgrid,.pgrid2,.pgrid3{grid-template-columns:1fr}}
-button.start{font-size:20px;padding:12px 40px;letter-spacing:1px}
-.achsgitter{display:grid;grid-template-columns:auto 86px 84px 84px 100px;gap:7px 8px;align-items:center;margin-top:12px}
-.achsgitter b{font-size:12px;font-weight:600;color:var(--leise)}
-.achsgitter>span{color:var(--leise);font-size:13px;white-space:nowrap}
-.achsgitter input,.achsgitter select{width:100%;box-sizing:border-box;min-width:0}
-.achsgitter input:disabled{opacity:.45}
-#achsOeffnen{padding:4px 13px}
-#achsOeffnen.angepasst{border-color:var(--akzent);color:var(--akzent)}
-.pgruppen{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px 22px}
-.pgr .grp{padding:0;margin-bottom:8px}
-.pfeld{display:grid;grid-template-columns:minmax(0,1fr) 86px 34px;gap:7px 8px;align-items:center}
-.pfeld input[type=number]{width:100%;box-sizing:border-box;text-align:right}
-.pfeld span{color:var(--leise);font-size:12px;white-space:nowrap}
-span.fehler{color:var(--fehler)}
-input.ungueltig{border-color:var(--fehler);box-shadow:0 0 0 3px rgba(var(--fr),.2)}
-#trend{width:100%;height:240px;display:block;cursor:pointer}
-.details{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-variant-numeric:tabular-nums}
+/* Ergebnis der letzten Patrone */
+.ergebnis{background:var(--ergebnis);border-color:transparent}
+.urteil{display:flex;gap:14px;align-items:center}
+.urteil .kl{flex:none;min-width:64px;height:64px;padding:0 10px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+font-size:30px;font-weight:800;line-height:1}
+.urteil .kl:not(.A):not(.B):not(.C){background:var(--karte);color:var(--text2)}
+.urteil .ut{font-size:14px;min-width:0;color:var(--text2)}
+.urteil .ut b{color:var(--text)}
+.urteil .ut .sub{margin:4px 0 0;color:var(--text2)}
+/* Bereitschaft und START */
+.zust{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--leise);margin-bottom:6px}
+.zust b{color:var(--text)}
+.pruefliste .schritt{grid-template-columns:28px 1fr;padding:10px 0}
+.pruefliste .schritt .nr{width:24px;height:24px;font-size:12px}
+.pruefliste .schritt.ok .nr{font-size:0}
+.pruefliste .schritt b{font-size:14px}
+.pruefliste .schritt .knoepfe{margin-top:6px}
+.pruefliste .schritt .knoepfe button{min-height:34px;font-size:13px}
+.startblock{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.nhzeile{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--text2)}
+.nhzeile label{white-space:nowrap}
+.nhzeile input{flex:1 1 auto;min-width:0;font-size:17px;font-weight:600}
+button.start{min-height:72px;font-size:20px;letter-spacing:.02em;border-radius:12px}
+.startblock .stopp{min-height:48px}
+#s4t{font-size:13px;color:var(--leise)}
+.ladkurz dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font-size:14px}
+.ladkurz dt{color:var(--leise)}
+.ladkurz dd{margin:0;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+/* Raster unter der Bühne */
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,440px);gap:0 20px}
+.pgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+@media (max-width:1000px){.pgrid,.pgrid2{grid-template-columns:1fr}}
+.details{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
 .details dt{color:var(--leise)}
 .details dd{margin:0;text-align:right}
 .details dd i{color:var(--leise);font-style:normal;font-size:12px;margin-left:6px}
-.details .gruppe{grid-column:1/-1;color:var(--akzent);font-size:11px;font-weight:650;letter-spacing:.8px;
-text-transform:uppercase;margin-top:6px;border-bottom:1px solid var(--rand)}
-.scroll{max-height:360px;overflow:auto}
-#bPressungen .scroll{max-height:620px}
-tr.sel td{background:rgba(var(--ar),.12)}
+.details .gruppe{grid-column:1/-1;color:var(--text);font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;
+margin-top:10px;padding-bottom:4px;border-bottom:1px solid var(--rand)}
+.details dd input:not([type=checkbox]){width:130px;text-align:right;min-height:34px}
+#bPressungen .scroll{max-height:560px}
+tr.sel td{background:var(--navAktiv)}
 tbody tr{cursor:pointer}
-tbody tr:hover td{background:rgba(var(--ar),.06)}
-.balken{height:8px;border-radius:6px;background:var(--bg2);border:1px solid var(--rand2);overflow:hidden;margin-top:6px}
-.balken > div{height:100%;background:var(--akzent)}
-.form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
-.form input[type=text]{flex:1 1 160px;min-width:0}
-td .chip,td button{padding:2px 9px;font-size:12px}
-#log{height:200px}
-#awFenster{width:130px}
-.simkopf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
-:root[data-modus="bedienen"] .pgrid3{grid-template-columns:minmax(0,1fr)}
-.sitzkurz{display:flex;flex-direction:column;gap:4px;margin-top:8px}
-.sitzkurz button{text-align:left;border-radius:10px;display:flex;justify-content:space-between;gap:12px}
-.sitzkurz button span{color:var(--leise);font-weight:500}
-.fuss .modus{flex:none}
-/* Sortierung: Urteil der letzten Pressung, Klassen-Kennzeichen */
-.urteil{display:flex;gap:12px;align-items:center;padding:8px 10px;margin-bottom:6px;border:1px solid var(--rand2);border-radius:14px;background:var(--bg2)}
-.urteil .kl{flex:none;min-width:62px;height:62px;padding:0 8px;box-sizing:border-box;border-radius:12px;border:2px solid var(--rand2);
-display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:850;line-height:1}
-.urteil .ut{font-size:13px;font-variant-numeric:tabular-nums;min-width:0}
-.urteil .ut .sub{margin:2px 0 0}
-.kl.A,.kls.A{color:var(--ok);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
-.kl.B,.kls.B{color:var(--warn);border-color:var(--warn);background:rgba(var(--wr),.16)}
-.kl.C,.kls.C{color:var(--fehler);border-color:var(--fehler);background:rgba(var(--fr),.16)}
-.kls{display:inline-block;min-width:14px;padding:0 6px;border:1px solid var(--rand2);border-radius:6px;font-weight:750;text-align:center;font-size:12px}
-.nhzeile{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
-.nhzeile input{width:90px}
-.klzahl{margin-top:8px;font-variant-numeric:tabular-nums}
-#hist,#korr{width:100%;height:240px;display:block}
-#korr{cursor:pointer}
+tbody tr:hover td{background:var(--bg2)}
+td .chip,td button{min-height:32px;padding:0 10px;font-size:13px}
+#trend,#hist,#korr{width:100%;height:240px;display:block}
+#trend,#korr{cursor:pointer}
 #vgl{width:100%;height:260px;display:block}
-.ladgitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 18px;margin-top:10px}
-.ladf{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--leise)}
-.ladf input,.ladf select{width:100%;box-sizing:border-box}
-.details dd input:not([type=checkbox]){width:120px;box-sizing:border-box;text-align:right}
-#chText{width:100%;box-sizing:border-box;margin-top:8px;font-family:ui-monospace,monospace;font-size:12px}
+.balken{height:8px;border-radius:6px;background:var(--bg2);border:1px solid var(--rand);overflow:hidden;margin-top:8px}
+.balken > div{height:100%;background:var(--akzent2)}
+.form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.form input[type=text]{flex:1 1 180px;min-width:0}
+.klzahl{margin-top:10px}
+.ladgitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 20px;margin-top:12px}
+.ladf{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--leise)}
+.ladf input,.ladf select{width:100%}
+#chText{width:100%;margin-top:10px;font-family:ui-monospace,monospace;font-size:12px}
 td.unters{color:var(--warn)}
+.achsgitter{display:grid;grid-template-columns:auto 96px 90px 90px 110px;gap:8px;align-items:center;margin-top:14px}
+.achsgitter b{font-size:12px;font-weight:600;color:var(--leise)}
+.achsgitter>span{color:var(--text2);font-size:14px;white-space:nowrap}
+.achsgitter input,.achsgitter select{width:100%;min-width:0}
+.achsgitter input:disabled{opacity:.45}
+#achsOeffnen.angepasst{border-color:var(--akzent2);color:var(--akzent)}
+/* Einstellungen */
+.pgruppen{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 28px}
+.pgr .etikett{margin-bottom:10px}
+.pfeld{display:grid;grid-template-columns:minmax(0,1fr) 96px 40px;gap:8px 10px;align-items:center}
+.pfeld input[type=number]{width:100%}
+.pfeld span{color:var(--leise);font-size:13px;white-space:nowrap}
+.verweis{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.verweis p{margin:4px 0 0;color:var(--text2);max-width:640px}
+.sitzkurz{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.sitzkurz button{text-align:left;display:flex;justify-content:space-between;gap:12px;min-height:48px}
+.sitzkurz button span{color:var(--leise);font-weight:500}
 </style></head><body>
 <div class="banner offline" id="offlineBanner" role="alert" hidden>Keine Verbindung zum Pico – Befehle sind gesperrt, die Seite verbindet sich von selbst neu.</div>
 <div class="banner sim" id="simBanner" hidden>SIMULATION aktiv – die Kraft wird berechnet, nicht gemessen
   <button class="sendet" id="simAus">Simulation beenden</button></div>
-<div class="rahmen">
-<aside class="menue">
-  <div class="kopf">
-    <svg class="bild" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--akzent)"/><stop offset="1" style="stop-color:var(--akzent2)"/></linearGradient></defs>
-      <rect width="40" height="40" rx="11" fill="url(#lg)"/>
-      <g style="fill:var(--akzentText)">
-        <rect x="17.5" y="5" width="5" height="9" rx="1"/>
-        <path d="M10 14h20v4.5a1.5 1.5 0 0 1-1.5 1.5h-17a1.5 1.5 0 0 1-1.5-1.5z"/>
-        <rect x="14" y="25" width="12" height="6" rx="1.5"/>
-        <rect x="7" y="32" width="26" height="3" rx="1.5"/>
-      </g>
-      <path d="M15 22.5l5 0M25 22.5l-5 0" style="stroke:var(--akzentText)" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
-    </svg>
-    <h1 class="text">EcklC<em>OpenSmartPress</em><span>Pressen</span></h1>
-  </div>
-  <nav class="block">
-    <div class="grp">Seiten</div>
-    <a class="aktiv" href="#oben">Pressen</a>
-    <a href="/">Messseite</a>
-    <a href="https://github.com/EggCe/OpenSmartPress/blob/main/help.md#pressen" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.en.md#pressing" target="_blank" rel="noopener">Hilfe ↗</a>
+<header class="kopf"><div class="innen">
+  <a class="marke" href="#setzen"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" fill="#283A44"/><path d="M11 22V12l3-5 3 5v10z" stroke="#9CC3A4" stroke-width="1.8" stroke-linejoin="round" fill="none"/><path d="M11 16h6" stroke="#E0894A" stroke-width="1.8"/></svg>
+    <span>Wägezelle<small>OpenSmartPress</small></span></a>
+  <nav class="haupt" aria-label="Hauptnavigation">
+    <a href="#setzen" data-seite="setzen">Setzen</a>
+    <a href="#auswertung" data-seite="auswertung">Auswertung</a>
+    <a href="#einstellungen" data-seite="einstellungen">Einstellungen</a>
   </nav>
-  <div class="block">
-    <div class="grp">Status</div>
+  <div class="rechts">
+    <button class="loswahl" id="losKnopf" title="Los wählen oder neu anlegen"><span>Los</span><b id="losName">–</b></button>
     <div class="status" id="status">verbinde …</div>
+    <button class="symbol" id="themaKnopf" title="Hell / dunkel" aria-label="Hell / dunkel umschalten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div>
+    <a class="chip" href="https://github.com/EggCe/OpenSmartPress/blob/main/help.md#pressen" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.en.md#pressing" target="_blank" rel="noopener">Hilfe</a>
   </div>
-  <nav class="block">
-    <div class="grp">Auswertung</div>
-    <a href="#bPressung">Pressung &amp; Liste</a>
-    <a href="#bSortierung">Sortierung &amp; Verteilung</a>
-    <a href="#bTrend">Trend &amp; Auswertung</a>
-    <a href="#bStatistik">Sitzungsstatistik</a>
-    <a href="#bSerien">Serien &amp; v0</a>
-    <a href="#bLadedaten">Ladedaten</a>
-    <a href="#sitzungen">Sitzungen</a>
-    <a href="#bVergleich">Vergleich</a>
-    <a class="einr" href="#bParameter">Parameter &amp; Protokoll</a>
-  </nav>
-  <div class="block"><div class="grp">Modus</div><div class="modus" title="Bedienen: nur was für die Produktion nötig ist · Einrichten: alle Einstellungen, Simulation, Protokoll"><button data-m="bedienen">Bedienen</button><button data-m="einrichten">Einrichten</button></div></div>
-  <div class="block"><div class="grp">Sprache</div><div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div></div>
-  <div class="fuss"><div class="themen block" title="Farbschema"><button data-t="" title="Grün / Schwarz"></button><button data-t="rot" title="Rot / Schwarz"></button><button data-t="hell" title="Blau / Hell"></button></div><button id="einklappen" title="Menü ein-/ausklappen">«</button></div>
-</aside>
+</div></header>
 <main id="oben">
 
-<section class="buehne">
-  <div class="karte glow steuer">
-    <div class="titel">Ablauf</div>
-    <div class="live">
-      <div><div class="sub" style="margin:0">Kraft</div><div class="gross" id="lvKraft">–</div></div>
-      <div class="neben"><div id="lvZust">–</div><div>Pos. <b id="lvPos">–</b> mm</div></div>
+<!-- ======================= Setzen ======================= -->
+<section class="seite" id="seiteSetzen" data-seite="setzen">
+<div class="buehne">
+  <div class="karte plotkarte">
+    <div class="plotkopfzeile">
+      <div><h1 class="titel" style="margin:0">Setzkurve</h1>
+        <div class="sub" id="maus">Klick: Patrone auswählen · Mausrad: zoomen (Umschalt: nur Weg) · Ziehen: verschieben · Doppelklick: alles</div></div>
+      <div class="live">
+        <div><div class="etikett">Kraft</div><div class="gross" id="lvKraft">–</div></div>
+        <div><div class="etikett">Position</div><div class="gross"><span id="lvPos">–</span><i>mm</i></div></div>
+      </div>
     </div>
-    <div class="urteil" id="urteil" hidden title="Ergebnis der letzten Pressung nach den Grenzen unter „Sortierung“">
-      <div class="kl" id="urtKl">–</div><div class="ut"><div id="urtText"></div><div class="sub" id="urtLos"></div></div></div>
-    <div class="simkopf einr">
-      <label title="Ohne Motor: die Kraft wird aus der Position berechnet">
-        <input type="checkbox" id="sim"> Simulation ohne Motor</label>
-      <button id="simOeffnen" title="Geschwindigkeit, Weg, Kraft, Werkzeugabstand der Simulation">Parameter …</button>
-    </div>
-    <div class="schritt" id="s1"><div class="nr">1</div><div>
-      <b>Werkzeug auflegen und tarieren</b>
-      <div class="sub" id="s1t">–</div>
-      <div class="knoepfe"><button data-c="t" title="Mittelt etwa 2 s und setzt den Wert als Nullpunkt – Werkzeug liegt auf, kein Werkstück">Tara</button></div></div></div>
-    <div class="schritt" id="s2"><div class="nr">2</div><div>
-      <b>Hub kalibrieren</b>
-      <div class="sub" id="s2t">–</div>
-      <div class="knoepfe"><button data-c="mot kal" title="Fährt langsam auf das Werkzeug, merkt sich den Werkzeug-Endpunkt (Weg 0) und fährt zurück">Hub kalibrieren</button></div></div></div>
-    <div class="schritt" id="s3"><div class="nr">3</div><div>
-      <b>Sitzung wählen</b>
-      <div class="sub" id="s3t">–</div>
-      <div class="knoepfe"><button id="zuSitzungen">Sitzung wählen …</button></div></div></div>
-    <div class="schritt" id="s4"><div class="nr">4</div><div>
-      <b>Werkstück einlegen und starten</b>
-      <div class="sub" id="s4t">–</div>
-      <div class="knoepfe"><button class="primaer start sendet" id="start" disabled>START</button>
-        <button class="stopp" data-c="x" title="Taste Esc">STOPP</button></div>
-      <div class="nhzeile" title="Wird der nächsten gültigen Pressung zugeordnet und danach hochgezählt (z. B. 07 → 08). Leer = keine Hülsennummern.">
-        <label for="naechsteHuelse">Nächste Hülse Nr.</label><input type="text" id="naechsteHuelse" maxlength="12" placeholder="leer = aus"></div></div></div>
-  </div>
-
-  <div class="karte glow">
-    <div class="plotkopf"><div class="titel">Kraft über Weg</div>
-      <div class="sub" id="maus">Klick: Pressung auswählen · Mausrad: zoomen (Umschalt: nur Weg) · Ziehen: verschieben · Doppelklick: alles</div></div>
-    <div class="leiste">
-      <label>Weg <select id="xmodus"><option value="kontakt">ab Kontakt</option><option value="ende">ab Werkzeug-Endpunkt</option></select></label>
-      <label>Krafteinheit <select id="einheit"><option value="N">N</option><option value="kg">kg</option>
-        <option value="lbs">lbs</option></select></label>
-      <label>Anzeigen <select id="zeige"><option value="0">alle</option><option value="10">letzte 10</option>
+    <div class="werkzeuge">
+      <label>Weg <select id="xmodus"><option value="kontakt">ab Kontakt</option><option value="ende">ab Matrizen-Endpunkt</option></select></label>
+      <label>Einheit <select id="einheit"><option value="N">N</option><option value="kg">kg</option><option value="lbs">lbs</option></select></label>
+      <label>Zeigen <select id="zeige"><option value="0">alle</option><option value="10">letzte 10</option>
         <option value="25">letzte 25</option><option value="50">letzte 50</option></select></label>
-      <label><input type="checkbox" id="abbr"> Abbrüche zeigen</label>
+      <label><input type="checkbox" id="abbr"> Abbrüche</label>
       <label><input type="checkbox" id="nurKontakt" checked> ab Kontakt zoomen</label>
       <button id="achsOeffnen" title="Bereich und Raster der Achsen einstellen (Auto oder fest)">Achsen …</button>
     </div>
     <div class="plotfl" id="plotfl"><canvas id="plot"></canvas>
       <div class="kurz" id="kurz" hidden title="Klick: ein-/ausklappen"></div></div>
-    <div class="sub legende"><span class="fl" style="background:var(--akzent)"></span>Pressungen ·
-      <span class="fl" style="background:var(--hell)"></span>Auswahl mit Plateau-Gerade (Fenster schattiert), ● Fügekraft, ▲ Einführspitze,
-      ✕ größter Kraftabfall · <span class="fl" style="background:rgb(var(--wr))"></span>Rissverdacht / laufende Pressung ·
+    <div class="sub legende"><span class="fl" style="background:var(--akzent)"></span>Patronen ·
+      <span class="fl" style="background:var(--hell)"></span>Auswahl mit Plateau-Gerade (Halsdruck-Fenster schattiert), ● Setzkraft max., ▲ Losbrechkraft,
+      ✕ größter Kraftabfall · <span class="fl" style="background:rgb(var(--wr))"></span>Rissverdacht / laufende Patrone ·
       <span class="fl" style="background:rgb(var(--fr))"></span>Abbruch</div>
   </div>
-</section>
 
-<div class="abschnitt">Auswertung</div>
+  <aside class="steuer">
+    <div class="karte ergebnis" id="urteil" hidden title="Ergebnis der letzten Patrone nach den Grenzen unter „Sortierung“">
+      <div class="urteil"><div class="kl" id="urtKl">–</div><div class="ut"><div id="urtText"></div><div class="sub" id="urtLos"></div></div></div>
+    </div>
+    <div class="karte">
+      <div class="zust"><span id="lvZust">–</span></div>
+      <div class="pruefliste">
+        <div class="schritt" id="s1"><div class="nr">1</div><div>
+          <b>Matrize tariert</b>
+          <div class="sub" id="s1t">–</div>
+          <div class="knoepfe"><button data-c="t" title="Mittelt etwa 2 s und setzt den Wert als Nullpunkt – Matrize eingesetzt, keine Patrone">Tara</button></div></div></div>
+        <div class="schritt" id="s2"><div class="nr">2</div><div>
+          <b>Hub kalibriert</b>
+          <div class="sub" id="s2t">–</div>
+          <div class="knoepfe"><button data-c="mot kal" title="Fährt langsam auf die Matrize, merkt sich den Endpunkt (Weg 0) und fährt zurück">Hub kalibrieren</button></div></div></div>
+        <div class="schritt" id="s3"><div class="nr">3</div><div>
+          <b>Los gewählt</b>
+          <div class="sub" id="s3t">–</div>
+          <div class="knoepfe"><button id="zuSitzungen">Los wählen …</button></div></div></div>
+      </div>
+      <div class="startblock" id="s4">
+        <div class="nhzeile" title="Wird der nächsten gültigen Patrone zugeordnet und danach hochgezählt (z. B. 07 → 08). Leer = keine Hülsennummern.">
+          <label for="naechsteHuelse">Nächste Hülse Nr.</label><input type="text" id="naechsteHuelse" maxlength="12" placeholder="leer = aus"></div>
+        <button class="primaer start sendet" id="start" disabled>START</button>
+        <div id="s4t">–</div>
+        <button class="stopp" data-c="x" title="Taste Esc">STOPP</button>
+      </div>
+    </div>
+    <div class="karte ladkurz">
+      <div class="plotkopf"><div class="titel">Ladedaten</div><a href="#bLadedaten">Bearbeiten</a></div>
+      <dl id="ladKurz"><dt>–</dt><dd></dd></dl>
+    </div>
+  </aside>
+</div>
 
 <div class="pgrid" id="bPressung">
+  <div class="karte" id="bPressungen"><div class="titel">Patronen</div><div class="scroll"><table id="tab"></table></div></div>
   <div class="karte">
-    <div class="plotkopf"><div class="titel" id="detTitel">Pressung</div><div class="sub" id="detSub"></div></div>
-    <dl class="details" id="details"><dt>Noch keine Pressung ausgewählt.</dt><dd></dd></dl>
+    <div class="plotkopf"><div class="titel" id="detTitel">Patrone</div><div class="sub" id="detSub"></div></div>
+    <dl class="details" id="details"><dt>Noch keine Patrone ausgewählt.</dt><dd></dd></dl>
   </div>
-  <div class="karte" id="bPressungen"><div class="titel">Pressungen</div><div class="scroll"><table id="tab"></table></div></div>
+</div>
+</section>
+
+<!-- ======================= Auswertung ======================= -->
+<section class="seite" id="seiteAuswertung" data-seite="auswertung">
+<div class="seitenkopf">
+  <div><div class="sub" id="auswSub"></div><h1 id="auswTitel">Auswertung</h1><div class="mono" id="auswLad"></div></div>
+  <div class="knoepfe" style="margin:0"><button id="awCsv">Auswertung als CSV</button></div>
 </div>
 
 <div class="pgrid2" id="bSortierung">
@@ -290,7 +264,7 @@ td.unters{color:var(--warn)}
     <div class="plotkopf"><div class="titel">Sortierung</div><div class="sub zstand"></div></div>
     <div class="awgitter">
       <label for="soKw">Sortieren nach</label><select id="soKw"></select>
-      <label for="soModus">Bezug</label><select id="soModus"><option value="rel">Median der Sitzung</option><option value="abs">fester Sollwert</option></select>
+      <label for="soModus">Bezug</label><select id="soModus"><option value="rel">Median des Loses</option><option value="abs">fester Sollwert</option></select>
       <label for="soSoll">Sollwert [<span id="soEinh">N</span>]</label><input type="number" id="soSoll" step="any">
       <label for="soA">Klasse A: Abweichung bis ± [%]</label><input type="number" id="soA" min="0" max="50" step="0.1">
       <label for="soB">Klasse B: Abweichung bis ± [%]</label><input type="number" id="soB" min="0" max="50" step="0.1">
@@ -298,7 +272,7 @@ td.unters{color:var(--warn)}
     </div>
     <div class="sub" id="soInfo"></div>
     <div class="klzahl" id="soZahl"></div>
-    <div class="sub">Die Grenzen gelten für die ganze Sitzung und werden auf dem Pico gespeichert. Rissverdacht zählt immer als Ausschuss.</div>
+    <div class="sub">Die Grenzen gelten für das ganze Los und werden auf dem Pico gespeichert. Rissverdacht zählt immer als Ausschuss.</div>
   </div>
   <div class="karte">
     <div class="plotkopf"><div class="titel">Verteilung</div><div class="sub" id="histSub"></div></div>
@@ -306,149 +280,186 @@ td.unters{color:var(--warn)}
   </div>
 </div>
 
-<div class="pgrid3" id="bTrend">
-  <div class="karte">
-    <div class="plotkopf"><div class="titel">Trend über die Pressungen</div>
-      <label>Kennwert <select id="trendWert"></select></label></div>
-    <div class="sub" id="trendSub">Mittelwert (Linie) und ±3σ (gestrichelt) der gültigen Pressungen · Klick: Pressung auswählen</div>
-    <canvas id="trend"></canvas>
-  </div>
-  <div class="karte einr">
-    <div class="titel">Auswertung</div>
-    <div class="awgitter">
-      <label>Plateau von [% der Fügetiefe]</label><input type="number" id="awVon" min="0" max="95" step="5">
-      <label>Plateau bis [% der Fügetiefe]</label><input type="number" id="awBis" min="5" max="100" step="5">
-      <label>Anschlag ausschließen [mm vor Endpunkt]</label><input type="number" id="awEnde" min="0" max="5" step="0.05">
-      <label>Wegfenster [mm ab Kontakt, mit ; getrennt]</label><input type="text" id="awFenster">
-      <label>Rissverdacht ab Kraftabfall [%]</label><input type="number" id="awAbfall" min="0.5" max="50" step="0.5">
-      <label>… innerhalb von [mm]</label><input type="number" id="awStrecke" min="0.01" max="1" step="0.01">
-      <label title="Kompression (z. B. gepresstes Pulver): die Kraft steigt nach dem Plateaufenster bis zum Ende um mehr als diesen Anteil über die verlängerte Plateau-Gerade">Kompression ab Anstieg über die Plateau-Gerade [%]</label><input type="number" id="awKomp" min="1" max="100" step="1">
-      <label title="Wie weit Rahmen, Matrize und Wägezelle je Newton nachgeben. Messen: ohne Werkstück gegen einen starren Block pressen, Nachgiebigkeit = 1000 / Plateau-Steigung [N/mm]. 0 = aus">Nachgiebigkeit Rahmen [µm/N] (0 = aus)</label><input type="number" id="awNachg" min="0" max="50" step="0.001">
-      <label for="ngAn" title="Vom Weg die Verformung von Rahmen, Spindel, Werkzeug und Wägezelle abziehen (Weg minus Durchbiegung bei der gemessenen Kraft) – Kurven und Wege zeigen dann nur das Werkstück">Nachgiebigkeit abziehen</label><input type="checkbox" id="ngAn">
-    </div>
-    <div class="sub" id="ngInfo"></div>
-    <div class="knoepfe"><button id="awStandard">Standardwerte</button><button class="primaer" id="awCsv">Auswertung als CSV</button>
-      <button id="ngLaden" title="CSV der Steifigkeitsprüfung (Messseite, Antrieb → Steifigkeit prüfen …) laden">Steifigkeits-CSV laden …</button>
-      <input type="file" id="ngDatei" accept=".csv,text/csv" hidden></div>
-    <div class="sub">Fügetiefe = Kontakt bis Endpunkt minus Anschlag. Die Einstellungen gelten für alle Pressungen und werden in
-      diesem Browser gespeichert.</div>
-  </div>
-</div>
-
-<div class="karte" id="bStatistik"><div class="titel">Sitzungsstatistik</div><div class="sub" id="statSub"></div><div class="scroll" id="stat"></div></div>
-
 <div class="pgrid2" id="bSerien">
   <div class="karte">
-    <div class="plotkopf"><div class="titel">Serien</div>
-      <label>Patronen je Serie <input type="number" id="serieN" min="2" max="100" step="1" style="width:70px"></label></div>
-    <div class="sub">Kennwert der Sortierung je Serie (z. B. 10 oder 20 Schuss eines Durchgangs), mit v0, sobald Geschwindigkeiten eingetragen sind.</div>
-    <div class="scroll" id="serien"></div>
-  </div>
-  <div class="karte">
-    <div class="plotkopf"><div class="titel">Kennwert und Mündungsgeschwindigkeit</div>
+    <div class="plotkopf"><div class="titel">Lohnt das Sortieren?</div>
       <label>Kennwert <select id="korrWert"></select></label></div>
     <div class="leiste"><label>v0 in <select id="vEinheit"><option value="m/s">m/s</option><option value="fps">fps</option></select></label>
-      <button id="chronoOeffnen" title="CSV-Datei eines Chronographen einlesen und die Schüsse den Pressungen zuordnen">Chronograph importieren …</button></div>
+      <button id="chronoOeffnen" title="CSV-Datei eines Chronographen einlesen und die Schüsse den Patronen zuordnen">Chronograph importieren …</button></div>
     <div class="sub" id="korrSub"></div>
     <canvas id="korr"></canvas>
   </div>
+  <div class="karte">
+    <div class="plotkopf"><div class="titel">Serien</div>
+      <label>Patronen je Serie <input type="number" id="serieN" min="2" max="100" step="1" style="width:76px"></label></div>
+    <div class="sub">Sortierwert je Serie (z. B. 10 oder 20 Schuss eines Durchgangs), mit v0, sobald Geschwindigkeiten eingetragen sind.</div>
+    <div class="scroll" id="serien"></div>
+  </div>
 </div>
 
-<div class="abschnitt">Verwaltung</div>
+<div class="karte" id="bTrend">
+  <div class="plotkopf"><div class="titel">Trend über die Patronen</div>
+    <label>Kennwert <select id="trendWert"></select></label></div>
+  <div class="sub" id="trendSub">Mittelwert (Linie) und ±3σ (gestrichelt) der gültigen Patronen · Klick: Patrone auswählen</div>
+  <canvas id="trend"></canvas>
+</div>
+
+<div class="karte" id="bStatistik"><div class="titel">Statistik des Loses</div><div class="sub" id="statSub"></div><div class="scroll" id="stat"></div></div>
 
 <div class="karte" id="bLadedaten">
-  <div class="plotkopf"><div class="titel">Ladedaten der Sitzung</div><div class="sub zstand"></div></div>
-  <div class="sub">Gehören zur aktiven Sitzung, werden auf dem Pico gespeichert und stehen im JSON-Export und in „Auswertung als CSV“.</div>
+  <div class="plotkopf"><div class="titel">Ladedaten des Loses</div><div class="sub zstand"></div></div>
+  <div class="sub">Gehören zum aktiven Los, werden auf dem Pico gespeichert und stehen im JSON-Export und in „Auswertung als CSV“.</div>
   <div class="sub warn" id="ladWarn"></div>
   <div class="ladgitter" id="ladGitter"></div>
 </div>
 
-<div class="karte" id="sitzungen">
-  <div class="plotkopf"><div class="titel">Sitzungen</div><div class="sub" id="speicher"></div></div>
-  <div class="balken"><div id="speicherBalken" style="width:0"></div></div>
-  <div class="form">
-    <input type="text" id="neuName" maxlength="47" placeholder="Name der neuen Sitzung, z. B. Charge 2026-11-14 / Werkzeug A">
-    <input type="text" id="neuNotiz" maxlength="95" placeholder="Notiz (optional)">
-    <button class="primaer sendet" id="neu">Neue Sitzung anlegen</button>
-    <button class="sendet" id="schliessen">Aktive Sitzung schließen</button>
-  </div>
-  <div class="scroll"><table id="liste"></table></div>
-</div>
-
 <div class="karte" id="bVergleich">
-  <div class="plotkopf"><div class="titel">Sitzungen vergleichen</div><div class="sub" id="vglSub"></div></div>
-  <div class="form"><label>Aktive Sitzung vergleichen mit <select id="vglSitz"></select></label><button id="vglLaden">Laden</button></div>
-  <div class="pgrid2" style="margin-top:10px">
+  <div class="plotkopf"><div class="titel">Lose vergleichen</div><div class="sub" id="vglSub"></div></div>
+  <div class="form"><label>Aktives Los vergleichen mit <select id="vglSitz"></select></label><button id="vglLaden">Laden</button></div>
+  <div class="pgrid2" style="margin-top:12px">
     <div><canvas id="vgl"></canvas><div class="sub legende" id="vglLeg"></div></div>
     <div class="scroll" id="vglTab"></div>
   </div>
   <div class="scroll" id="vglLad"></div>
 </div>
 
-<div class="pgrid2 einr" id="bParameter">
-  <div class="karte">
-    <div class="titel">Pressparameter</div>
-    <div class="pgruppen">
-      <div class="pgr"><div class="grp">Weg über dem Endpunkt</div>
-        <div class="pfeld">
-          <label for="pAnfahrt" title="Ab so vielen mm über dem Werkzeug-Endpunkt wird mit Pressgeschwindigkeit gepresst – etwas höher als die Oberkante des Werkstücks wählen">Pressen ab</label>
-          <input type="number" id="pAnfahrt" min="0" max="45" step="0.1"><span>mm</span>
-          <label for="pKalRueck" title="Nach dem Hub-Kalibrieren so weit über den Werkzeug-Endpunkt zurückfahren – dort liegt dann die Startposition der Pressungen (höchstens der nutzbare Hub). 0 = zurück zur Position vor dem Kalibrieren">Rückstellweg nach Kalibrieren</label>
-          <input type="number" id="pKalRueck" min="0" max="45" step="0.5"><span>mm</span>
-        </div></div>
-      <div class="pgr"><div class="grp">Geschwindigkeit</div>
-        <div class="pfeld">
-          <label for="pVanfahrt" title="Von der Startposition bis „Pressen ab“">Anfahrt</label>
-          <input type="number" id="pVanfahrt" min="0.1" max="50" step="0.1"><span>mm/s</span>
-          <label for="pVpress" title="Von „Pressen ab“ bis zum kalibrierten Endpunkt (Aufzeichnung)">Pressen</label>
-          <input type="number" id="pVpress" min="0.01" max="20" step="0.01"><span>mm/s</span>
-          <label for="pVrueck" title="Nach dem Pressen zurück zur Startposition">Rückfahrt</label>
-          <input type="number" id="pVrueck" min="0.1" max="50" step="0.1"><span>mm/s</span>
-        </div></div>
-      <div class="pgr"><div class="grp">Kraft und Zeit</div>
-        <div class="pfeld">
-          <label for="pKontakt" title="Laständerung, ab der beim Kalibrieren und Pressen ein Kontakt erkannt wird">Kontakt ab</label>
-          <input type="number" id="pKontakt" min="0" step="any"><span class="fe">N</span>
-          <label for="pFmax" title="Bei dieser Kraft hält der Motor sofort an (Pressung, Kalibrierung, Fahrt). Höchstens Nennlast.">Maximalkraft</label>
-          <input type="number" id="pFmax" min="0" step="any"><span class="fe">N</span>
-          <label for="pHalt" title="So lange bleibt der Presskopf am Endpunkt stehen (wird mit aufgezeichnet)">Haltezeit</label>
-          <input type="number" id="pHalt" min="0" max="60000" step="100"><span>ms</span>
-        </div></div>
-    </div>
-    <div class="knoepfe"><button class="primaer sendet" id="pSetzen" disabled title="Geänderte Werte an den Pico senden (Taste Enter)">Übernehmen</button>
-      <button id="pVerwerfen" disabled title="Geänderte Werte zurücksetzen">Verwerfen</button>
-      <button class="sendet" id="pSpeichern" title="Geänderte Werte übernehmen und alle Einstellungen dauerhaft speichern (Befehl s)">Im Flash speichern</button></div>
-    <div class="sub" id="pInfo">&nbsp;</div>
+<div class="karte" id="sitzungen">
+  <div class="plotkopf"><div class="titel">Lose</div><div class="sub" id="speicher"></div></div>
+  <div class="balken"><div id="speicherBalken" style="width:0"></div></div>
+  <div class="form">
+    <input type="text" id="neuName" maxlength="47" placeholder="Name des neuen Loses, z. B. .308 Win 175 gr / 2026-11-26">
+    <input type="text" id="neuNotiz" maxlength="95" placeholder="Notiz (optional)">
+    <button class="primaer sendet" id="neu">Neues Los anlegen</button>
+    <button class="sendet" id="schliessen">Aktives Los schließen</button>
   </div>
-  <div class="karte">
-    <div class="titel">Protokoll</div>
-    <pre id="log"></pre>
-    <div style="display:flex;gap:6px;margin-top:8px">
-      <input type="text" id="befehl" style="flex:1;min-width:0" placeholder="Befehl, z. B. mp · sit · pr">
-      <button id="senden">Senden</button>
-    </div>
+  <div class="scroll"><table id="liste"></table></div>
+</div>
+</section>
+
+<!-- ======================= Einstellungen ======================= -->
+<section class="seite" id="seiteEinstellungen" data-seite="einstellungen">
+<div class="seitenkopf"><h1>Einstellungen</h1></div>
+
+<div class="karte verweis" id="bWaage">
+  <div><div class="titel" style="margin:0">Waage &amp; Antrieb einrichten</div>
+    <p>Der Assistent führt durch Tara, Prüfgewicht, Hub-Kalibrierung, Rauschcheck und Speichern. Dort gibt es auch die Live-Waage,
+      den Tippbetrieb und die Steifigkeitsprüfung.</p></div>
+  <div class="knoepfe" style="margin:0"><a class="knopf" href="/geraet">Waage &amp; Antrieb</a><a class="knopf primaer" href="/geraet#assistent">Assistent starten</a></div>
+</div>
+
+<div class="karte" id="bParameter">
+  <div class="titel">Setzablauf</div>
+  <div class="pgruppen">
+    <div class="pgr"><div class="etikett">Weg über dem Endpunkt</div>
+      <div class="pfeld">
+        <label for="pAnfahrt" title="Ab so vielen mm über dem Endpunkt der Setzmatrize wird mit Setzgeschwindigkeit gefahren – knapp über der Geschossspitze wählen">Setzen ab</label>
+        <input type="number" id="pAnfahrt" min="0" max="45" step="0.1"><span>mm</span>
+        <label for="pKalRueck" title="Nach dem Hub-Kalibrieren so weit über den Endpunkt zurückfahren – dort liegt dann die Startposition (höchstens der nutzbare Hub). 0 = zurück zur Position vor dem Kalibrieren">Rückstellweg nach Kalibrieren</label>
+        <input type="number" id="pKalRueck" min="0" max="45" step="0.5"><span>mm</span>
+      </div></div>
+    <div class="pgr"><div class="etikett">Geschwindigkeit</div>
+      <div class="pfeld">
+        <label for="pVanfahrt" title="Von der Startposition bis „Setzen ab“">Eilgang zur Patrone</label>
+        <input type="number" id="pVanfahrt" min="0.1" max="50" step="0.1"><span>mm/s</span>
+        <label for="pVpress" title="Von „Setzen ab“ bis zum kalibrierten Endpunkt (Aufzeichnung)">Setzgeschwindigkeit</label>
+        <input type="number" id="pVpress" min="0.01" max="20" step="0.01"><span>mm/s</span>
+        <label for="pVrueck" title="Nach dem Setzen zurück zur Startposition">Rückfahrt</label>
+        <input type="number" id="pVrueck" min="0.1" max="50" step="0.1"><span>mm/s</span>
+      </div></div>
+    <div class="pgr"><div class="etikett">Kraft und Zeit</div>
+      <div class="pfeld">
+        <label for="pKontakt" title="Laständerung, ab der beim Kalibrieren und Setzen ein Kontakt erkannt wird">Kontakt ab</label>
+        <input type="number" id="pKontakt" min="0" step="any"><span class="fe">N</span>
+        <label for="pFmax" title="Bei dieser Kraft hält der Motor sofort an (Setzen, Kalibrierung, Fahrt). Höchstens Nennlast.">Maximalkraft</label>
+        <input type="number" id="pFmax" min="0" step="any"><span class="fe">N</span>
+        <label for="pHalt" title="So lange bleibt der Presskopf am Endpunkt stehen (wird mit aufgezeichnet)">Haltezeit</label>
+        <input type="number" id="pHalt" min="0" max="60000" step="100"><span>ms</span>
+      </div></div>
+  </div>
+  <div class="knoepfe"><button class="sendet" id="pSetzen" disabled title="Geänderte Werte an den Pico senden (Taste Enter)">Übernehmen</button>
+    <button id="pVerwerfen" disabled title="Geänderte Werte zurücksetzen">Verwerfen</button>
+    <button class="primaer sendet" id="pSpeichern" title="Geänderte Werte übernehmen und alle Einstellungen dauerhaft speichern (Befehl s)">Im Flash speichern</button></div>
+  <div class="sub" id="pInfo">&nbsp;</div>
+</div>
+
+<div class="raster2">
+<div class="karte" id="bAuswertung">
+  <div class="titel">Auswertung</div>
+  <div class="awgitter">
+    <label>Halsdruck-Fenster von [% der Setztiefe]</label><input type="number" id="awVon" min="0" max="95" step="5">
+    <label>Halsdruck-Fenster bis [% der Setztiefe]</label><input type="number" id="awBis" min="5" max="100" step="5">
+    <label>Anschlag ausschließen [mm vor Endpunkt]</label><input type="number" id="awEnde" min="0" max="5" step="0.05">
+    <label>Wegfenster [mm ab Kontakt, mit ; getrennt]</label><input type="text" id="awFenster" style="width:130px">
+    <label>Rissverdacht ab Kraftabfall [%]</label><input type="number" id="awAbfall" min="0.5" max="50" step="0.5">
+    <label>… innerhalb von [mm]</label><input type="number" id="awStrecke" min="0.01" max="1" step="0.01">
+    <label title="Pulverkompression: die Kraft steigt nach dem Halsdruck-Fenster bis zum Ende um mehr als diesen Anteil über die verlängerte Plateau-Gerade">Kompression ab Anstieg über die Plateau-Gerade [%]</label><input type="number" id="awKomp" min="1" max="100" step="1">
+    <label title="Wie weit Rahmen, Matrize und Wägezelle je Newton nachgeben. Messen: ohne Patrone gegen einen starren Block pressen, Nachgiebigkeit = 1000 / Plateau-Steigung [N/mm]. 0 = aus">Nachgiebigkeit Rahmen [µm/N] (0 = aus)</label><input type="number" id="awNachg" min="0" max="50" step="0.001">
+    <label for="ngAn" title="Vom Weg die Verformung von Rahmen, Spindel, Matrize und Wägezelle abziehen (Weg minus Durchbiegung bei der gemessenen Kraft) – Kurven und Wege zeigen dann nur die Patrone">Nachgiebigkeit abziehen</label><input type="checkbox" id="ngAn">
+  </div>
+  <div class="sub" id="ngInfo"></div>
+  <div class="knoepfe"><button id="awStandard">Standardwerte</button>
+    <button id="ngLaden" title="CSV der Steifigkeitsprüfung (Waage &amp; Antrieb → Steifigkeit prüfen …) laden">Steifigkeits-CSV laden …</button>
+    <input type="file" id="ngDatei" accept=".csv,text/csv" hidden></div>
+  <div class="sub">Setztiefe = Kontakt bis Endpunkt minus Anschlag. Die Einstellungen gelten für alle Patronen und werden in diesem Browser gespeichert.</div>
+</div>
+
+<div>
+<div class="karte" id="bDarstellung">
+  <div class="titel">Darstellung</div>
+  <div class="awgitter">
+    <label>Farbschema</label><div class="themawahl" id="themawahl"><button data-t="">System</button><button data-t="hell">Hell</button><button data-t="dunkel">Dunkel</button></div>
+    <label>Sprache</label><div class="sprachwahl"><button data-l="de">DE</button><button data-l="en">EN</button></div>
+    <label for="einheitE" title="Einheit der Kräfte in Setzkurve, Kennwerten, Trend und CSV-Export">Krafteinheit</label>
+    <div><select id="einheitE"><option value="N">N</option><option value="kg">kg</option><option value="lbs">lbs</option></select></div>
+  </div>
+  <div class="sub">Gilt für diesen Browser.</div>
+</div>
+
+<div class="karte" id="bSimulation">
+  <div class="titel">Simulation</div>
+  <div class="leiste">
+    <label title="Ohne Motor: die Kraft wird aus der Position berechnet"><input type="checkbox" id="sim"> Simulation ohne Motor</label>
+    <button id="simOeffnen" title="Geschwindigkeit, Weg, Kraft, Matrizenabstand der Simulation">Parameter …</button>
+  </div>
+  <div class="sub">Zum Üben ohne Motor. Gespeicherte Patronen werden als simuliert markiert; nach einem Neustart ist die Simulation aus.</div>
+</div>
+
+<div class="karte verweis">
+  <div><div class="titel" style="margin:0">WLAN</div><p>Netz, Passwort und Gerätename.</p></div>
+  <a class="knopf" href="/wlan">WLAN einstellen</a>
+</div>
+</div>
+</div>
+
+<div class="karte" id="bProtokoll">
+  <div class="titel">Protokoll</div>
+  <pre id="log"></pre>
+  <div style="display:flex;gap:8px;margin-top:10px">
+    <input type="text" id="befehl" style="flex:1;min-width:0" placeholder="Befehl, z. B. mp · sit · pr">
+    <button id="senden">Senden</button>
   </div>
 </div>
+</section>
+
 <dialog id="simDlg">
   <div class="titel">Simulation</div>
-  <div class="sub">Kraftmodell ohne Motor: virtuelles Werkzeug, je Pressung ein Werkstück mit zufälliger Spitzenkraft
-    zwischen „von“ und „bis“. Die Werte gelten bis zum Neustart des Pico; dieser Browser merkt sie sich und schickt sie
-    beim Einschalten der Simulation wieder.</div>
-  <div class="awgitter" style="margin-top:10px">
-    <label>Pressgeschwindigkeit [mm/s]</label><input type="number" id="sVpress" min="0.01" max="20" step="0.05">
-    <label>Werkzeugabstand (Hub bis zum Werkzeug) [mm]</label><input type="number" id="sWerkzeug" min="1" max="45" step="0.5">
-    <label>Fügeweg (Werkstückhöhe) [mm]</label><input type="number" id="sWeg" min="0.1" max="45" step="0.1">
+  <div class="sub">Kraftmodell ohne Motor: virtuelle Matrize, je Patrone eine zufällige Spitzenkraft zwischen „von“ und „bis“.
+    Die Werte gelten bis zum Neustart des Pico; dieser Browser merkt sie sich und schickt sie beim Einschalten der Simulation wieder.</div>
+  <div class="awgitter" style="margin-top:14px">
+    <label>Setzgeschwindigkeit [mm/s]</label><input type="number" id="sVpress" min="0.01" max="20" step="0.05">
+    <label>Matrizenabstand (Hub bis zur Matrize) [mm]</label><input type="number" id="sWerkzeug" min="1" max="45" step="0.5">
+    <label>Setzweg (Geschoss) [mm]</label><input type="number" id="sWeg" min="0.1" max="45" step="0.1">
     <label>Spitzenkraft von [kg]</label><input type="number" id="sFmin" min="0.1" max="50" step="0.5">
     <label>Spitzenkraft bis [kg]</label><input type="number" id="sFmax" min="0.1" max="50" step="0.5">
     <label>Rauschen ± [g]</label><input type="number" id="sRauschen" min="0" max="2000" step="5">
-    <label>Rissquote [% der Pressungen]</label><input type="number" id="sRiss" min="0" max="100" step="1">
-    <label>Einführspitze [% der Spitzenkraft]</label><input type="number" id="sSpitze" min="0" max="50" step="1">
+    <label>Rissquote [% der Patronen]</label><input type="number" id="sRiss" min="0" max="100" step="1">
+    <label>Losbrechspitze [% der Spitzenkraft]</label><input type="number" id="sSpitze" min="0" max="50" step="1">
   </div>
-  <div class="sub" id="simInfo" style="margin-top:8px"></div>
-  <div class="knoepfe" style="margin-top:10px"><button class="primaer" id="simSetzen">Übernehmen</button>
+  <div class="sub" id="simInfo" style="margin-top:10px"></div>
+  <div class="knoepfe"><button class="primaer" id="simSetzen">Übernehmen</button>
     <button id="simStandard">Standardwerte</button><button id="simZu">Schließen</button></div>
-  <div class="sub">Ein geänderter Werkzeugabstand setzt das virtuelle Werkzeug neu: danach Hub kalibrieren.
-    Anfahrpunkt und Haltezeit stehen unter „Pressparameter“.</div>
+  <div class="sub">Ein geänderter Matrizenabstand setzt die virtuelle Matrize neu: danach Hub kalibrieren.
+    „Setzen ab“ und Haltezeit stehen unter „Setzablauf“.</div>
 </dialog>
 <dialog id="achsDlg">
   <div class="titel">Achsen</div>
@@ -466,48 +477,48 @@ td.unters{color:var(--warn)}
     <select id="ayRaster"></select>
   </div>
   <div class="sub" id="achsInfo">&nbsp;</div>
-  <div class="knoepfe" style="margin-top:10px"><button id="achsAuto">Alles auf Auto</button>
+  <div class="knoepfe"><button id="achsAuto">Alles auf Auto</button>
     <button class="primaer" id="achsZu">Schließen</button></div>
-  <div class="sub">Der feste Wegbereich gilt je Wegbezug (ab Kontakt / ab Werkzeug-Endpunkt). Mausrad und Ziehen zoomen
+  <div class="sub">Der feste Wegbereich gilt je Wegbezug (ab Kontakt / ab Matrizen-Endpunkt). Mausrad und Ziehen zoomen
     weiterhin, ein Doppelklick kehrt zu diesen Einstellungen zurück.</div>
 </dialog>
 <dialog id="sitzDlg">
-  <div class="titel">Sitzung wählen</div>
-  <div class="sub">Jede Pressung wird sofort in der aktiven Sitzung gespeichert.</div>
+  <div class="titel">Los wählen</div>
+  <div class="sub">Jede Patrone wird sofort im aktiven Los gespeichert.</div>
   <div class="form">
-    <input type="text" id="dlgName" maxlength="47" placeholder="Name der neuen Sitzung">
+    <input type="text" id="dlgName" maxlength="47" placeholder="Name des neuen Loses">
     <input type="text" id="dlgNotiz" maxlength="95" placeholder="Notiz (optional)">
     <button class="primaer sendet" id="dlgNeu">Neu anlegen</button>
   </div>
-  <div class="sub" style="margin-top:12px">… oder eine vorhandene öffnen:</div>
+  <div class="sub" style="margin-top:14px">… oder ein vorhandenes öffnen:</div>
   <div class="sitzkurz" id="dlgListe"></div>
-  <div class="knoepfe"><button id="dlgAlle">Alle Sitzungen verwalten</button><button id="dlgZu">Schließen</button></div>
+  <div class="knoepfe"><button id="dlgAlle">Alle Lose verwalten</button><button id="dlgZu">Schließen</button></div>
 </dialog>
 <dialog id="chronoDlg">
   <div class="titel">Chronograph importieren</div>
   <div class="sub">CSV-Datei des Chronographen wählen (z. B. Garmin Xero, LabRadar) oder den Text einfügen. Die Schüsse
-    werden der Reihe nach den gültigen Pressungen zugeordnet – also in der Reihenfolge schießen, in der gepresst wurde.
-    Eine Zeile ohne Geschwindigkeit überspringt eine Pressung.</div>
+    werden der Reihe nach den gültigen Patronen zugeordnet – also in der Reihenfolge schießen, in der gesetzt wurde.
+    Eine Zeile ohne Geschwindigkeit überspringt eine Patrone.</div>
   <div class="form"><input type="file" id="chDatei" accept=".csv,.txt,text/csv,text/plain"></div>
   <textarea id="chText" rows="6" placeholder="… oder CSV-Text hier einfügen"></textarea>
-  <div class="awgitter" style="margin-top:8px">
+  <div class="awgitter" style="margin-top:10px">
     <label for="chSpalte">Spalte mit der Geschwindigkeit</label><select id="chSpalte"></select>
     <label for="chEinheit">Einheit in der Datei</label><select id="chEinheit"><option value="m/s">m/s</option><option value="fps">fps</option></select>
-    <label for="chAb">Erster Schuss gehört zu Pressung Nr.</label><input type="number" id="chAb" min="1" step="1">
+    <label for="chAb">Erster Schuss gehört zu Patrone Nr.</label><input type="number" id="chAb" min="1" step="1">
     <label for="chUeber">Vorhandene Werte überschreiben</label><input type="checkbox" id="chUeber" checked>
   </div>
   <div class="sub" id="chInfo">&nbsp;</div>
   <div class="knoepfe"><button class="primaer" id="chOk" disabled>Übernehmen</button><button id="chZu">Abbrechen</button></div>
 </dialog>
 <dialog id="umbDlg">
-  <div class="titel">Sitzung umbenennen</div>
-  <div class="awgitter" style="margin-top:6px">
+  <div class="titel">Los umbenennen</div>
+  <div class="awgitter" style="margin-top:10px">
     <label for="umbName">Name</label><input type="text" id="umbName" maxlength="47">
     <label for="umbNotiz">Notiz</label><input type="text" id="umbNotiz" maxlength="95">
   </div>
   <div class="knoepfe"><button class="primaer sendet" id="umbOk">Speichern</button><button id="umbZu">Abbrechen</button></div>
 </dialog>
-</main></div>
+</main>
 <div class="stoppleiste" id="stoppleiste" hidden><span id="stoppText">Antrieb fährt</span>
   <button class="stopp" data-c="x" title="Taste Esc">STOPP</button></div>
 <div class="meldungen" id="meldungen" role="status" aria-live="polite"></div>
@@ -607,7 +618,7 @@ async function zSenden(){
   clearTimeout(zTimer);
   if(!zSit||!zOffen)return;
   const sit=zSit,text=JSON.stringify(Z),bytes=new TextEncoder().encode(text).length;
-  if(bytes>ZUSATZ_MAX){meldung(T("Zusatzdaten zu groß ({0} Byte, höchstens {1}) – Bemerkungen kürzen oder eine neue Sitzung anlegen.",bytes,ZUSATZ_MAX),"fehler");return;}
+  if(bytes>ZUSATZ_MAX){meldung(T("Zusatzdaten zu groß ({0} Byte, höchstens {1}) – Bemerkungen kürzen oder ein neues Los anlegen.",bytes,ZUSATZ_MAX),"fehler");return;}
   if(S&&(S.bes||S.pr.lauf)){zTimer=setTimeout(zSenden,1500);return;}   // der Pico speichert nur im Stillstand
   try{
     const r=await fetch("/sitzung/zusatz?id="+sit,{method:"POST",headers:{"X-Waegezelle":"1","Content-Type":"text/plain;charset=utf-8"},body:text});
@@ -624,7 +635,7 @@ function zStand(){
 // Ladedaten: [Schlüssel, Beschriftung, Typ, Platzhalter]
 function ladFelder(){return [
   ["kaliber",T("Kaliber"),"text",T("z. B. 6.5x47 Lapua")],["geschoss",T("Geschoss"),"text",T("Hersteller, Gewicht, Typ")],
-  ["gLos",T("Geschoss-Los"),"text",""],["huelse",T("Hülse"),"text",T("Hersteller")],["hLos",T("Hülsen-Los"),"text",""],
+  ["gLos",T("Geschoss-Charge"),"text",""],["huelse",T("Hülse"),"text",T("Hersteller")],["hLos",T("Hülsen-Charge"),"text",""],
   ["brennungen",T("Anzahl Brennungen"),"number",""],["gegluet",T("Geglüht seit dem letzten Schuss"),"janein",""],
   ["buchse",T("Halsbuchse / Expanderdorn"),"text",T("z. B. .289")],["matrize",T("Setzmatrize"),"text",""],
   ["cbto",T("CBTO Soll [mm]"),"text",""],["pulver",T("Pulver"),"text",""],["ladung",T("Ladung"),"text",T("z. B. 38,5 gr")],
@@ -645,7 +656,7 @@ function ladAufbauen(){
 }
 function ladZeigen(){
   for(const [k] of ladFelder()){const el=$("lad_"+k);if(!el)continue;if(document.activeElement!==el)el.value=Z.lad[k]||"";el.disabled=!zSit;}
-  $("ladWarn").textContent=zSit?"":T("Keine Sitzung aktiv – Ladedaten gehören zu einer Sitzung.");
+  $("ladWarn").textContent=zSit?"":T("Kein Los aktiv – Ladedaten gehören zu einem Los.");
 }
 // Nächste Hülsennummer: wird der nächsten gültigen Pressung zugeordnet und hochgezählt
 function huelseWeiter(h){const m=/^(.*?)(\d+)(\D*)$/.exec(h);return m?m[1]+String(+m[2]+1).padStart(m[2].length,"0")+m[3]:h;}
@@ -731,7 +742,7 @@ function liveKurve(){
 function ngZeigen(){
   $("ngAn").checked=!!(NG&&NG.an);$("ngAn").disabled=!NGT;
   let h;
-  if(!NGT)h=T("Keine Steifigkeitsmessung in diesem Browser – auf der Messseite „Steifigkeit prüfen …“ ausführen und „Für die Pressseite übernehmen“ wählen, oder die CSV hier laden.");
+  if(!NGT)h=T("Keine Steifigkeitsmessung in diesem Browser – unter Waage & Antrieb „Steifigkeit prüfen …“ ausführen und „Für die Setzseite übernehmen“ wählen, oder die CSV hier laden.");
   else{
     const dz=NGT.fmax;
     h=T("Steifigkeitsmessung {0}: bis {1}, Durchbiegung {2} mm bei der Höchstkraft (≈ {3} {4}/mm), darüber verlängert.",
@@ -802,9 +813,9 @@ async function befehl(c){
 async function aktion(o){
   rmBis=Date.now()+3500;
   try{const r=await fetch("/sitzung",{method:"POST",headers:{"X-Waegezelle":"1"},body:new URLSearchParams(o)});const j=await r.json();listeLaden();
-    if(j.ok!==1)meldung(T("Sitzung: Aktion nicht ausgeführt – Grund im Protokoll"),"warn");
+    if(j.ok!==1)meldung(T("Los: Aktion nicht ausgeführt – Grund im Protokoll"),"warn");
     return j.ok===1;}
-  catch(e){meldung(T("Sitzung: keine Verbindung zum Pico"),"fehler");return false;}
+  catch(e){meldung(T("Los: keine Verbindung zum Pico"),"fehler");return false;}
 }
 document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>befehl(b.dataset.c));
 $("start").onclick=()=>befehl("pr");
@@ -817,8 +828,12 @@ function senden(){const t=$("befehl").value.trim();if(t){befehl(t);$("befehl").v
 $("zuSitzungen").onclick=sitzDialog;
 $("zeige").onchange=$("abbr").onchange=$("nurKontakt").onchange=()=>{ansicht=null;neuZeichnen=true;};
 $("xmodus").onchange=()=>{lsSchreiben("wz_xmodus",$("xmodus").value);ansicht=null;neuZeichnen=true;if(typeof achsenSpeichern==="function")achsenSpeichern();};
+// Zwei Auswahlfelder (Werkzeugleiste der Setzkurve und Einstellungen → Darstellung), beide zeigen denselben Wert
+$("einheitE").value=E.n;
+$("einheitE").onchange=()=>{$("einheit").value=$("einheitE").value;$("einheit").onchange();};
 $("einheit").onchange=()=>{
   E=EINHEITEN[$("einheit").value]||EINHEITEN.N;
+  $("einheitE").value=E.n;
   lsSchreiben("wz_einheit2",$("einheit").value);
   achsenEinheit();
   ansicht=null;
@@ -1013,12 +1028,12 @@ function herunterladen(text,name){
 }
 async function rohCsv(p){
   const r=await dbHolen("roh",rohSchluessel(sitId,p.k.nr));
-  if(!r){logText(T("# Browser: keine Rohdaten für Pressung {0} gefunden",p.k.nr)+"\n");return;}
+  if(!r){logText(T("# Browser: keine Rohdaten für Patrone {0} gefunden",p.k.nr)+"\n");return;}
   const d=rohDekodieren(r),z=csvZ,sp=csvSep(),halten=T("Halten"),druecken=T("Drücken");
-  const zeilen=[csvZeile([T("Sitzung"),sitId,sitName]),csvZeile([T("Pressung"),p.k.nr]),csvZeile([T("Datenrate [SPS]"),z(r.sps,0)]),
+  const zeilen=[csvZeile([T("Los"),sitId,sitName]),csvZeile([T("Patrone"),p.k.nr]),csvZeile([T("Datenrate [SPS]"),z(r.sps,0)]),
     csvZeile([T("Schritte/mm"),z(r.spmm,3)]),"",csvZeile([T("Zeit [s]"),T("Weg [mm]"),T("Kraft [{0}]",E.n),T("Phase")])];
   for(let i=0;i<r.n;i++)zeilen.push(z(d.t[i],6)+sp+z(d.schritt[i]/r.spmm,5)+sp+z(d.F[i]*E.f,E.d+2)+sp+(d.halt[i]?halten:druecken));
-  herunterladen(zeilen.join("\r\n"),T("sitzung")+"_"+String(sitId).padStart(4,"0")+"_"+T("pressung")+"_"+String(p.k.nr).padStart(4,"0")+"_"+T("roh")+".csv");
+  herunterladen(zeilen.join("\r\n"),T("los")+"_"+String(sitId).padStart(4,"0")+"_"+T("patrone")+"_"+String(p.k.nr).padStart(4,"0")+"_"+T("roh")+".csv");
 }
 
 // ---------- Auswertung einer Pressung (Kräfte in N, Wege in mm ab Kontakt) ----------
@@ -1135,49 +1150,49 @@ function allesAuswerten(){
 // Typ "F" = Kraft, "F/mm" = Kraft je mm (beide in der gewählten Einheit); d = Stellen (bei F zusätzlich zu E.d)
 function kennListe(){
   const l=[
-    ["pmittel",T("Mittlere Kraft im Plateau"),"F",0,p=>p.a.pmittel],
-    ["fuege",T("Fügekraft (ohne Anschlag)"),"F",0,p=>p.a.fuegeN],
-    ["spitze",T("Einführspitze"),"F",0,p=>p.a.spitzeN],
+    ["pmittel",T("Halsdruck Ø (Plateau)"),"F",0,p=>p.a.pmittel],
+    ["fuege",T("Setzkraft max. (ohne Anschlag)"),"F",0,p=>p.a.fuegeN],
+    ["spitze",T("Losbrechkraft"),"F",0,p=>p.a.spitzeN],
     ["steigung",T("Plateau-Steigung"),"F/mm",0,p=>p.a.steigung],
     ["achse",T("Plateau-Achsenabschnitt"),"F",0,p=>p.a.achse],
     ["laufruhe",T("Laufruhe (σ um die Gerade)"),"F",1,p=>p.a.laufruhe],
     ["abfall",T("Größter Kraftabfall"),"%",1,p=>p.a.abfallPct],
     ["parbeit",T("Arbeit im Plateaufenster"),"J",3,p=>p.a.parbeit],
-    ["komp",T("Kompressionskraft"),"F",0,p=>p.a.kompN],
+    ["komp",T("Pulverkompression"),"F",0,p=>p.a.kompN],
     ["kompMm",T("Beginn der Kompression"),"mm",3,p=>p.a.kompMm]];
   fensterListe().forEach((x,i)=>l.push(["f"+i,T("Kraft bei {0} mm",fmt(x,2)),"F",0,p=>p.a.fenster?p.a.fenster[i]:NaN]));
   l.push(["fend",T("Endkraft (am Anschlag)"),"F",0,p=>p.k.fendN],
     ["relax",T("Kraftabbau beim Halten"),"%",1,p=>p.k.haltMs&&p.k.fendN>0?100*(p.k.fendN-p.k.fhaltN)/p.k.fendN:NaN],
     ["kontakt",T("Kontaktposition"),"mm",3,p=>p.k.kontaktMm],
-    ["tiefe",T("Presstiefe"),"mm",3,p=>p.k.tiefeMm]);
+    ["tiefe",T("Setztiefe"),"mm",3,p=>p.k.tiefeMm]);
   if(AW.nachg>0)l.push(["biegung",T("Durchbiegung am Ende"),"mm",3,p=>AW.nachg*p.k.fendN/1000],
-    ["tiefeKorr",T("Presstiefe korrigiert"),"mm",3,p=>p.k.tiefeMm-AW.nachg*p.k.fendN/1000]);
+    ["tiefeKorr",T("Setztiefe korrigiert"),"mm",3,p=>p.k.tiefeMm-AW.nachg*p.k.fendN/1000]);
   const ve=Z.ve;
-  l.push(["arbeit",T("Pressarbeit gesamt"),"J",3,p=>p.k.arbeitJ],
-    ["zeit",T("Presszeit"),"s",2,p=>p.k.presszeitS],
+  l.push(["arbeit",T("Setzarbeit gesamt"),"J",3,p=>p.k.arbeitJ],
+    ["zeit",T("Setzzeit"),"s",2,p=>p.k.presszeitS],
     ["v0",T("Mündungsgeschwindigkeit v0"),ve,1,p=>{const v=zp(p.k.nr).v;return endlich(v)?(ve==="fps"?v*FPS_PRO_MS:v):NaN;}],
     ["cbto",T("CBTO gemessen"),"mm",3,p=>zp(p.k.nr).c]);
   return l;
 }
 // Erklärungen der Kennwerte (title, erscheint beim Darüberfahren)
 const TIPP={
-  pmittel:"Mittelwert der Kraft im Plateaufenster – beim Geschosssetzen das beste Maß für den Halsdruck (Kraft im Hals ohne Einführen und Kompression)",
+  pmittel:"Mittelwert der Kraft im Halsdruck-Fenster – das beste Maß für den Halsdruck (Kraft im Hals ohne Losbrechen und Kompression)",
   fuege:"Höchste Kraft ab Kontakt bis vor den Anschlag – die eigentliche Einpresskraft",
-  spitze:"Erstes deutliches Kraftmaximum beim Einführen (in den ersten 40 % der Fügetiefe) – beim Geschosssetzen die Losbrechkraft; steigt, wenn kalibrierte Hülsen lange liegen",
-  komp:"Kraft am Ende der Fügetiefe über der verlängerten Plateau-Geraden – z. B. gepresstes Pulver; 0 = keine Kompression erkannt",
+  spitze:"Erstes deutliches Kraftmaximum, wenn das Geschoss im Hals losbricht (in den ersten 40 % der Setztiefe) – steigt, wenn kalibrierte Hülsen lange liegen",
+  komp:"Kraft am Ende der Setztiefe über der verlängerten Plateau-Geraden – gepresstes Pulver; 0 = keine Kompression erkannt",
   kompMm:"Weg ab Kontakt, ab dem die Kraft über die verlängerte Plateau-Gerade steigt",
   relax:"Wie viel Kraft während der Haltezeit nachlässt (Endkraft zu Kraft nach Haltezeit)",
-  biegung:"Nachgiebigkeit × Endkraft: so viel weniger tief ist das Werkzeug tatsächlich gefahren",
-  tiefeKorr:"Presstiefe minus Durchbiegung am Ende",
+  biegung:"Nachgiebigkeit × Endkraft: so viel weniger tief ist die Matrize tatsächlich gefahren",
+  tiefeKorr:"Setztiefe minus Durchbiegung am Ende",
   v0:"Mündungsgeschwindigkeit, eingetragen oder aus dem Chronograph-Import",
   cbto:"Nach dem Setzen gemessene Länge Hülsenboden bis Ogive (eingetragen)",
   steigung:"Steigung der Ausgleichsgeraden im Plateaufenster: wie stark die Kraft mit dem Weg zunimmt",
   achse:"Kraft der Plateau-Geraden beim Kontakt (Weg 0)",
-  laufruhe:"Streuung der Kraft um die Plateau-Gerade – klein = gleichmäßiges Fügen, groß = Ruckeln oder Fressen",
+  laufruhe:"Streuung der Kraft um die Plateau-Gerade – klein = gleichmäßiges Setzen, groß = Ruckeln oder Fressen",
   abfall:"Größter Kraftrückgang innerhalb der eingestellten Strecke – ab dem eingestellten Prozentwert Rissverdacht",
   parbeit:"Fläche unter der Kurve im Plateaufenster",
   fend:"Kraft am Ende des Pressens (am Anschlag)",
-  kontakt:"Weg, bei dem das Werkstück berührt wurde (0 = Werkzeug-Endpunkt)",
+  kontakt:"Weg, bei dem die Patrone berührt wurde (0 = Matrizen-Endpunkt)",
   tiefe:"Weg vom Kontakt bis zum Ende des Pressens",
   arbeit:"Fläche unter der ganzen Kurve ab Kontakt",
   zeit:"Dauer des Pressens ohne Eilgang und Rückfahrt",
@@ -1244,8 +1259,8 @@ function sortZeigen(){
   for(const id of ["soKw","soModus","soA","soB"])$(id).disabled=!zSit;
   $("soSoll").disabled=!zSit||so.modus!=="abs";
   const si=SI,d=kstellen(m),u=keinheit(m[2]),fv=v=>fmt(v*f,d);
-  $("soInfo").innerHTML=!zSit?T("Keine Sitzung aktiv."):!si.ok?(so.modus==="abs"?T("Sollwert eingeben."):T("Bezug Median: ab 3 gültigen Pressungen.")):
-    T("Bezug {0} {1}",fv(si.ref),u)+(so.modus==="rel"?" ("+T("Median aus {0} Pressungen",si.n)+")":"")+'<br>'+
+  $("soInfo").innerHTML=!zSit?T("Kein Los aktiv."):!si.ok?(so.modus==="abs"?T("Sollwert eingeben."):T("Bezug Median: ab 3 gültigen Patronen.")):
+    T("Bezug {0} {1}",fv(si.ref),u)+(so.modus==="rel"?" ("+T("Median aus {0} Patronen",si.n)+")":"")+'<br>'+
     klChip("A")+' '+fv(si.aLo)+" … "+fv(si.aHi)+" · "+klChip("B")+' '+fv(si.bLo)+" … "+fv(si.bHi)+" "+u+" · "+T("außerhalb: Ausschuss");
   const c=klZaehlen();
   $("soZahl").innerHTML=si.ok?klChip("A")+' '+c.A+' · '+klChip("B")+' '+c.B+' · '+klChip("C")+' '+c.C:"";
@@ -1267,7 +1282,7 @@ function urteilZeigen(){
   const k=klasse(p),m=SI.m;
   $("urtKl").className="kl "+(p.k.status?"C":k);
   $("urtKl").textContent=p.k.status?"!":k==="C"?"✕":k||"–";
-  let t='<b>'+T("Pressung {0}",nr)+'</b>';
+  let t='<b>'+T("Patrone {0}",nr)+'</b>';
   if(zp(nr).h)t+=' · '+T("Hülse {0}",esc(zp(nr).h));
   if(p.k.status)t+=' · <span class="warn">'+T(STATUS[p.k.status]||"?")+'</span>';
   else{
@@ -1279,7 +1294,7 @@ function urteilZeigen(){
   }
   $("urtText").innerHTML=t;
   const gueltig=[...pressen.values()].filter(q=>q.k.status===0).length,los=+Z.lad.los,c=klZaehlen();
-  $("urtLos").innerHTML=(los>0?T("Los: {0} von {1}",gueltig,los):T("{0} gültige Pressungen",gueltig))+
+  $("urtLos").innerHTML=(los>0?T("Los: {0} von {1}",gueltig,los):T("{0} gültige Patronen",gueltig))+
     (SI.ok?' · A '+c.A+' · B '+c.B+' · '+T("Ausschuss")+' '+c.C:'');
   el.hidden=false;
 }
@@ -1288,7 +1303,7 @@ let aktTimer=null;
 function spaeterAktualisieren(){clearTimeout(aktTimer);aktTimer=setTimeout(anzeigenAktualisieren,150);}
 function anzeigenAktualisieren(){
   clearTimeout(aktTimer);sortBerechnen();
-  for(const f of [tabelle,statistik,details,sortZeigen,urteilZeigen,serienZeigen,korrZeigen,vergleichZeigen])
+  for(const f of [tabelle,statistik,details,sortZeigen,urteilZeigen,serienZeigen,korrZeigen,vergleichZeigen,ladKurzZeigen])
     try{f();}catch(e){console.error(e);}                    // ein Fehler in einem Teil darf die anderen nicht blockieren
   neuZeichnen=true;
 }
@@ -1336,16 +1351,14 @@ function verarbeiten(d){
 }
 function statusZeigen(){
   const el=$("status");
-  if(!online||!S){el.innerHTML='<span class="chip warn"><span class="punkt aus"></span>'+T("keine Verbindung")+'</span>';
+  $("losName").textContent=sitName||T("kein Los");
+  if(!online||!S){el.innerHTML='<span class="chip fehler"><span class="punkt aus"></span>'+T("keine Verbindung")+'</span>';
     $("lvKraft").textContent="–";$("lvZust").textContent=T("keine Verbindung");$("lvPos").textContent="–";return;}
   $("lvKraft").innerHTML=fmt(kr(S.kraft),E.d+1)+'<i>'+E.n+'</i>';
-  $("lvZust").innerHTML=(S.alarm?'<span class="warn">ALARM</span> · ':'')+(S.sim?'<span class="warn">'+T("Simulation")+'</span> · ':'')+esc(TF(S.zust));
+  $("lvZust").innerHTML=(S.alarm?'<span class="warn">ALARM</span> · ':'')+(S.sim?'<span class="warn">'+T("Simulation")+'</span> · ':'')+'<b>'+esc(TF(S.zust))+'</b>';
   $("lvPos").textContent=S.pos!==null?fmt(S.pos,3):"–";
-  el.innerHTML='<span class="chip"><span class="punkt'+(S.ok?'':' aus')+'"></span>'+fmt(S.rate,0)+' SPS</span>'+
-    '<span class="chip">'+esc(TF(S.zust))+'</span>'+
-    (S.pos!==null?'<span class="chip">Pos. '+fmt(S.pos,3)+' mm</span>':'')+
-    '<span class="chip">'+fk(S.kraft)+'</span>'+(S.alarm?'<span class="chip warn">ALARM</span>':'')+
-    (S.sim?'<span class="chip warn">SIMULATION</span>':'');
+  el.innerHTML='<span class="chip '+(S.ok?'gut':'fehler')+'"><span class="punkt'+(S.ok?'':' aus')+'"></span>'+fmt(S.rate,0)+' SPS</span>'+
+    (S.alarm?'<span class="chip fehler">ALARM</span>':'')+(S.sim?'<span class="chip warn">'+T("Simulation")+'</span>':'');
 }
 function schritt(n,ok,text){$("s"+n).classList.toggle("ok",ok);$("s"+n+"t").innerHTML=text;}
 function ablaufZeigen(){
@@ -1353,15 +1366,30 @@ function ablaufZeigen(){
   const nahNull=Math.abs(d.kraft)<Math.max(0.5,d.par.kontakt*0.5);
   if(document.activeElement!==$("sim"))$("sim").checked=!!d.sim;
   schritt(1,d.ok&&(d.kal||d.sim)&&nahNull,!d.ok?'<span class="warn">'+T("ADC misst nicht")+'</span>':
-    !d.kal&&!d.sim?T('<span class="warn">Waage nicht kalibriert</span> – <a href="/#kalibrieren">jetzt kalibrieren</a> (Messseite)'):
-    T("Kraft jetzt: <b>{0}</b>",fk(d.kraft,1))+(nahNull?T(" – tariert"):T(" – mit Werkzeug „Tara“ drücken")));
-  schritt(2,!!d.end.akt,d.end.akt?T("Werkzeug-Kontakt {0} mm unter Start, Endpunkt +{1} mm bei {2}",fmt(d.end.tiefe,3),fmt(d.end.ende,4),
-    fk(d.end.kraft)):T("nach jedem Einschalten nötig – Werkzeug aufgelegt, Werkstück entnommen"));
+    !d.kal&&!d.sim?T('<span class="warn">Waage nicht kalibriert</span> – <a href="/geraet#assistent">Assistent starten</a>'):
+    T("Kraft jetzt: <b>{0}</b>",fk(d.kraft,1))+(nahNull?T(" – tariert"):T(" – mit Matrize „Tara“ drücken")));
+  schritt(2,!!d.end.akt,d.end.akt?T("Kontakt {0} mm unter Start, Endpunkt +{1} mm bei {2}",fmt(d.end.tiefe,3),fmt(d.end.ende,4),
+    fk(d.end.kraft)):T("nach jedem Einschalten nötig – Matrize eingesetzt, keine Patrone"));
   const lad=zSit===sitId?[Z.lad.kaliber,Z.lad.geschoss].filter(Boolean).join(", "):"";
-  schritt(3,!!d.sit,d.sit?'<b>'+esc(d.sit.name)+'</b> · '+T("{0} Pressungen",d.sit.n)+(lad?'<br>'+esc(lad):''):T("keine Sitzung aktiv"));
+  schritt(3,!!d.sit,d.sit?'<b>'+esc(d.sit.name)+'</b> · '+T("{0} Patronen",d.sit.n)+(lad?'<br>'+esc(lad):''):T("kein Los aktiv"));
   $("start").disabled=!d.bereit;
-  schritt(4,!!d.bereit,d.pr.lauf?'<b>'+esc(TF(d.zust))+'</b> …':d.bereit?T("bereit – START drücken (Knopf oder Taster)"):
-    '<span class="warn">'+esc(TF(d.grund))+'</span>');
+  $("start").textContent=d.pr.lauf?T("Patrone wird gesetzt …"):Z.nh&&zSit===sitId?T("START · Hülse {0}",Z.nh):"START";
+  $("s4t").innerHTML=d.pr.lauf?'<b>'+esc(TF(d.zust))+'</b> …':d.bereit?T("bereit – START drücken (Knopf oder Taster)"):
+    '<span class="warn">'+esc(TF(d.grund))+'</span>';
+}
+// Ladedaten kurz (Setzen) und Kopf der Auswertung
+function ladKurzZeigen(){
+  const L=zSit&&zSit===sitId?Z.lad:{},z=[];
+  const zeile=(t,...w)=>{const v=w.filter(Boolean).join(" · ");if(v)z.push('<dt>'+esc(t)+'</dt><dd>'+esc(v)+'</dd>');};
+  zeile(T("Kaliber"),L.kaliber);zeile(T("Geschoss"),L.geschoss,L.gLos&&T("Charge {0}",L.gLos));
+  zeile(T("Hülse"),L.huelse,L.hLos&&T("Charge {0}",L.hLos),L.brennungen&&T("{0}× gebrannt",L.brennungen),L.gegluet==="ja"&&T("geglüht"));
+  zeile(T("Pulver"),L.pulver,L.ladung);zeile(T("Zündhütchen"),L.zuender);zeile(T("Halsbuchse"),L.buchse);
+  zeile(T("CBTO Soll"),L.cbto&&L.cbto+" mm");
+  $("ladKurz").innerHTML=z.join("")||'<dt>'+(zSit?T("noch keine Ladedaten"):T("kein Los aktiv"))+'</dt><dd></dd>';
+  const gueltig=[...pressen.values()].filter(q=>q.k.status===0).length;
+  $("auswTitel").textContent=sitName||T("Auswertung");
+  $("auswSub").textContent=zSit?T("{0} gültige Patronen",gueltig)+(+L.los>0?" · "+T("Losgröße {0}",L.los):""):T("kein Los aktiv");
+  $("auswLad").textContent=[L.kaliber,L.geschoss,[L.pulver,L.ladung].filter(Boolean).join(" "),L.zuender,L.cbto&&"CBTO "+L.cbto].filter(Boolean).join(" · ");
 }
 
 // ---------- Tabelle, Statistik, Details ----------
@@ -1373,7 +1401,7 @@ function statistik(){
     if(x&&x.n>=5&&x.s>0)cpk=' · <span title="'+esc(T("Prozessfähigkeit: Abstand des Mittelwerts zur näheren Grenze von Klasse B in 3 SD. Ab 1,33 fällt kaum eine Patrone aus Klasse B."))+'">Cpk '+
       esc(SI.m[1])+' = <b>'+fmt(Math.min(SI.bHi*f-x.m,x.m-SI.bLo*f)/(3*x.s),2)+'</b></span>';
   }
-  $("statSub").innerHTML=T("{0} gültige Pressungen (ohne Abbrüche)",n)+(riss?' · <span class="warn">'+T("{0} mit Rissverdacht",riss)+'</span>':'')+cpk;
+  $("statSub").innerHTML=T("{0} gültige Patronen (ohne Abbrüche)",n)+(riss?' · <span class="warn">'+T("{0} mit Rissverdacht",riss)+'</span>':'')+cpk;
   if(!n){$("stat").innerHTML="";return;}
   const th=(t,tip)=>'<th title="'+esc(tip)+'">'+t+'</th>';
   let h='<table><tr><th>'+T("Kennwert")+'</th><th>n</th><th>'+T("Mittel")+'</th><th>Median</th>'+th("SD",T("Standardabweichung (σ)"))+th("SD %",T("Standardabweichung in % des Mittelwerts"))+
@@ -1393,7 +1421,7 @@ function tabelle(){
   const mitV=[...pressen.keys()].some(nr=>endlich(zp(nr).v)),vm=mitV?kennListe().find(x=>x[0]==="v0"):null;
   let h='<thead><tr><th></th><th>'+T("Nr")+'</th><th>'+T("Zeit")+'</th><th>'+T("Hülse")+'</th><th>'+T("Klasse")+'</th>'+
     (smZeigen?'<th'+tt(sm[0])+'>'+esc(sm[1])+' '+keinheit(sm[2])+'</th>':'')+
-    '<th'+tt("fuege")+'>'+T("Fügekraft")+' '+F+'</th><th'+tt("spitze")+'>'+T("Spitze")+' '+F+'</th><th'+tt("steigung")+'>'+T("Steigung")+' '+F+'/mm</th>'+
+    '<th'+tt("fuege")+'>'+T("Setzkraft max.")+' '+F+'</th><th'+tt("spitze")+'>'+T("Losbrech")+' '+F+'</th><th'+tt("steigung")+'>'+T("Steigung")+' '+F+'/mm</th>'+
     '<th'+tt("laufruhe")+'>'+T("Laufruhe")+' '+F+'</th><th'+tt("abfall")+'>'+T("Abfall")+' %</th><th'+tt("fend")+'>'+T("Fend")+' '+F+'</th>'+
     (mitV?'<th'+tt("v0")+'>v0 '+Z.ve+'</th>':'')+'<th'+tt("status")+'>Status</th></tr></thead><tbody>';
   for(const p of [...pressen.values()].sort((a,b)=>b.k.nr-a.k.nr)){
@@ -1420,7 +1448,7 @@ $("details").addEventListener("focusout",()=>setTimeout(()=>{
   if(detailsSpaeter&&!$("details").contains(document.activeElement)){detailsSpaeter=false;details();}},0));
 // Angaben zur Patrone (Hülse, v0, CBTO, Flieger, Bemerkung) in den Zusatzdaten ablegen
 function patroneSetzen(nr,el){
-  if(!zSit){meldung(T("Keine Sitzung aktiv."),"warn");return;}
+  if(!zSit){meldung(T("Kein Los aktiv."),"warn");return;}
   const f=el.dataset.f,o=Object.assign({},Z.p[nr]);
   if(f==="f"){if(el.checked)o.f=1;else delete o.f;}
   else if(f==="v"||f==="c"){
@@ -1435,10 +1463,10 @@ function details(){
   const ae=document.activeElement;
   if(ae&&ae.tagName==="INPUT"&&$("details").contains(ae)){detailsSpaeter=true;return;}
   const p=pressen.get(auswahl);
-  if(!p){$("detTitel").textContent=T("Pressung");$("detSub").textContent="";
-    $("details").innerHTML="<dt>"+T("Noch keine Pressung ausgewählt.")+"</dt><dd></dd>";kurzwerte();return;}
+  if(!p){$("detTitel").textContent=T("Patrone");$("detSub").textContent="";
+    $("details").innerHTML="<dt>"+T("Noch keine Patrone ausgewählt.")+"</dt><dd></dd>";kurzwerte();return;}
   const k=p.k,a=p.a,{r}=kennStat(),liste=kennListe();
-  $("detTitel").textContent=T("Pressung {0}",k.nr);
+  $("detTitel").textContent=T("Patrone {0}",k.nr);
   $("detSub").innerHTML=zeitText(k.zeit)+' · <span class="'+(k.status?'warn':'ok')+'">'+T(STATUS[k.status]||"?")+'</span>'+
     (k.sim?' · <span class="warn">'+T("Simulation")+'</span>':'')+(a.riss?' · <span class="warn">⚠ '+T("Rissverdacht")+'</span>':'');
   // Zeile für einen Kennwert aus der Liste, mit Abweichung zum Sitzungsmittel
@@ -1460,14 +1488,14 @@ function details(){
     '<dt'+tt("cbto")+'><label for="dC">'+T("CBTO gemessen [mm]")+'</label></dt><dd>'+ein("dC","c",endlich(z.c)?zahlEin(z.c,4):"",' inputmode="decimal"')+'</dd>'+
     '<dt><label for="dF">'+T("Flieger (im Ziel abseits)")+'</label></dt><dd><input type="checkbox" id="dF" data-f="f"'+(z.f?' checked':'')+'></dd>'+
     '<dt><label for="dB">'+T("Bemerkung")+'</label></dt><dd>'+ein("dB","b",z.b||"",' maxlength="60"')+'</dd>';
-  h+=gr("Fügen")+zeile("pmittel")+zeile("fuege",bei(a.fuegeMm))+zeile("spitze",bei(a.spitzeMm))+
+  h+=gr("Setzen")+zeile("pmittel")+zeile("fuege",bei(a.fuegeMm))+zeile("spitze",bei(a.spitzeMm))+
     zeile("steigung")+zeile("achse")+zeile("laufruhe")+zeile("parbeit")+
-    (isFinite(a.p0)?dt("Plateaufenster")+'<dd>'+T("{0} – {1} mm ab Kontakt",fmt(a.p0,3),fmt(a.p1,3))+'</dd>':'')+
+    (isFinite(a.p0)?dt("Halsdruck-Fenster")+'<dd>'+T("{0} – {1} mm ab Kontakt",fmt(a.p0,3),fmt(a.p1,3))+'</dd>':'')+
     zeile("abfall",(isFinite(a.abfallN)&&a.abfallN>0?' <i>('+fk(a.abfallN)+bei(a.abfallMm).replace(' <i>',' ').replace('</i>','')+')</i>':''))+
     zeile("komp",a.komp?' <i>'+T("ab {0} mm",fmt(a.kompMm,3))+'</i>':'');
   const fl=fensterListe();
   if(fl.length){h+=gr("Wegfenster ab Kontakt");fl.forEach((_,i)=>{h+=zeile("f"+i);});}
-  h+=gr("Pressung")+zeile("kontakt")+zeile("tiefe")+zeile("fend")+
+  h+=gr("Setzvorgang")+zeile("kontakt")+zeile("tiefe")+zeile("fend")+
     dt("Höchstkraft gesamt (inkl. Anschlag)")+'<dd>'+fk(k.fmaxN)+bei(k.fmaxMm-(k.kontakt?k.kontaktMm:0))+'</dd>'+
     (k.haltMs?dt("Kraft nach Haltezeit")+'<dd>'+fk(k.fhaltN)+'</dd>'+zeile("relax"):'')+
     (AW.nachg>0?zeile("biegung")+zeile("tiefeKorr"):'')+
@@ -1478,7 +1506,7 @@ function details(){
       T("Pico: {0} Punkte à {1} µm",p.x?p.x.length:0,fmt(k.d*1000,0)))+'</dd>'+
     dt("Einstellungen")+'<dd>'+T("{0} mm/s, Haltezeit {1} ms",fmt(k.vPress,2),k.haltMs)+'</dd>'+
     '<dt class="einr">'+T("Verwaltung")+'</dt><dd class="einr"><button class="sendet" id="presseLoeschen" title="'+
-      T("Pressung aus der Sitzung löschen: fehlt danach in Diagramm, Statistik und Export")+'">'+T("Pressung löschen")+'</button></dd>';
+      T("Patrone aus dem Los löschen: fehlt danach in Diagramm, Statistik und Export")+'">'+T("Patrone löschen")+'</button></dd>';
   $("details").innerHTML=h;
   $("details").querySelectorAll("[data-f]").forEach(el=>{
     el.onchange=()=>patroneSetzen(k.nr,el);
@@ -1493,7 +1521,7 @@ function details(){
 async function presseLoeschen(p){
   const nr=p.k.nr,sit=sitId;
   if(S&&(S.bes||S.pr.lauf)){meldung(T("Antrieb fährt – erst im Stillstand löschen."),"warn");return;}
-  if(!confirm(T("Pressung {0} endgültig löschen?",nr)+"\n"+
+  if(!confirm(T("Patrone {0} endgültig löschen?",nr)+"\n"+
     T("Sie fehlt danach in Diagramm, Statistik und Export. Die Nummer wird nicht neu vergeben.")))return;
   if(!await aktion({a:"presse_loeschen",id:sit,nr}))return;
   if(sitId!==sit)return;
@@ -1502,7 +1530,7 @@ async function presseLoeschen(p){
   if(auswahl===nr){const rest=[...pressen.keys()].filter(n=>n<nr);auswahl=rest.length?Math.max(...rest):Math.max(0,...pressen.keys());}
   ansicht=null;
   allesAuswerten();
-  meldung(T("Pressung {0} gelöscht.",nr),"");
+  meldung(T("Patrone {0} gelöscht.",nr),"");
 }
 // Grundwerte der ausgewählten Kurve oben rechts im Diagramm
 function kurzwerte(){
@@ -1512,7 +1540,7 @@ function kurzwerte(){
   const z=id=>{const m=liste.find(x=>x[0]===id);return m?'<dt'+tt(id)+'>'+m[1].replace(/ \(.*\)$| gesamt$/,"")+'</dt><dd><b>'+fmt(kwert(p,m),kstellen(m))+'</b> '+keinheit(m[2])+'</dd>':'';};
   const st=k.status?'<span class="warn">'+T(STATUS[k.status]||"?")+'</span>':a.riss?'<span class="warn">⚠ '+T("Rissverdacht")+'</span>':'<span class="ok">'+T("abgeschlossen")+'</span>';
   const kl=klasse(p);
-  el.innerHTML='<div class="kk">'+T("Pressung {0}",k.nr)+'<span>'+(kl?klChip(kl)+' ':'')+st+(k.sim?' · Sim.':'')+'</span></div>'+
+  el.innerHTML='<div class="kk">'+T("Patrone {0}",k.nr)+'<span>'+(kl?klChip(kl)+' ':'')+st+(k.sim?' · Sim.':'')+'</span></div>'+
     '<dl>'+z("pmittel")+z("fuege")+z("spitze")+'<dt>'+T("Höchstkraft")+'</dt><dd><b>'+fmt(kr(k.fmaxN),E.d)+'</b> '+E.n+'</dd>'+
     z("fend")+z("tiefe")+z("arbeit")+z("abfall")+'</dl>';
   el.hidden=false;
@@ -1602,15 +1630,18 @@ function zeichnen(){
   neuZeichnen=false;
   zeichnenJetzt();
 }
+// Diagramme in einer ausgeblendeten Ansicht (Breite 0) nicht zeichnen
+const sichtbar=c=>c.clientWidth>40&&c.clientHeight>40;
 function zeichnenJetzt(){
-  for(const f of [trendZeichnen,histZeichnen,korrZeichnen,vglZeichnen])
-    try{f();}catch(e){console.error(e);}                     // ein Fehler dort darf das Kraft-Weg-Diagramm nicht blockieren
+  for(const [f,c] of [[trendZeichnen,"trend"],[histZeichnen,"hist"],[korrZeichnen,"korr"],[vglZeichnen,"vgl"]])
+    if(sichtbar($(c)))try{f();}catch(e){console.error(e);}   // ein Fehler dort darf das Kraft-Weg-Diagramm nicht blockieren
+  if(!sichtbar(cv))return;
   const {w,h}=leinwand(ctx);
   const L=62,R=14,T0=12,B=38,pw=w-L-R,ph=h-T0-B;
   const ks=aktuelleKurven();
   const b=ansicht||bereich(ks);
   geo={L,T:T0,pw,ph,...b};
-  const {X,Y,st,sx,sy}=achsen(ctx,geo,abKontakt()?T("Weg ab Kontakt [mm]"):T("Weg [mm]  (0 = Werkzeug-Endpunkt, + = tiefer)"),T("Kraft [{0}]",E.n),
+  const {X,Y,st,sx,sy}=achsen(ctx,geo,abKontakt()?T("Weg ab Kontakt [mm]"):T("Weg [mm]  (0 = Matrizen-Endpunkt, + = tiefer)"),T("Kraft [{0}]",E.n),
     undefined,achsX().raster||0,ACHS.y.e===E.n?ACHS.y.raster||0:0);
   rasterIst={x:sx,y:sy};
 
@@ -1696,28 +1727,37 @@ cv.addEventListener("dblclick",()=>{ansicht=null;neuZeichnen=true;});
 window.addEventListener("resize",()=>{neuZeichnen=true;});
 if(window.ResizeObserver)new ResizeObserver(()=>{neuZeichnen=true;}).observe($("plotfl"));
 
-// ---------- Farbschema (gilt für beide Seiten, im Browser gespeichert) ----------
+// ---------- Farbschema: "" = wie das System, "hell", "dunkel" (gilt für alle Seiten, im Browser gespeichert) ----------
+const dunkelSystem=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null;
+function themaIst(){const t=document.documentElement.dataset.thema||"";return t||(dunkelSystem&&!dunkelSystem.matches?"hell":"dunkel");}
 function themaSetzen(t){
-  document.documentElement.dataset.thema=t;
+  if(t)document.documentElement.dataset.thema=t;else delete document.documentElement.dataset.thema;
   try{localStorage.setItem("wz_thema",t);}catch(e){}
-  document.querySelectorAll(".themen button").forEach(b=>b.classList.toggle("aktiv",b.dataset.t===t));
-}
-document.querySelectorAll(".themen button").forEach(b=>b.onclick=()=>{themaSetzen(b.dataset.t);neuZeichnen=true;});
-themaSetzen(document.documentElement.dataset.thema||"");
-
-// ---------- Modus Bedienen / Einrichten (gilt für beide Seiten, im Browser gespeichert) ----------
-function modusSetzen(m){
-  document.documentElement.dataset.modus=m;lsSchreiben("wz_modus",m);
-  document.querySelectorAll(".modus button").forEach(b=>b.classList.toggle("aktiv",b.dataset.m===m));
+  document.querySelectorAll(".themawahl button").forEach(b=>b.classList.toggle("aktiv",b.dataset.t===t));
   neuZeichnen=true;
 }
-document.querySelectorAll(".modus button").forEach(b=>b.onclick=()=>modusSetzen(b.dataset.m));
-modusSetzen(document.documentElement.dataset.modus==="einrichten"?"einrichten":"bedienen");
+document.querySelectorAll(".themawahl button").forEach(b=>b.onclick=()=>themaSetzen(b.dataset.t));
+$("themaKnopf").onclick=()=>themaSetzen(themaIst()==="dunkel"?"hell":"dunkel");
+if(dunkelSystem&&dunkelSystem.addEventListener)dunkelSystem.addEventListener("change",()=>{neuZeichnen=true;});
+themaSetzen(document.documentElement.dataset.thema||"");
 
-// ---------- Menü links ein-/ausklappen (mehr Platz für das Diagramm) ----------
-function menueEng(eng){document.body.classList.toggle("eng",eng);$("einklappen").textContent=eng?"»":"«";neuZeichnen=true;}
-menueEng(!!lsLesen("wz_menueEng",false));
-$("einklappen").onclick=()=>{const eng=!document.body.classList.contains("eng");lsSchreiben("wz_menueEng",eng);menueEng(eng);};
+// ---------- Ansichten Setzen / Auswertung / Einstellungen (Hash; Sprungziele in einer Ansicht öffnen diese) ----------
+const SEITEN=["setzen","auswertung","einstellungen"];
+function seiteZeigen(name){
+  document.querySelectorAll("section.seite").forEach(s=>s.classList.toggle("aktiv",s.dataset.seite===name));
+  document.querySelectorAll("nav.haupt a").forEach(a=>a.classList.toggle("aktiv",a.dataset.seite===name));
+  neuZeichnen=true;
+}
+function hashAnwenden(){
+  const h=decodeURIComponent(location.hash.slice(1));
+  if(!h||SEITEN.includes(h)){seiteZeigen(h||"setzen");if(h)window.scrollTo(0,0);return;}
+  const el=document.getElementById(h),s=el&&el.closest("section.seite");
+  seiteZeigen(s?s.dataset.seite:"setzen");
+  if(el)setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"start"}),0);
+}
+window.addEventListener("hashchange",hashAnwenden);
+hashAnwenden();
+$("losKnopf").onclick=()=>sitzDialog();
 
 // ---------- Trend über die Pressungen ----------
 const tcv=$("trend"),tctx=tcv.getContext("2d");
@@ -1737,7 +1777,7 @@ function trendZeichnen(){
   const {w,h}=leinwand(tctx);
   const {m,pk}=trendPunkte();
   tgeo=null;
-  if(!m||!pk.length){tctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--leise");tctx.font="13px system-ui,sans-serif";tctx.fillText(T("noch keine ausgewerteten Pressungen"),70,40);return;}
+  if(!m||!pk.length){tctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--leise");tctx.font="13px system-ui,sans-serif";tctx.fillText(T("noch keine ausgewerteten Patronen"),70,40);return;}
   const n=pk.length,mw=pk.reduce((a,q)=>a+q.v,0)/n,s=n>1?Math.sqrt(pk.reduce((a,q)=>a+(q.v-mw)*(q.v-mw),0)/(n-1)):0;
   let y0=Math.min(...pk.map(q=>q.v)),y1=Math.max(...pk.map(q=>q.v));
   if(n>=3){y0=Math.min(y0,mw-3*s);y1=Math.max(y1,mw+3*s);}
@@ -1747,7 +1787,7 @@ function trendZeichnen(){
   const pad=(y1-y0)*0.08;
   const L=62,R=14,T0=10,B=34;
   tgeo={L,T:T0,pw:w-L-R,ph:h-T0-B,x0:pk[0].nr-0.5,x1:pk[n-1].nr+0.5,y0:y0-pad,y1:y1+pad,pk};
-  const {X,Y,st}=achsen(tctx,tgeo,T("Pressung Nr."),m[1]+" ["+keinheit(m[2])+"]",0);
+  const {X,Y,st}=achsen(tctx,tgeo,T("Patrone Nr."),m[1]+" ["+keinheit(m[2])+"]",0);
   tctx.save();tctx.beginPath();tctx.rect(L,T0,tgeo.pw,tgeo.ph);tctx.clip();
   const hl=(v,strich)=>{tctx.strokeStyle=st.getPropertyValue("--akzent");tctx.lineWidth=1;tctx.setLineDash(strich?[5,4]:[]);
     tctx.beginPath();tctx.moveTo(L,Y(v));tctx.lineTo(L+tgeo.pw,Y(v));tctx.stroke();tctx.setLineDash([]);};
@@ -1769,8 +1809,8 @@ function trendZeichnen(){
   tctx.restore();
   const d=kstellen(m);
   $("trendSub").textContent=T("Mittel")+" "+fmt(mw,d)+" · σ "+fmt(s,d+1)+" "+keinheit(m[2])+" · n = "+n+
-    " · "+(sk?T("gestrichelt: ±3σ, gepunktet: Grenzen Klasse A und B, Farbe = Klasse · Klick: Pressung auswählen"):
-    T("gestrichelt: ±3σ, orange: außerhalb ±3σ oder Rissverdacht · Klick: Pressung auswählen"));
+    " · "+(sk?T("gestrichelt: ±3σ, gepunktet: Grenzen Klasse A und B, Farbe = Klasse · Klick: Patrone auswählen"):
+    T("gestrichelt: ±3σ, orange: außerhalb ±3σ oder Rissverdacht · Klick: Patrone auswählen"));
 }
 tcv.addEventListener("click",e=>{
   if(!tgeo)return;
@@ -1789,7 +1829,7 @@ function histZeichnen(){
   if(!SI)sortBerechnen();
   const m=SI.m,f=istF(m[2])?E.f:1,d=kstellen(m),u=keinheit(m[2]);
   const v=[...pressen.values()].filter(p=>p.k.status===0&&p.x).map(p=>m[4](p)).filter(endlich).map(x=>x*f);
-  if(v.length<2){leerText(hctx,T("noch keine ausgewerteten Pressungen"));$("histSub").textContent="";return;}
+  if(v.length<2){leerText(hctx,T("noch keine ausgewerteten Patronen"));$("histSub").textContent="";return;}
   let x0=Math.min(...v),x1=Math.max(...v);
   if(SI.ok){x0=Math.min(x0,SI.bLo*f);x1=Math.max(x1,SI.bHi*f);}
   if(!(x1>x0)){x0-=1;x1+=1;}
@@ -1822,9 +1862,9 @@ function serienZeigen(){
   const N=Math.max(2,Math.min(100,Math.round(+lsLesen("wz_serie",10))||10));
   if(document.activeElement!==$("serieN"))$("serieN").value=N;
   const ok=[...pressen.values()].filter(p=>p.k.status===0&&p.x).sort((a,b)=>a.k.nr-b.k.nr);
-  if(ok.length<2){$("serien").innerHTML='<div class="sub">'+T("noch keine ausgewerteten Pressungen")+'</div>';return;}
+  if(ok.length<2){$("serien").innerHTML='<div class="sub">'+T("noch keine ausgewerteten Patronen")+'</div>';return;}
   const m=SI.m,d=kstellen(m),vm=kennListe().find(x=>x[0]==="v0"),mitV=ok.some(p=>isFinite(kwert(p,vm)));
-  let h='<table><thead><tr><th>'+T("Serie")+'</th><th>'+T("Pressungen")+'</th><th>n</th><th'+tt(m[0])+'>'+esc(m[1])+' ['+keinheit(m[2])+']</th><th>SD</th><th>ES</th>'+
+  let h='<table><thead><tr><th>'+T("Serie")+'</th><th>'+T("Patronen")+'</th><th>n</th><th'+tt(m[0])+'>'+esc(m[1])+' ['+keinheit(m[2])+']</th><th>SD</th><th>ES</th>'+
     (mitV?'<th>v0 ['+Z.ve+']</th><th>SD v0</th><th>ES v0</th>':'')+'<th>A / B / '+T("Ausschuss")+'</th></tr></thead><tbody>';
   for(let i=0;i<ok.length;i+=N){
     const g=ok.slice(i,i+N),a=kurzStat(g.map(p=>kwert(p,m))),v=mitV?kurzStat(g.map(p=>kwert(p,vm))):null,c={A:0,B:0,C:0};
@@ -1865,8 +1905,8 @@ function korrZeichnen(){
   const sdText=va&&va.n>=2?T("SD v0: alle {0} (n {1})",fmt(va.s,1),va.n)+(SI.ok&&vA&&vA.n>=2?" · "+T("Klasse A {0} (n {1})",fmt(vA.s,1),vA.n):"")+
     (SI.ok&&vAB&&vAB.n>=2?" · "+T("A+B {0} (n {1})",fmt(vAB.s,1),vAB.n):"")+" "+Z.ve:"";
   if(pk.length<3){
-    leerText(kctx,T("Mindestens 3 Pressungen mit v0 nötig"));
-    $("korrSub").textContent=T("Geschwindigkeiten mit „Chronograph importieren …“ übernehmen oder in den Details der Pressung eintragen.")+(sdText?" "+sdText:"");
+    leerText(kctx,T("Mindestens 3 Patronen mit v0 nötig"));
+    $("korrSub").textContent=T("Geschwindigkeiten mit „Chronograph importieren …“ übernehmen oder in den Details der Patrone eintragen.")+(sdText?" "+sdText:"");
     return;
   }
   const n=pk.length,mx=pk.reduce((s,q)=>s+q.x,0)/n,my=pk.reduce((s,q)=>s+q.y,0)/n;
@@ -1888,7 +1928,7 @@ function korrZeichnen(){
   }
   kctx.restore();
   $("korrSub").textContent="n = "+n+" · r = "+fmt(r,2)+" · R² = "+fmt(r*r,2)+" · "+
-    T("Steigung {0} {1} je {2}",fmt(b,istF(m[2])?2:3),Z.ve,keinheit(m[2]))+(sdText?" · "+sdText:"")+" · "+T("Ring: Flieger · Klick: Pressung auswählen");
+    T("Steigung {0} {1} je {2}",fmt(b,istF(m[2])?2:3),Z.ve,keinheit(m[2]))+(sdText?" · "+sdText:"")+" · "+T("Ring: Flieger · Klick: Patrone auswählen");
 }
 $("korr").addEventListener("click",e=>{
   if(!kgeo)return;
@@ -1959,8 +1999,8 @@ function chronoInfo(){
   if(!z){$("chInfo").textContent=$("chText").value.trim()?T("Keine Spalte mit Zahlen gefunden."):" ";return;}
   const gut=z.werte.filter(x=>isFinite(x)),s=kurzStat(gut.map(x=>Z.ve==="fps"?x*FPS_PRO_MS:x));
   let t=T("{0} Schüsse gefunden",z.werte.length)+(s?" ("+T("Mittel")+" "+fmt(s.mw,1)+" · SD "+fmt(s.s,1)+" · ES "+fmt(s.es,1)+" "+Z.ve+")":"");
-  t+=z.n?" → "+T("Pressungen {0} bis {1}",z.ziel[0],z.ziel[z.n-1]):"";
-  if(z.werte.length>z.ziel.length)t+=" · "+T("{0} Schüsse mehr als gültige Pressungen ab dieser Nummer – der Rest bleibt unberücksichtigt.",z.werte.length-z.ziel.length);
+  t+=z.n?" → "+T("Patronen {0} bis {1}",z.ziel[0],z.ziel[z.n-1]):"";
+  if(z.werte.length>z.ziel.length)t+=" · "+T("{0} Schüsse mehr als gültige Patronen ab dieser Nummer – der Rest bleibt unberücksichtigt.",z.werte.length-z.ziel.length);
   $("chInfo").textContent=t;
 }
 $("chronoOeffnen").onclick=()=>{$("chDatei").value="";chronoAnalysieren();$("chronoDlg").showModal();};
@@ -2072,15 +2112,15 @@ function vergleichZeigen(){
   vglAuswahl();
   const gueltig=l=>[...l.values()].filter(p=>p.k.status===0&&p.x);
   const A=gueltig(pressen),B=gueltig(V.pressen);
-  $("vglSub").textContent=!V.id?T("Zweite Sitzung wählen und laden, z. B. geglüht gegen nicht geglüht oder zwei Halsbuchsen."):
-    V.laed?T("lade Sitzung {0}: {1} von {2} Pressungen …",V.id,V.pressen.size,V.ges):
+  $("vglSub").textContent=!V.id?T("Zweites Los wählen und laden, z. B. geglüht gegen nicht geglüht oder zwei Halsbuchsen."):
+    V.laed?T("lade Los {0}: {1} von {2} Patronen …",V.id,V.pressen.size,V.ges):
     T("Aktiv: {0} ({1} gültige) · Vergleich: {2} {3} ({4} gültige)",sitName||"–",A.length,V.id,V.name,B.length);
   if(!V.id){$("vglTab").innerHTML="";$("vglLad").innerHTML="";$("vglLeg").textContent="";vglKurven=null;return;}
   vglKurven={a:mittelKurve(A),b:mittelKurve(B)};
   const liste=kennListe(),p2=v=>isFinite(v)?(v<0.001?"< "+fmt(0.001,3):fmt(v,3)):"–";
-  let h='<table><thead><tr><th>'+T("Kennwert")+'</th><th>'+T("Aktive Sitzung")+'</th><th>'+T("Vergleich")+'</th><th>Δ '+T("Mittel")+'</th>'+
+  let h='<table><thead><tr><th>'+T("Kennwert")+'</th><th>'+T("Aktives Los")+'</th><th>'+T("Vergleich")+'</th><th>Δ '+T("Mittel")+'</th>'+
     '<th title="'+esc(T("Welch-t-Test: Wahrscheinlichkeit, dass ein so großer Unterschied der Mittelwerte nur Zufall ist. Unter 0,05 = deutlicher Unterschied."))+'">p '+T("Mittel")+'</th>'+
-    '<th title="'+esc(T("SD der aktiven Sitzung geteilt durch SD des Vergleichs; unter 1 = aktive Sitzung gleichmäßiger"))+'">'+T("SD-Verhältnis")+'</th>'+
+    '<th title="'+esc(T("SD des aktiven Loses geteilt durch SD des Vergleichs; unter 1 = aktives Los gleichmäßiger"))+'">'+T("SD-Verhältnis")+'</th>'+
     '<th title="'+esc(T("F-Test: Wahrscheinlichkeit, dass der Unterschied der Streuungen nur Zufall ist"))+'">p SD</th></tr></thead><tbody>';
   for(const m of liste){
     const a=kurzStat(A.map(p=>kwert(p,m))),b=mitZusatz(V.z,()=>kurzStat(B.map(p=>kwert(p,m))));
@@ -2094,18 +2134,18 @@ function vergleichZeigen(){
   $("vglTab").innerHTML=h+'</tbody></table>';
   // Ladedaten nebeneinander, Unterschiede markiert
   const la=Z.lad,lb=(V.z||zusatzLeer()).lad,zeilen=ladFelder().filter(([k])=>la[k]||lb[k]);
-  $("vglLad").innerHTML=zeilen.length?'<table><thead><tr><th>'+T("Ladedaten")+'</th><th>'+T("Aktive Sitzung")+'</th><th>'+T("Vergleich")+'</th></tr></thead><tbody>'+
+  $("vglLad").innerHTML=zeilen.length?'<table><thead><tr><th>'+T("Ladedaten")+'</th><th>'+T("Aktives Los")+'</th><th>'+T("Vergleich")+'</th></tr></thead><tbody>'+
     zeilen.map(([k,l])=>{const x=la[k]||"",y=lb[k]||"",u=x!==y;return '<tr><td>'+esc(l)+'</td><td'+(u?' class="unters"':'')+'>'+esc(x||"–")+'</td><td'+(u?' class="unters"':'')+'>'+esc(y||"–")+'</td></tr>';}).join("")+
     '</tbody></table>':'';
-  $("vglLeg").innerHTML='<span class="fl" style="background:var(--akzent)"></span>'+T("Aktive Sitzung")+' · <span class="fl" style="background:var(--warn)"></span>'+
-    T("Vergleich")+' · '+T("Mittelwert der gültigen Pressungen, Band ±1 SD");
+  $("vglLeg").innerHTML='<span class="fl" style="background:var(--akzent)"></span>'+T("Aktives Los")+' · <span class="fl" style="background:var(--warn)"></span>'+
+    T("Vergleich")+' · '+T("Mittelwert der gültigen Patronen, Band ±1 SD");
   neuZeichnen=true;
 }
 const vctx=$("vgl").getContext("2d");
 function vglZeichnen(){
   leinwand(vctx);
   const w=vctx.canvas.clientWidth,h=vctx.canvas.clientHeight;
-  if(!vglKurven||(!vglKurven.a&&!vglKurven.b)){if(V.id)leerText(vctx,T("noch keine ausgewerteten Pressungen"));return;}
+  if(!vglKurven||(!vglKurven.a&&!vglKurven.b)){if(V.id)leerText(vctx,T("noch keine ausgewerteten Patronen"));return;}
   const ks=[vglKurven.a,vglKurven.b].filter(Boolean);
   let x1=0,y1=1;
   for(const c of ks){x1=Math.max(x1,c.s[c.s.length-1]||0);for(let i=0;i<c.m.length;i++)y1=Math.max(y1,(c.m[i]+c.sd[i])*E.f);}
@@ -2129,10 +2169,10 @@ $("awCsv").onclick=()=>{
   const z=csvZ,ja=T("ja");
   const liste=kennListe(),{r}=kennStat();
   const zeilen=[];
-  zeilen.push(csvZeile([T("Auswertung Sitzung"),sitId,sitName]));
+  zeilen.push(csvZeile([T("Auswertung Los"),sitId,sitName]));
   zeilen.push(csvZeile([T("Erstellt"),new Date().toLocaleString(LOC())]));
   zeilen.push(csvZeile([T("Krafteinheit"),E.n]));
-  zeilen.push(csvZeile([T("Plateaufenster [% der Fügetiefe]"),AW.von+" - "+AW.bis]));
+  zeilen.push(csvZeile([T("Halsdruck-Fenster [% der Setztiefe]"),AW.von+" - "+AW.bis]));
   zeilen.push(csvZeile([T("Anschlag ausgeschlossen [mm]"),z(AW.ende,2)]));
   zeilen.push(csvZeile([T("Rissverdacht ab Kraftabfall [%]"),z(AW.abfall,1),T("innerhalb [mm]"),z(AW.strecke,3)]));
   zeilen.push(csvZeile([T("Kompression ab Anstieg über die Plateau-Gerade [%]"),z(AW.komp,1)]));
@@ -2144,7 +2184,7 @@ $("awCsv").onclick=()=>{
     T("{0} mm bei {1}",z(ngD(NGT.fmax),3),fk(NGT.fmax))+")":T("nein")]));
   zeilen.push("");
   zeilen.push(csvZeile([T("Nr"),T("Zeit"),"Status",T("Simulation"),T("Rissverdacht"),T("Klasse"),T("Hülse"),T("Flieger"),T("Bemerkung"),
-    T("Weg Fügekraft [mm]"),T("Weg Einführspitze [mm]"),T("Weg Kraftabfall [mm]")].concat(liste.map(m=>m[1]+" ["+keinheit(m[2])+"]"))));
+    T("Weg Setzkraft max. [mm]"),T("Weg Losbrechkraft [mm]"),T("Weg Kraftabfall [mm]")].concat(liste.map(m=>m[1]+" ["+keinheit(m[2])+"]"))));
   for(const p of [...pressen.values()].sort((a,b)=>a.k.nr-b.k.nr)){
     const k=p.k,a=p.a,zz=zp(k.nr);
     zeilen.push(csvZeile([k.nr,k.zeit?new Date(k.zeit*1000).toLocaleString(LOC()):"",T(STATUS[k.status]||"?"),k.sim?ja:"",a.riss?ja:"",
@@ -2152,10 +2192,10 @@ $("awCsv").onclick=()=>{
       z(a.fuegeMm,3),z(a.spitzeMm,3),z(a.abfallMm,3)].concat(liste.map(m=>z(kwert(p,m),kstellen(m)+1)))));
   }
   zeilen.push("");
-  zeilen.push(csvZeile([T("Statistik (gültige Pressungen)"),"n",T("Mittel"),"Median","SD","SD %","MAD","Min","Max","ES"]));
+  zeilen.push(csvZeile([T("Statistik (gültige Patronen)"),"n",T("Mittel"),"Median","SD","SD %","MAD","Min","Max","ES"]));
   for(const m of liste){const x=r[m[0]];if(!x)continue;const d=kstellen(m)+1;
     zeilen.push(csvZeile([m[1]+" ["+keinheit(m[2])+"]",x.n,z(x.m,d),z(x.med,d),z(x.s,d+1),x.m&&m[2]!=="%"?z(100*x.s/Math.abs(x.m),2):"",z(x.mad,d+1),z(x.min,d),z(x.max,d),z(x.max-x.min,d)]));}
-  herunterladen(zeilen.join("\r\n"),T("sitzung")+"_"+String(sitId).padStart(4,"0")+"_"+T("auswertung")+".csv");
+  herunterladen(zeilen.join("\r\n"),T("los")+"_"+String(sitId).padStart(4,"0")+"_"+T("auswertung")+".csv");
 };
 
 // ---------- Sitzungen ----------
@@ -2166,7 +2206,7 @@ async function listeLaden(){
     sitzListe=d.liste;sitzAktiv=d.aktiv;
     $("speicher").textContent=T("Speicher: {0} von {1} KB belegt",fmt(d.sp.b/1024,0),fmt(d.sp.g/1024,0));
     $("speicherBalken").style.width=(d.sp.g?Math.min(100,100*d.sp.b/d.sp.g):0)+"%";
-    let h='<thead><tr><th>'+T("Nr")+'</th><th>Name</th><th>'+T("Erstellt")+'</th><th>'+T("Pressungen")+'</th><th>'+T("Notiz")+'</th><th></th></tr></thead><tbody>';
+    let h='<thead><tr><th>'+T("Nr")+'</th><th>Name</th><th>'+T("Erstellt")+'</th><th>'+T("Patronen")+'</th><th>'+T("Notiz")+'</th><th></th></tr></thead><tbody>';
     for(const s of d.liste.slice().reverse()){
       const akt=s.id===d.aktiv;
       h+='<tr'+(akt?' class="sel"':'')+'><td>'+s.id+'</td><td>'+(akt?'<b>'+esc(s.name)+'</b> ('+T("aktiv")+')':esc(s.name))+'</td><td>'+esc(s.erst)+
@@ -2183,7 +2223,7 @@ async function listeLaden(){
       e.stopPropagation();
       const a=b.dataset.a,id=b.dataset.id;
       if(a==="wahl")aktion({a,id});
-      else if(a==="loeschen"){if(confirm(T("Sitzung {0} „{1}“ mit {2} Pressungen endgültig löschen?",id,b.dataset.name,b.dataset.n)+"\n"+T("Vorher exportieren!")))aktion({a,id});}
+      else if(a==="loeschen"){if(confirm(T("Los {0} „{1}“ mit {2} Patronen endgültig löschen?",id,b.dataset.name,b.dataset.n)+"\n"+T("Vorher exportieren!")))aktion({a,id});}
       else if(a==="aendern"){$("umbName").value=b.dataset.name;$("umbNotiz").value=b.dataset.notiz;$("umbDlg").dataset.id=id;
         $("umbDlg").showModal();$("umbName").focus();}
     });
@@ -2199,10 +2239,10 @@ $("umbOk").onclick=async()=>{
 // Schritt 3: Sitzung wählen oder anlegen, ohne die Seite zu verlassen
 function sitzDialog(){
   const heute=new Date().toLocaleDateString("sv-SE");                 // JJJJ-MM-TT
-  if(!$("dlgName").value)$("dlgName").value=T("Charge {0}",heute);
+  if(!$("dlgName").value)$("dlgName").value=heute;
   const l=sitzListe.slice(-6).reverse();
   $("dlgListe").innerHTML=l.length?l.map(s=>'<button class="sendet" data-id="'+s.id+'"'+(s.id===sitzAktiv?' disabled':'')+'>'+esc(s.name)+
-    '<span>'+(s.id===sitzAktiv?T("aktiv")+' · ':'')+T("{0} Pressungen",s.n)+' · '+esc(s.erst)+'</span></button>').join(""):'<div class="sub">'+T("noch keine Sitzungen")+'</div>';
+    '<span>'+(s.id===sitzAktiv?T("aktiv")+' · ':'')+T("{0} Patronen",s.n)+' · '+esc(s.erst)+'</span></button>').join(""):'<div class="sub">'+T("noch keine Lose")+'</div>';
   $("dlgListe").querySelectorAll("button").forEach(b=>b.onclick=async()=>{if(await aktion({a:"wahl",id:b.dataset.id}))$("sitzDlg").close();});
   $("sitzDlg").showModal();$("dlgName").select();
 }
@@ -2213,7 +2253,7 @@ $("dlgNeu").onclick=async()=>{
 };
 $("dlgName").onkeydown=e=>{if(e.key==="Enter")$("dlgNeu").click();};
 $("dlgZu").onclick=()=>$("sitzDlg").close();
-$("dlgAlle").onclick=()=>{$("sitzDlg").close();$("sitzungen").scrollIntoView({behavior:"smooth"});};
+$("dlgAlle").onclick=()=>{$("sitzDlg").close();location.hash="#sitzungen";hashAnwenden();};
 $("neu").onclick=async()=>{
   const name=$("neuName").value.trim();
   if(!name){$("neuName").focus();return;}
@@ -2248,10 +2288,10 @@ function simInfo(){
   if(!S){$("simInfo").textContent="";return;}
   const w=simWerte(),v=parseFloat(String($("sVpress").value).replace(",","."))||S.par.vpress,an=S.par.anfahrt;
   const dauer=(an+0.05)/v,proben=dauer*S.rate;
-  let t=T("Pressweg {0} mm (Anfahrpunkt, max. {1} mm) → ca. {2} s und {3} Messwerte bei {4} SPS.",
+  let t=T("Setzweg {0} mm („Setzen ab“, max. {1} mm) → ca. {2} s und {3} Messwerte bei {4} SPS.",
     fmt(an,2),fmt(S.simp?S.simp.wegmax:5,1),fmt(dauer,1),fmt(proben,0),fmt(S.rate,0));
-  if(w.weg>an*0.98)t+=" "+T("Hinweis: Fügeweg größer als der Anfahrpunkt – das Werkstück wird auf {0} mm gekürzt.",fmt(an*0.98,2));
-  if(w.fmax>S.par.fmax/0.00980665)t+=" "+T("Hinweis: Spitzenkraft über der Maximalkraft – die Pressung endet früh.");
+  if(w.weg>an*0.98)t+=" "+T("Hinweis: Setzweg größer als „Setzen ab“ – er wird auf {0} mm gekürzt.",fmt(an*0.98,2));
+  if(w.fmax>S.par.fmax/0.00980665)t+=" "+T("Hinweis: Spitzenkraft über der Maximalkraft – das Setzen endet früh.");
   $("simInfo").textContent=t;
 }
 // ---------- Achsen des Kraft-Weg-Diagramms ----------
@@ -2392,7 +2432,7 @@ function parameterZeigen(neuEinheit){
   if(falsch)h.push('<span class="fehler">'+T("Rot markierte Werte liegen außerhalb des erlaubten Bereichs.")+'</span>');
   else if(offen)h.push('<span class="warn">'+T("{0} geänderte Werte (markiert) – mit „Übernehmen“ senden.",offen)+'</span>');
   const kr2=pKuenftig("pKalRueck"),an=pKuenftig("pAnfahrt");
-  if(kr2>0&&an>0&&kr2<an)h.push('<span class="warn">'+T("Rückstellweg liegt unter „Pressen ab“: die Pressung beginnt dann ohne Anfahrt.")+'</span>');
+  if(kr2>0&&an>0&&kr2<an)h.push('<span class="warn">'+T("Rückstellweg liegt unter „Setzen ab“: das Setzen beginnt dann ohne Anfahrt.")+'</span>');
   h.push(T("Übernommene Werte gelten bis zum Neustart; dauerhaft mit „Im Flash speichern“."));
   $("pInfo").innerHTML=h.join(" ");
 }

@@ -133,44 +133,48 @@ Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des
 
 | Adresse | Inhalt |
 |---|---|
-| `http://waegezelle.local/presse` | **Pressseite** (Produktion): Ablauf, Kraft-Weg-Diagramm, Kennwerte, Sitzungen |
-| `http://waegezelle.local/` | Messseite (Service): Gewicht, Diagramm, Statistik, Protokoll, Befehle |
-| `http://waegezelle.local/wlan` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Link „WLAN“ auf der Messseite in der Ansicht Einrichten) |
+| `http://waegezelle.local/` | **Hauptseite** mit drei Ansichten: **Setzen** (Setzkurve, Ergebnis der letzten Patrone, Bereitschaft, START/STOPP, Patronen), **Auswertung** (Sortierung, Verteilung, v0, Serien, Trend, Statistik, Ladedaten, Lose vergleichen und verwalten), **Einstellungen** (Setzablauf, Auswertung, Darstellung, Simulation, Protokoll). `/presse` zeigt dieselbe Seite. |
+| `http://waegezelle.local/geraet` | **Waage & Antrieb** (Service, über Einstellungen): Live-Waage mit Verlauf, Datenrate, Glättung, Rauschtests, Tippbetrieb, Hub kalibrieren, Steifigkeitsprüfung, Protokoll und der **Einrichtungs-Assistent** (`/geraet#assistent`) |
+| `http://waegezelle.local/wlan` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Einstellungen › WLAN) |
 
 Funktioniert `waegezelle.local` nicht, die IP-Adresse aus dem seriellen Monitor verwenden. Die Seiten liegen
 im Flash des Pico und brauchen kein Internet. Der Knopf „Hilfe“ öffnet [help.md](help.md) (englisch
 [help.en.md](help.en.md)) auf GitHub (dafür ist Internet nötig): alle Regler und Kennzahlen erklärt, Einstelltipps,
 Kalibrierablauf.
 
-**Sprache:** Beide Seiten haben einen Umschalter **DE / EN** (Messseite oben rechts, Pressseite im Menü links). Die
-Wahl wird im Browser gespeichert und gilt für beide Seiten; ohne Wahl entscheidet die Browsersprache. Umgeschaltet
+Die Oberfläche spricht die Sprache des Wiederladens: eine Pressung heißt **Patrone**, eine Sitzung **Los**, das
+Werkzeug **Matrize**, die mittlere Plateaukraft **Halsdruck**, die Einführspitze **Losbrechkraft**; Hersteller-Lose von
+Geschoss und Hülse heißen **Charge**. Befehle, Protokoll und Dateiformate behalten die technischen Namen
+(`sit`, `pr`, Sitzung, Pressung).
+
+**Sprache und Farbschema:** Oben rechts schalten **DE / EN** die Sprache und Sonne/Mond zwischen **hell** und
+**dunkel** um; unter Einstellungen › Darstellung gibt es zusätzlich „System“ (folgt Laptop/Tablet, Standard). Beides
+wird im Browser gespeichert und gilt für alle Seiten; ohne Sprachwahl entscheidet die Browsersprache. Umgeschaltet
 wird sofort ohne Neuladen, also auch während der Antrieb fährt. Zahlen- und Datumsformat folgen der Sprache, ebenso
 die CSV-Exporte des Browsers (Deutsch: `;` und Dezimalkomma, Englisch: `,` und Dezimalpunkt). Protokoll,
-Rückmeldungen des Pico und der Sitzungsexport des Pico (`/sitzung/export`) bleiben deutsch.
+Rückmeldungen des Pico und der Los-Export des Pico (`/sitzung/export`) bleiben deutsch.
 
-Beide Seiten haben die Ansicht **Bedienen / Einrichten** (im Browser gespeichert, neuer Browser = Bedienen):
-Bedienen zeigt nur Tara, Hub kalibrieren, Sitzung, START/STOPP, Diagramm und Auswertung; Einrichten zusätzlich
-Datenrate, Rauschtests, Waage kalibrieren (Dialog), Speichern, Tippbetrieb, Simulation, Pressparameter
-(inkl. Maximalkraft/Kontakt), Protokoll und Befehlszeile. Kein Zugriffsschutz. Solange der Antrieb fährt, steht
-unten eine STOPP-Leiste; Antworten und Fehler des Pico erscheinen kurz unten rechts; ohne Verbindung sperrt ein
-roter Balken die Befehlsknöpfe (außer STOPP).
+Gedacht für Laptop oder Tablet am Ladetisch (ab etwa 1180 px Breite passt die Ansicht Setzen ohne Scrollen auf einen
+Bildschirm, auf Touch-Geräten sind alle Bedienflächen mindestens 48 px hoch); auf dem Handy stapeln sich die Karten.
+Kein Zugriffsschutz. Solange der Antrieb fährt, steht unten eine STOPP-Leiste; Antworten und Fehler des Pico
+erscheinen kurz unten rechts; ohne Verbindung sperrt ein roter Balken die Befehlsknöpfe (außer STOPP).
 
-**Pressseite – Ablauf und Kraft-Weg-Diagramm** (hier in der Simulation, ausgerichtet ab Kontakt, mit
-Plateaufenster, Plateau-Gerade und einer Pressung mit Rissverdacht):
+**Setzen – Setzkurve, Ergebnis, Bereitschaft und START** (Beispieldaten, ausgerichtet ab Kontakt, mit
+Halsdruck-Fenster, Plateau-Gerade und einer Patrone mit zu niedrigem Halsdruck):
 
-![Pressseite: Ablauf und Kraft-Weg-Diagramm](docs/press-view.png)
+![Setzen: Setzkurve, Ergebnis und START](docs/press-view.png)
 
-**Pressseite – Kennwerte der ausgewählten Pressung und Liste aller Pressungen der Sitzung:**
+**Einstellungen – Setzablauf, Auswertung, Darstellung und Simulation** (heller Modus):
 
-![Pressseite: Kennwerte und Pressungen](docs/stats-view.png)
+![Einstellungen im hellen Modus](docs/stats-view.png)
 
-**Pressseite – Trend eines Kennwerts mit ±3σ, Auswertungseinstellungen, Sitzungsstatistik und Sitzungen:**
+**Auswertung – Sortierung, Verteilung, „Lohnt das Sortieren?“ (Halsdruck ↔ v0), Serien, Trend und Statistik:**
 
-![Pressseite: Trend, Auswertung und Sitzungsstatistik](docs/trend-view.png)
+![Auswertung](docs/trend-view.png)
 
-**Messseite – Gewicht, Steuerung, Verlauf Zeit/Gewicht mit Min/Max-Band und Antrieb:**
+**Waage & Antrieb – Live-Waage, Verlauf, Antrieb und Einrichtungs-Assistent:**
 
-![Messseite: Gewicht, Verlauf und Antrieb](docs/weight-view.png)
+![Waage & Antrieb](docs/weight-view.png)
 
 **Empfohlene Grundeinstellung zum Wiegen:** 2000 SPS, Glättung 0,5 s, Statistik 2–5 s.
 
@@ -193,7 +197,7 @@ Firmware-Updates erhalten).
    offen, bis neue Zugangsdaten gespeichert sind oder er geschlossen wird; bei bestehender Verbindung schließt
    er spätestens nach 10 min ohne Gerät im Hotspot.
 
-Über den Hotspot ist **nur die WLAN-Seite** erreichbar, Mess- und Pressseite nicht (jede andere Adresse wird auf
+Über den Hotspot ist **nur die WLAN-Seite** erreichbar, die übrigen Seiten nicht (jede andere Adresse wird auf
 `/wlan` umgeleitet). Der Hotspot ist offen, also ohne Passwort: Solange er offen ist, kann jeder in Funkreichweite
 die Zugangsdaten ändern. Er läuft deshalb nur zur Einrichtung. Ändern lässt sich das Netz auch später im
 eingestellten Netz über `/wlan`; ist das neue Netz 2 Minuten lang nicht erreichbar, öffnet sich wieder der
@@ -263,13 +267,16 @@ Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOP
 
 ### Pressen (Produktion)
 
-Auf der Pressseite `http://waegezelle.local/presse`:
+Auf der Hauptseite `http://waegezelle.local/` (Ansicht Setzen):
 
-1. **Werkzeug auflegen und tarieren** – das Werkzeuggewicht wird abgezogen.
-2. **Hub kalibrieren** (ohne Werkstück, nach jedem Einschalten nötig): Werkzeug-Endpunkt = Weg 0, dazu der
+Die Bereitschaft steht rechts als Checkliste; ist etwas offen, ist START gesperrt und der Grund steht darunter.
+Tara, Prüfgewicht und Hub zusammen führt der Einrichtungs-Assistent durch (Einstellungen › Assistent starten).
+
+1. **Matrize einsetzen und tarieren** – das Gewicht der Matrize wird abgezogen.
+2. **Hub kalibrieren** (ohne Patrone, nach jedem Einschalten nötig): Matrizen-Endpunkt = Weg 0, dazu der
    tatsächliche Endpunkt (Kontakt + `ueber` Schritte bzw. `fmax`).
-3. **Sitzung wählen oder anlegen.**
-4. **Werkstück einlegen, START** (Knopf auf der Seite, START-Taster oder `pr`): mit `vanfahrt` (Standard 3 mm/s) bis `anfahrt` mm (Standard 5,
+3. **Los wählen oder anlegen** (Knopf „Los“ oben in der Kopfleiste; intern eine Sitzung).
+4. **Patrone einsetzen, START** (Knopf auf der Seite, START-Taster oder `pr`): mit `vanfahrt` (Standard 3 mm/s) bis `anfahrt` mm (Standard 5,
    höchstens 45 mm, so knapp über dem Werkstück wie möglich) über dem
    Werkzeug-Endpunkt, mit `vpress` bis zum **kalibrierten Endpunkt** (früher bei `fmax`), `halt` ms halten, mit `vrueck` (Standard 3 mm/s) zurück.
 
@@ -292,20 +299,20 @@ v0, CBTO und Flieger je Patrone, Ladedaten je Sitzung; **Chronograph-Import** (C
 [help.md](help.md#wiederladen-geschosse-setzen).
 In der Simulation haben die Kurven eine Einführspitze, und etwa jede zwölfte Pressung bekommt einen Riss.
 
-Die **Krafteinheit** ist über dem Diagramm wählbar (**N, kg, lbs**) und gilt für Diagramm, Kennwerte, Statistik und
+Die **Krafteinheit** ist über dem Diagramm und unter Einstellungen › Darstellung wählbar (**N, kg, lbs**) und gilt für Diagramm, Kennwerte, Statistik und
 den CSV-Export; der Browser merkt sich die Wahl. Gespeichert wird immer in N, der JSON-Export bleibt in N.
 Mit **Achsen …** lassen sich Bereich (Auto oder fest von/bis) und Raster (Abstand der Gitterlinien) für Weg und
 Kraft getrennt einstellen.
 
 **Auflösung der Kurve:** Der Pico speichert höchstens 1984 Wegabschnitte über den Pressweg (Kraft je Abschnitt
-gemittelt). Ist die Pressseite während der Pressung offen, holt der Browser zusätzlich **jeden einzelnen Messwert**
+gemittelt). Ist die Hauptseite während der Pressung offen, holt der Browser zusätzlich **jeden einzelnen Messwert**
 (`GET /presse/roh`, alle 100 ms; Puffer im Pico 16384 Werte ≈ 8 s bei 2000 SPS) und speichert ihn in seiner
 IndexedDB. Daraus entsteht eine Kurve mit einem Punkt je Motorschritt (z. B. 3,1 µm bei 320 Schritten/mm), die für
 die ausgewählte Kurve, die Auswertung und den Download „Rohdaten CSV“ (Zeit, Weg, Kraft, Phase inkl. Haltezeit)
 benutzt wird. Pressungen mit Rohdaten sind in der Tabelle mit **R** markiert. Ohne Rohdaten (Seite war zu,
 WLAN-Lücke länger als der Puffer, anderer Browser) gilt die Pico-Kurve. Details in [help.md](help.md#auflösung-der-kurve).
 
-**Simulation ohne Motor:** `sim an` (oder Schalter auf der Pressseite). Die Schrittimpulse laufen ins Leere, die
+**Simulation ohne Motor:** `sim an` (oder Schalter unter Einstellungen › Simulation). Die Schrittimpulse laufen ins Leere, die
 Position zählt trotzdem; die Kraft wird aus der Position berechnet: ein virtuelles Werkzeug (Standard 15 mm unter
 der aktuellen Position) und je Pressung ein virtuelles Werkstück (Standard 3 mm hoch) mit zufälliger Spitzenkraft
 (Standard **25–35 kg**) plus Rauschen. Alle Werte (Pressgeschwindigkeit, Werkzeugabstand, Fügeweg, Kraftbereich,
@@ -326,7 +333,7 @@ Sitzung aktiv, genug Speicher, Antrieb steht über dem Endpunkt. Fehlt etwas, ne
 | `sit` | Sitzungen und Speicherbelegung anzeigen |
 | `sit neu <Name>` / `sit wahl <Nr>` / `sit zu` | Sitzung anlegen / öffnen / schließen |
 | `sit loeschen <Nr> ja` | Sitzung löschen |
-| `sit pl <Nr> ja` | einzelne Pressung der aktiven Sitzung löschen (auch per Knopf in den Details der Pressseite) |
+| `sit pl <Nr> ja` | einzelne Pressung der aktiven Sitzung löschen (auch per Knopf in den Details der Patrone) |
 | `mp anfahrt <mm>` / `mp vpress <mm/s>` / `mp halt <ms>` | Anfahrpunkt (0–45 mm, Standard 5), Pressgeschwindigkeit, Haltezeit (danach `s`) |
 | `mp vanfahrt <mm/s>` / `mp vrueck <mm/s>` | Pressen: Anfahrt bis zum Anfahrpunkt und Rückfahrt (0,1–50 mm/s, Standard je 3) |
 
@@ -345,14 +352,14 @@ Der serielle Monitor muss dabei geschlossen sein. Weboberfläche und PC-Programm
 
 ### Steifigkeitsprüfung bis 20 kg
 
-Im Browser: Knopf **„Steifigkeit prüfen …“** auf der Messseite (Einrichten, Karte Antrieb), siehe
+Im Browser: Knopf **„Steifigkeit prüfen …“** unter Waage & Antrieb (`/geraet`, Karte Antrieb), siehe
 [help.md](help.md#steifigkeit-prüfen). Über USB ohne Browser: `tools/steifigkeit_pruefen.py` belastet die Zelle über den Antrieb schrittweise bis zur Zielkraft (Standard 20 kg)
 und wieder zurück. An jedem Punkt steht der Antrieb, die Kraft wird gemittelt. Ausgabe: Steifigkeit in kg/mm
 (Ausgleichsgerade ab 20 % der Spitzenkraft), Linearität, Hysterese (Be- gegen Entlastung) und Nullpunktrückkehr.
 Werkzeug auf der Zelle, **ohne Werkstück**; ist der Hub noch nicht kalibriert, fragt das Skript und führt `mot kal`
 aus. Während der Prüfung steht `mp fmax` auf Ziel + 10 %, die Firmware stoppt jede Abwärtsfahrt dort. Danach
 werden `fmax` und der Ausgabemodus zurückgesetzt (nicht gespeichert). Strg+C sendet `x` und entlastet.
-Die Belastungskurve (aus dem Browser übernommen oder als CSV geladen) nutzt die Pressseite, um die Nachgiebigkeit der
+Die Belastungskurve (aus dem Browser übernommen oder als CSV geladen) nutzt die Hauptseite, um die Nachgiebigkeit der
 Maschine vom Weg abzuziehen (Karte Auswertung, „Nachgiebigkeit abziehen“).
 
 ```
@@ -432,9 +439,9 @@ Waegezelle_Test/
 │       ├── wlan.*             WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wlan'
 │       ├── wlan_web.cpp       Routen der WLAN-Seite, Umleitung der Hotspot-Anfragen
 │       ├── webserver.*        HTTP-Routen, JSON für /daten
-│       ├── presse_web.cpp     Routen der Pressseite, Sitzungen, Export
+│       ├── presse_web.cpp     Routen der Hauptseite (/, /presse), Sitzungen, Export
 │       ├── livedaten.*        Diagrammpunkte und Live-Statistik
-│       └── seiten/            webui.h (Messseite), presse.h (Pressseite), wlan_seite.h (WLAN), webstil.h,
+│       └── seiten/            webui.h (Waage & Antrieb), presse.h (Hauptseite: Setzen, Auswertung, Einstellungen), wlan_seite.h (WLAN), webstil.h,
 │                              sprache.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
 ├── tools/waegezelle_plot.py   PC-Programm für Live-Anzeige und Aufzeichnung über USB
 ├── tools/steifigkeit_pruefen.py  Steifigkeitsprüfung bis 20 kg (Kraft-Weg, Linearität, Hysterese) über USB
@@ -474,7 +481,7 @@ Gramm = (Counts − tara) / faktor
 
 | Adresse | Inhalt |
 |---|---|
-| `GET /` / `GET /presse` | Messseite / Pressseite, gzip-komprimiert (`Content-Encoding: gzip`). Auch während der Antrieb fährt: der Pico sendet in Stücken von 2 KB und leert dazwischen die Puffer für Messwerte und Pressaufzeichnung. Die Pressseite fragt vor dem Verlassen nach, solange der Antrieb fährt (die Rohdaten der laufenden Pressung im Browser wären sonst unvollständig). |
+| `GET /` (auch `/presse`) / `GET /geraet` | Hauptseite / Waage & Antrieb, gzip-komprimiert (`Content-Encoding: gzip`). Auch während der Antrieb fährt: der Pico sendet in Stücken von 2 KB und leert dazwischen die Puffer für Messwerte und Pressaufzeichnung. Die Hauptseite fragt vor dem Verlassen nach, solange der Antrieb fährt (die Rohdaten der laufenden Pressung im Browser wären sonst unvollständig). |
 | `GET /stil.css` / `GET /sprache.js` | gemeinsames Stylesheet / Sprachwahl mit den englischen Texten beider Seiten (gzip, 5 min zwischengespeichert) |
 | `GET /daten?p=<punkt>&l=<log>` | JSON: Konfiguration, Diagrammpunkte (Zeit, Mittel, Min, Max, geglättet), Statistik, neue Protokollzeilen |
 | `POST /cmd` mit `c=<befehl>` | führt einen Befehl aus (Kopfzeile `X-Waegezelle: 1` nötig, siehe unten) |
@@ -483,7 +490,7 @@ Gramm = (Counts − tara) / faktor
 | `GET /sitzungen` | JSON: alle Sitzungen und Speicherbelegung |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/sitzungen.h`) |
 | `GET /sitzung/export?id=&f=csv\|json` | Export zum Herunterladen (JSON enthält unter `sitzung.zusatz` die Zusatzdaten) |
-| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | Zusatzdaten der Pressseite (`/s/<id>/zusatz.json`: Ladedaten, Sortierung, nächste Hülsennummer, je Pressung Hülse/v0/CBTO/Flieger/Bemerkung) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 16 KB, Kopfzeile `X-Waegezelle: 1`; 409, solange der Antrieb fährt |
+| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | Zusatzdaten der Hauptseite (`/s/<id>/zusatz.json`: Ladedaten, Sortierung, nächste Hülsennummer, je Pressung Hülse/v0/CBTO/Flieger/Bemerkung) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 16 KB, Kopfzeile `X-Waegezelle: 1`; 409, solange der Antrieb fährt |
 | `POST /sitzung` mit `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | Sitzungen verwalten, `presse_loeschen` mit `id` und `nr` löscht eine Pressung (Kopfzeile `X-Waegezelle: 1`) |
 | `POST /zeit` mit `t=<unix>&tz=<min>` | Uhrzeit vom Browser (Kopfzeile `X-Waegezelle: 1`) |
 | `GET /wlan` | WLAN-Seite; über den Einrichtungs-Hotspot die einzige Seite (alles andere: Umleitung 302 dorthin) |
