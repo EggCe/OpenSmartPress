@@ -2,7 +2,7 @@
 """
 sprache_pruefen.py - prüft, ob jeder deutsche Text der Weboberfläche eine englische Übersetzung hat.
 
-Liest die Seiten src/web/seiten/webui.h, presse.h und wlan_seite.h und sammelt
+Liest die Seiten src/web/seiten/webui.h, presse.h, wlan_seite.h und einrichtung.h und sammelt
   - statischen Text (Textknoten außerhalb von <script>/<style>/<pre>), title- und placeholder-Attribute,
   - die Schlüssel aller Aufrufe T("...") im Skript sowie die Texte in GRUND, STATUS, FEHLER und TIPP,
 und vergleicht sie mit dem Wörterbuch WOERTER in src/web/seiten/sprache.h.
@@ -95,7 +95,7 @@ def woerter():
 
 def main():
     benoetigt = {}
-    for datei in ("webui.h", "presse.h", "wlan_seite.h"):
+    for datei in ("webui.h", "presse.h", "wlan_seite.h", "einrichtung.h"):
         s = Sammler()
         s.feed(literal(SEITEN / datei))
         for t in s.texte + schluessel_aus_skript("\n".join(s.skripte)):

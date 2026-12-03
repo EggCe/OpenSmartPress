@@ -33,10 +33,17 @@ struct Einstellungen {
   uint8_t  kalibriert;    // 1 = Faktor stammt aus Kalibrierung/Eingabe
   uint8_t  drateCode;     // DRATE-Register
   uint8_t  modus;         // Ausgabemodus
-  uint8_t  reserviert[3];
+  uint8_t  einrichtung;   // Erstinbetriebnahme: Bits EINR_* (0 in älteren Blöcken = nichts erledigt)
+  uint8_t  reserviert[2];
   uint32_t crc;
 };
 static_assert(sizeof(Einstellungen) == 32, "Einstellungen muessen 32 Byte gross sein");
+
+// Bits in Einstellungen::einrichtung (Befehl 'einr', Einrichtungs-Assistent /einrichtung)
+constexpr uint8_t EINR_ANTRIEB_GEPRUEFT = 0x01;   // Richtung und Weg je mm am Antrieb bestätigt ('einr antrieb ok');
+                                                  // ohne: kein 'mot kal', kein Pressen (außer Simulation).
+                                                  // 'mp spmm/dir/inv' mit neuem Wert löscht das Bit.
+constexpr uint8_t EINR_FERTIG           = 0x02;   // Einrichtungs-Assistent abgeschlossen ('einr fertig')
 
 // Antrieb-Einstellungen im Flash (eigener Block ab Adresse 64, 64 Byte)
 struct MotorEinst {

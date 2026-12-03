@@ -77,6 +77,7 @@ bool presseBereit(char *grund, size_t n) {
   else if (ads.sampleRate() < 500.0f)            g = "Datenrate unter 500 SPS ('r 2000')";
   else if (!cfg.kalibriert && !motorSimulation()) g = "Waage nicht kalibriert ('k <g>')";
   else if (mot.schritteProMm <= 0.0f)            g = "Antrieb nicht eingerichtet ('mp spmm')";
+  else if (!(cfg.einrichtung & EINR_ANTRIEB_GEPRUEFT) && !motorSimulation()) g = "Antrieb nicht geprueft (Einrichtung)";
   else if (!motorEndpunktAktuell() || !s.referenziert) g = "Hub nicht kalibriert (nach jedem Einschalten noetig)";
   else if (!sitzungAktiv())                      g = "keine Sitzung aktiv";
   else if (!speicherReichtFuerPresse())          g = "Speicher voll - Sitzungen exportieren und loeschen";

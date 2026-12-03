@@ -6,7 +6,11 @@
  *   Setzen        - Setzkurve, Ergebnis der letzten Patrone, Bereitschaft (Tara, Hub, Los), START/STOPP,
  *                   Ladedaten kurz, Patronen-Tabelle und Details der Auswahl
  *   Auswertung    - Sortierung, Verteilung, v0-Korrelation, Serien, Trend, Statistik, Ladedaten, Vergleich, Lose
- *   Einstellungen - Setzablauf (mp …), Auswertung, Darstellung, Simulation, Verweise auf /geraet und /wlan, Protokoll
+ *   Einstellungen - Einrichtung (/einrichtung), Setzablauf (mp …), Auswertung, Darstellung, WLAN, Entwicklermodus;
+ *                   nur im Entwicklermodus (localStorage "wz_entwickler", Klasse .nurEntw): Simulation,
+ *                   Waage & Antrieb (/geraet), Protokoll mit Befehlszeile
+ * Erster Start: ist die Einrichtung nicht abgeschlossen (/presse/status: einr ohne Bit 2), leitet die Seite auf
+ * /einrichtung um (nicht im Entwicklermodus und nicht nach „Später“ im selben Tab, sessionStorage "wz_einr_spaeter").
  * Begriffe der Oberfläche (Wiederladen): Pressung = Patrone, Sitzung = Los, Werkzeug = Matrize,
  * mittlere Plateaukraft = Halsdruck, Einführspitze = Losbrechkraft. Firmware und Formate bleiben unverändert.
  * Farbschema: localStorage "wz_thema" ("" = System, "hell", "dunkel"), Farben in webstil.h.
@@ -146,7 +150,8 @@ td.unters{color:var(--warn)}
 .achsgitter input,.achsgitter select{width:100%;min-width:0}
 .achsgitter input:disabled{opacity:.45}
 #achsOeffnen.angepasst{border-color:var(--akzent2);color:var(--akzent)}
-/* Einstellungen */
+/* Einstellungen; Entwicklermodus: .nurEntw nur mit body.entw */
+body:not(.entw) .nurEntw{display:none!important}
 .pgruppen{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 28px}
 .pgr .etikett{margin-bottom:10px}
 .pfeld{display:grid;grid-template-columns:minmax(0,1fr) 96px 40px;gap:8px 10px;align-items:center}
@@ -222,7 +227,7 @@ td.unters{color:var(--warn)}
         <div class="schritt" id="s2"><div class="nr">2</div><div>
           <b>Hub kalibriert</b>
           <div class="sub" id="s2t">–</div>
-          <div class="knoepfe"><button data-c="mot kal" title="Fährt langsam auf die Matrize, merkt sich den Endpunkt (Weg 0) und fährt zurück">Hub kalibrieren</button></div></div></div>
+          <div class="knoepfe"><button class="sendet" id="hubKal" title="Fährt langsam auf die Matrize, merkt sich den Endpunkt (Weg 0) und fährt zurück">Hub kalibrieren</button></div></div></div>
         <div class="schritt" id="s3"><div class="nr">3</div><div>
           <b>Los gewählt</b>
           <div class="sub" id="s3t">–</div>
@@ -343,11 +348,11 @@ td.unters{color:var(--warn)}
 <section class="seite" id="seiteEinstellungen" data-seite="einstellungen">
 <div class="seitenkopf"><h1>Einstellungen</h1></div>
 
-<div class="karte verweis" id="bWaage">
-  <div><div class="titel" style="margin:0">Waage &amp; Antrieb einrichten</div>
-    <p>Der Assistent führt durch Tara, Prüfgewicht, Hub-Kalibrierung, Rauschcheck und Speichern. Dort gibt es auch die Live-Waage,
-      den Tippbetrieb und die Steifigkeitsprüfung.</p></div>
-  <div class="knoepfe" style="margin:0"><a class="knopf" href="/geraet">Waage &amp; Antrieb</a><a class="knopf primaer" href="/geraet#assistent">Assistent starten</a></div>
+<div class="karte verweis" id="bEinrichtung">
+  <div><div class="titel" style="margin:0">Einrichtung</div>
+    <p>Der Assistent führt Schritt für Schritt durch WLAN, Waage kalibrieren, Antrieb einstellen und prüfen sowie Hub
+      kalibrieren – mit Sicherheitsabfragen vor jeder Fahrt.</p><div class="sub" id="einrStand"></div></div>
+  <div class="knoepfe" style="margin:0"><a class="knopf nurEntw" href="/geraet">Waage &amp; Antrieb</a><a class="knopf primaer" href="/einrichtung">Einrichtung starten</a></div>
 </div>
 
 <div class="karte" id="bParameter">
@@ -418,7 +423,7 @@ td.unters{color:var(--warn)}
   <div class="sub">Gilt für diesen Browser.</div>
 </div>
 
-<div class="karte" id="bSimulation">
+<div class="karte nurEntw" id="bSimulation">
   <div class="titel">Simulation</div>
   <div class="leiste">
     <label title="Ohne Motor: die Kraft wird aus der Position berechnet"><input type="checkbox" id="sim"> Simulation ohne Motor</label>
@@ -431,10 +436,17 @@ td.unters{color:var(--warn)}
   <div><div class="titel" style="margin:0">WLAN</div><p>Netz, Passwort und Gerätename.</p></div>
   <a class="knopf" href="/wlan">WLAN einstellen</a>
 </div>
+
+<div class="karte" id="bEntwickler">
+  <div class="titel">Entwicklermodus</div>
+  <label><input type="checkbox" id="entw"> Entwicklermodus</label>
+  <div class="sub">Zeigt zusätzlich Simulation, die Seite Waage &amp; Antrieb (Live-Waage, Rauschtests, Tippbetrieb,
+    Steifigkeit) und das Protokoll mit Befehlszeile. Gilt für diesen Browser.</div>
+</div>
 </div>
 </div>
 
-<div class="karte" id="bProtokoll">
+<div class="karte nurEntw" id="bProtokoll">
   <div class="titel">Protokoll</div>
   <pre id="log"></pre>
   <div style="display:flex;gap:8px;margin-top:10px">
@@ -822,6 +834,9 @@ async function aktion(o){
 }
 document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>befehl(b.dataset.c));
 $("start").onclick=()=>befehl("pr");
+$("hubKal").onclick=()=>{
+  if(confirm(T("Hub kalibrieren: Der Antrieb fährt nach unten bis auf die Matrize. Matrize eingesetzt, keine Patrone, Hände aus dem Pressbereich?")))befehl("mot kal");
+};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")befehl("x");});
 // Während der Antrieb fährt vor dem Neuladen/Wegnavigieren nachfragen: die Rohdaten der Pressung im Browser blieben unvollständig
 window.addEventListener("beforeunload",e=>{if((online&&S&&(S.bes||S.pr.lauf))||zOffen){e.preventDefault();e.returnValue="";}});
@@ -1336,8 +1351,13 @@ function leistenZeigen(){
   $("simBanner").hidden=off||!S||!S.sim;
 }
 setInterval(leistenZeigen,500);
+let einrGeprueft=false;
 function verarbeiten(d){
   S=d;
+  // Erster Start: zum Einrichtungs-Assistenten (einmal je Seitenaufruf geprüft)
+  if(!einrGeprueft){einrGeprueft=true;
+    let spaeter=false;try{spaeter=sessionStorage.getItem("wz_einr_spaeter")==="1";}catch(e){}
+    if(!((d.einr||0)&2)&&!entwickler()&&!spaeter&&!d.bes){location.href="/einrichtung";return;}}
   const p=d.pr;
   if(p.id!==live.id||p.ab===0){live={id:p.id,n:0,s:p.s,d:p.d,y:[],lauf:p.lauf};}
   live.lauf=p.lauf;live.s=p.s;live.d=p.d;
@@ -1369,10 +1389,13 @@ function ablaufZeigen(){
   const nahNull=Math.abs(d.kraft)<Math.max(0.5,d.par.kontakt*0.5);
   if(document.activeElement!==$("sim"))$("sim").checked=!!d.sim;
   schritt(1,d.ok&&(d.kal||d.sim)&&nahNull,!d.ok?'<span class="warn">'+T("ADC misst nicht")+'</span>':
-    !d.kal&&!d.sim?T('<span class="warn">Waage nicht kalibriert</span> – <a href="/geraet#assistent">Assistent starten</a>'):
+    !d.kal&&!d.sim?T('<span class="warn">Waage nicht kalibriert</span> – <a href="/einrichtung">Einrichtung starten</a>'):
     T("Kraft jetzt: <b>{0}</b>",fk(d.kraft,1))+(nahNull?T(" – tariert"):T(" – mit Matrize „Tara“ drücken")));
   schritt(2,!!d.end.akt,d.end.akt?T("Kontakt {0} mm unter Start, Endpunkt +{1} mm bei {2}",fmt(d.end.tiefe,3),fmt(d.end.ende,4),
-    fk(d.end.kraft)):T("nach jedem Einschalten nötig – Matrize eingesetzt, keine Patrone"));
+    fk(d.end.kraft)):!(d.einr&1)&&!d.sim?T('<span class="warn">Antrieb nicht geprüft</span> – <a href="/einrichtung">Einrichtung starten</a>'):
+    T("nach jedem Einschalten nötig – Matrize eingesetzt, keine Patrone"));
+  $("einrStand").innerHTML=d.einr&2?T("Abgeschlossen. Erneut durchlaufen, wenn Wägezelle, Antrieb oder Mechanik geändert wurden."):
+    '<span class="warn">'+T("Noch nicht abgeschlossen – Setzen bleibt gesperrt, bis Waage und Antrieb eingerichtet sind.")+'</span>';
   const lad=zSit===sitId?[Z.lad.kaliber,Z.lad.geschoss].filter(Boolean).join(", "):"";
   schritt(3,!!d.sit,d.sit?'<b>'+esc(d.sit.name)+'</b> · '+T("{0} Patronen",d.sit.n)+(lad?'<br>'+esc(lad):''):T("kein Los aktiv"));
   $("start").disabled=!d.bereit;
@@ -1743,6 +1766,15 @@ document.querySelectorAll(".themawahl button").forEach(b=>b.onclick=()=>themaSet
 $("themaKnopf").onclick=()=>themaSetzen(themaIst()==="dunkel"?"hell":"dunkel");
 if(dunkelSystem&&dunkelSystem.addEventListener)dunkelSystem.addEventListener("change",()=>{neuZeichnen=true;});
 themaSetzen(document.documentElement.dataset.thema||"");
+
+// ---------- Entwicklermodus: Simulation, Waage & Antrieb, Protokoll (gilt für alle Seiten, im Browser gespeichert) ----------
+function entwickler(){try{return localStorage.getItem("wz_entwickler")==="1";}catch(e){return false;}}
+function entwSetzen(an){
+  try{if(an)localStorage.setItem("wz_entwickler","1");else localStorage.removeItem("wz_entwickler");}catch(e){}
+  document.body.classList.toggle("entw",an);$("entw").checked=an;
+}
+$("entw").onchange=e=>entwSetzen(e.target.checked);
+entwSetzen(entwickler());
 
 // ---------- Ansichten Setzen / Auswertung / Einstellungen (Hash; Sprungziele in einer Ansicht öffnen diese) ----------
 const SEITEN=["setzen","auswertung","einstellungen"];

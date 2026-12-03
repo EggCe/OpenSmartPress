@@ -26,6 +26,19 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
       (Reset-Grund des Cores ist für den RP2350 als „untested“ markiert)
 - [ ] `enc` (nur mit Teiler, siehe oben)
 
+## Einrichtungs-Assistent (/einrichtung) und Entwicklermodus
+
+- [ ] Frischer Pico (`w ja`, `wlan vergessen ja`, `einr neu`, `s`): Hotspot → /wlan → „Nächster Schritt“ zeigt die
+      Adresse; aus dem eigenen Netz öffnet / den Assistenten von selbst
+- [ ] Schritt Waage: 2000 SPS werden gesetzt, Tara, `k`, Nullkontrolle, Speichern; Empfindlichkeit plausibel
+- [ ] Schritt Antrieb: Schritte/mm aus 4000 Pulsen / 5 mm = 800, Hub, Maximalkraft, ENA, ALM übernommen und gespeichert
+- [ ] Antrieb prüfen: 2 mm aufwärts fährt wirklich aufwärts; „Nach unten“ stellt `mp dir` um; 10-mm-Weg stimmt mit
+      dem Messschieber; Korrektur von Schritte/mm funktioniert
+- [ ] Ohne `einr antrieb ok`: `mot kal` und START werden verweigert (Meldung), mit `sim an` nicht
+- [ ] Hub kalibrieren im Assistenten, Fehlerhinweis bei „kein Kontakt“ (Presskopf zu hoch)
+- [ ] „Später“: Hauptseite leitet im selben Tab nicht mehr um; neuer Tab wieder schon
+- [ ] Entwicklermodus aus: kein Protokoll, keine Simulation, /geraet leitet um; an: alles wie vorher
+
 ## Seiten während der Pressung, feinere Kurven (gzip-Seiten, PROBEN_N 8192, 1984 Punkte)
 
 - [ ] Alle Seiten laden (Messseite, Pressseite, /wlan, auch über den Hotspot); im Browser `Content-Encoding: gzip`

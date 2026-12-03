@@ -2,7 +2,8 @@
  * wlan_seite.h - Seite /wlan: WLAN einrichten (Netz suchen, Zugangsdaten, Hotspot)
  *
  * Erreichbar im eingestellten Netz (Einstellungen › WLAN bzw. Waage & Antrieb) und als einzige Seite über den
- * offenen Einrichtungs-Hotspot. Fragt /wlan/status ab, sucht über POST /wlan a=suchen und
+ * offenen Einrichtungs-Hotspot (erster Schritt der Inbetriebnahme; danach geht es auf /einrichtung weiter,
+ * ?von=einrichtung führt dorthin zurück). Fragt /wlan/status ab, sucht über POST /wlan a=suchen und
  * /wlan/netze, speichert über POST /wlan a=speichern (siehe wlan_web.cpp).
  * Sprache: deutsche Texte hier, /sprache.js übersetzt (T(), TF() für Firmware-Fehlertexte).
  */
@@ -50,6 +51,12 @@ static const char WLAN_HTML[] = R"WLANSEITE(<!doctype html>
     <button id="hsAn" hidden>Hotspot öffnen</button>
     <button id="hsAus" hidden>Hotspot jetzt schließen</button>
   </div>
+</div>
+
+<div class="karte" id="weiter" hidden>
+  <div class="titel">Nächster Schritt</div>
+  <div id="weiterText"></div>
+  <div class="knoepfe" id="weiterKnopf" hidden><a class="knopf primaer" href="/einrichtung">Weiter zur Einrichtung</a></div>
 </div>
 
 <div class="karte">
@@ -106,6 +113,11 @@ function zeigen(){
   $("sHotspot").textContent=st.hs?(st.aus?T("offen ({0}), schließt in {1} s",st.hsssid,st.aus):T("offen ({0})",st.hsssid)):T("geschlossen");
   $("hsAn").hidden=st.hs;$("hsAus").hidden=!st.hs;
   $("zurueck").hidden=!!st.hier;
+  // Nach dem Verbinden: über den Hotspot zurück ins eigene Netz, sonst direkt weiter zur Einrichtung
+  $("weiter").hidden=!st.verb;
+  $("weiterKnopf").hidden=!!st.hier;
+  $("weiterText").textContent=st.hier?T("Verbunden mit {0}. Handy bzw. PC jetzt wieder mit diesem Netz verbinden und http://{1}.local/einrichtung öffnen – dort geht die Einrichtung weiter (Waage, Antrieb).",st.ssid,st.name):
+    T("Verbunden. Weiter mit Waage und Antrieb.");
   if(!$("ssid").value&&st.zug&&document.activeElement!==$("ssid"))$("ssid").value=st.ssid;
   if(!$("name").value&&document.activeElement!==$("name"))$("name").value=st.name;
 }
@@ -162,6 +174,9 @@ $("form").onsubmit=async e=>{
   if(pw&&pw.length<8){alert(T("Das Passwort muss mindestens 8 Zeichen haben."));return;}
   if(await senden(d)){gespeichertUm=Date.now();$("pw").value="";$("sZustand").textContent=T("verbinde …");}
 };
+if(new URLSearchParams(location.search).get("von")==="einrichtung"){
+  const z=$("zurueck");z.href="/einrichtung#s1";z.textContent="Zurück zur Einrichtung";
+}
 spracheStart(zeigen);
 abfragen();
 </script>

@@ -22,6 +22,9 @@ Data rates from 2.5 to 30 000 samples per second can be switched during operatio
 - **Web interface** served directly by the Pico: weight display, live time/weight chart with min/max band,
   live statistics, log and command line, in **German or English** (switch DE/EN). Explanations and tuning tips are
   in [help.md](help.md).
+- **Setup assistant** for the first start-up: safety notes, WLAN, scale calibration, drive setup, direction and
+  travel check, stroke calibration. Operators get a simple seating interface; diagnostics and the command line only
+  appear in developer mode.
 - **Smoothing** as a moving average over a freely selectable time (0–60 s), independent of the data rate.
 - **Tare and calibration** with plausibility check (sensitivity in mV/V, uncertainty of the factor).
 - **Noise analysis**: standard deviation in counts, µV and grams, effective and noise-free resolution,
@@ -172,8 +175,9 @@ below explain each command in English.
 
 | Address | Content |
 |---|---|
-| `http://waegezelle.local/` | **Main page** with three views: **Seating** (seating curve, result of the last cartridge, readiness, START/STOP, cartridges), **Evaluation** (sorting, distribution, MV, strings, trend, statistics, load data, compare and manage batches), **Settings** (seating sequence, evaluation, appearance, simulation, log). `/presse` shows the same page. |
-| `http://waegezelle.local/geraet` | **Scale & drive** (service, via Settings): live scale with history, data rate, smoothing, noise tests, jog mode, stroke calibration, stiffness test, log and the **setup assistant** (`/geraet#assistent`) |
+| `http://waegezelle.local/` | **Main page** with three views: **Seating** (seating curve, result of the last cartridge, readiness, START/STOP, cartridges), **Evaluation** (sorting, distribution, MV, strings, trend, statistics, load data, compare and manage batches), **Settings** (setup, seating sequence, evaluation, appearance, WLAN, developer mode; in developer mode also simulation and log with command line). `/presse` shows the same page. |
+| `http://waegezelle.local/einrichtung` | **Setup assistant** (first start-up, Settings › Start setup): safety, WLAN, scale, drive, drive check, stroke |
+| `http://waegezelle.local/geraet` | **Scale & drive** (service, **developer mode only**): live scale with history, data rate, smoothing, noise tests, jog mode, stroke calibration, stiffness test, log |
 | `http://waegezelle.local/wlan` | WLAN setup: search networks, credentials, device name, hotspot (Settings › WLAN) |
 
 If `waegezelle.local` does not work, use the IP address from the serial monitor. The pages are stored in the
@@ -210,13 +214,35 @@ window, plateau line and one cartridge with too little neck tension):
 
 ![Evaluation](docs/trend-view.png)
 
-**Scale & drive – live scale, history, drive and setup assistant:**
+**Scale & drive (developer mode) – live scale, history and drive:**
 
 ![Scale & drive](docs/weight-view.png)
 
 (The screenshots show the German interface.)
 
 **Recommended basic settings for weighing:** 2000 SPS, smoothing 0.5 s, statistics 2–5 s.
+
+### First start-up (setup assistant)
+
+1. **WLAN:** without credentials the scale opens its setup hotspot (see [WLAN setup](#wlan-setup)). Once
+   connected, the WLAN page shows the address to open from your own network.
+2. As long as the setup is not completed, the main page opens the **setup assistant** `/einrichtung` by itself
+   (not in developer mode; "Later" closes it for this browser tab – seating stays locked by the firmware anyway):
+   - **Safety:** confirm the notes (hard-wired emergency stop, no cartridge, hands out of the press area). Every
+     step that moves the drive additionally asks for its own checklist.
+   - **Scale:** data rate 2000 SPS, tare, test weight (`k <g>`), zero check, save. The drive only moves with a
+     calibrated scale.
+   - **Drive:** pulses per revolution (HB808C DIP switches), spindle pitch and gear ratio → steps per mm, usable
+     stroke, maximum force, ENA and ALM.
+   - **Check drive:** 2 mm up – confirm the direction (otherwise `mp dir` is switched), 10 mm up – measure the
+     travel (otherwise steps per mm are corrected), then `einr antrieb ok`. Without this confirmation the firmware
+     refuses the stroke calibration and pressing; changing `mp spmm`, `dir` or `inv` resets it.
+   - **Stroke:** calibrate the end point (`mot kal`) with the return distance (`mp kalrueck`).
+   - **Done:** `einr fertig`, saved with `s`.
+3. Run it again from Settings › **Start setup** after changing the load cell, drive or mechanics.
+
+**Developer mode** (Settings › Developer mode, stored per browser) shows the simulation, the page Scale & drive
+(`/geraet`) and the log with command line. Without it these stay hidden; `/geraet` redirects to the settings.
 
 ### WLAN setup
 
@@ -245,7 +271,7 @@ Over USB it works without the hotspot: `wlan netz <SSID>`, `wlan pw <password>`,
 A connection attempt stalls core 0 for up to a few seconds. It therefore never runs while the drive is moving,
 and with the hotspot open only while no device is connected to the hotspot.
 
-### First steps
+### First steps over USB (without the assistant)
 
 1. Let the device warm up for 15–30 minutes.
 2. Unload the cell, press **Tare** (or `t`).
@@ -287,7 +313,9 @@ In the input field of the web interface or in the serial monitor. `h` shows all 
    The motor does not move before that.
 2. Scale calibrated, data rate 2000 SPS. Below 500 SPS or without a calibrated factor the drive does not move.
 3. Check the direction: `mot ab 1` must move down, otherwise `mp dir 0`/`1`. Verify the distance with `mot ab 10`.
-4. First moves with a small force limit: `mp fmax 2000`. Save with `s`.
+4. First moves with a small force limit: `mp fmax 2000`. Once direction and distance are right:
+   `einr antrieb ok`, save with `s`. Without it `mot kal` and pressing are refused (the setup assistant does this
+   check with guidance); a later change of `mp spmm`, `dir` or `inv` resets it.
 5. **End point calibration** (calibrate stroke) with the web button or `mot kal`, tool resting on the cell:
    - slowly down until the load rises by more than 100 g: **tool end point** = new zero point,
    - on to contact + 10 steps or 50 kg (whichever comes first): **actual end point**,
@@ -305,13 +333,16 @@ Stop at any time with `x`, the Esc key in the browser, the STOP button or the ST
 | `mot null` / `mot ein` / `mot aus` | set position 0, motor current on/off |
 | `mot stop` | stop (also `x` and the STOP push-button) |
 | `mp` / `mp <name> <value>` | show/set parameters: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt` |
+| `einr` | state of the setup (WLAN, scale, drive, drive checked, stroke, completed) |
+| `einr antrieb ok` | mark direction and travel of the drive as checked (required for `mot kal` and pressing; then `s`) |
+| `einr fertig` / `einr neu` | complete the setup (only when everything is done) / reset it (assistant again, drive check again); then `s` |
 
 ### Pressing (production)
 
 On the main page `http://waegezelle.local/` (Seating view):
 
 Readiness is shown on the right as a checklist; while something is open, START is locked and the reason is shown
-below it. The setup assistant (Settings › Start assistant) walks through tare, test weight and stroke in one go.
+below it. The setup assistant (Settings › Start setup, `/einrichtung`) walks through everything once at the first start-up.
 
 1. **Insert the die and tare** – the weight of the die is subtracted.
 2. **Calibrate stroke** (without cartridge, required after every power-up): die end point = path 0, plus the
@@ -500,10 +531,11 @@ grams = (counts − tara) / faktor
 | Address | Content |
 |---|---|
 | `GET /` (also `/presse`) / `GET /geraet` | main page / scale & drive, gzip-compressed (`Content-Encoding: gzip`). Also while the drive is moving: the Pico sends in 2 KB pieces and drains the buffers for samples and the press recording in between. The main page asks before leaving while the drive is moving (otherwise the browser's raw data of the running press would be incomplete). |
+| `GET /einrichtung` | setup assistant (gzip) |
 | `GET /stil.css` / `GET /sprache.js` | shared stylesheet / language switch with the English texts of both pages (gzip, cached for 5 min) |
-| `GET /daten?p=<point>&l=<log>` | JSON: configuration, chart points (time, mean, min, max, smoothed), statistics, new log lines |
+| `GET /daten?p=<point>&l=<log>` | JSON: configuration (`cfg.einr` = setup bits: 1 drive checked, 2 completed), chart points (time, mean, min, max, smoothed), statistics, drive, new log lines |
 | `POST /cmd` with `c=<command>` | executes a command (header `X-Waegezelle: 1` required, see below) |
-| `GET /presse/status` | JSON: readiness, drive, active session, live curve, raw data status, new log lines |
+| `GET /presse/status` | JSON: readiness, drive, setup bits (`einr`), active session, live curve, raw data status, new log lines |
 | `GET /presse/roh?id=&ab=` | binary: every sample of the running/last press from sample `ab` (header 48 bytes + 8 bytes per sample, format in `src/web/presse_web.cpp` and `src/presse.h`) |
 | `GET /sitzungen` | JSON: all sessions and storage usage |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binary: headers of all presses / one press (format in `src/sitzungen.h`) |

@@ -180,6 +180,13 @@ static bool antriebPruefen() {
 
 static void antriebKalibrieren() {
   if (!antriebPruefen()) return;
+  // Die Kontaktsuche fährt bis zu 'mp hub' nach unten: bei falscher Richtung oder falschen Schritten/mm ginge
+  // die Fahrt ohne Kraftüberwachung nach oben bzw. viel weiter als gedacht. Deshalb erst nach der Prüfung.
+  if (!(cfg.einrichtung & EINR_ANTRIEB_GEPRUEFT) && !simulation) {
+    meld.println(F("# Antrieb noch nicht geprueft: Richtung und Weg im Einrichtungs-Assistenten (/einrichtung)"));
+    meld.println(F("#   bestaetigen bzw. nach eigener Pruefung 'einr antrieb ok' und 's'."));
+    return;
+  }
   meld.printf("# Endpunkt-Kalibrierung: langsam ab (%.2f mm/s, max. %.1f mm) bis Lastaenderung > %.0f g,\n",
               mot.vSuchMmS, mot.hubMm, mot.kontaktG);
   meld.printf("#   dann bis Kontakt + %ld Schritte oder %.1f kg, danach zurueck. Abbruch: 'x' oder STOPP-Taster.\n",
@@ -367,6 +374,8 @@ void motorParameter(const char *name, const char *wert) {
   if (!wert) { meld.println(F("# Aufruf: mp <name> <wert>   ('mp' zeigt alle Parameter)")); return; }
   const float w = strtof(wert, nullptr);
   bool ok = isfinite(w);
+  const float altSpmm = mot.schritteProMm;
+  const uint8_t altDir = mot.dirAb, altInv = mot.invertiert;
   if      (strcmp(name, "spmm") == 0)    { ok = ok && w >= 0.0f && w <= 100000.0f; if (ok) mot.schritteProMm = w; }
   else if (strcmp(name, "dir") == 0)     { ok = ok && (w == 0.0f || w == 1.0f);   if (ok) mot.dirAb = (uint8_t)w; }
   else if (strcmp(name, "inv") == 0)     { ok = ok && (w == 0.0f || w == 1.0f);   if (ok) mot.invertiert = (uint8_t)w; }
@@ -390,6 +399,11 @@ void motorParameter(const char *name, const char *wert) {
   if (strcmp(name, "hub") == 0 || strcmp(name, "spmm") == 0) {   // altes Ergebnis passt nicht mehr
     mot.kalGueltig = 0;
     endpunktAktuell = false;
+  }
+  if ((cfg.einrichtung & EINR_ANTRIEB_GEPRUEFT) &&
+      (mot.schritteProMm != altSpmm || mot.dirAb != altDir || mot.invertiert != altInv)) {
+    cfg.einrichtung &= (uint8_t)~EINR_ANTRIEB_GEPRUEFT;          // Richtung/Weg gelten nicht mehr als geprüft
+    meld.println(F("# Richtung bzw. Schritte/mm geaendert: Antrieb neu pruefen (Einrichtung, 'einr antrieb ok')."));
   }
   antriebSenden(antrieb::BefehlTyp::PARAM, 0);
   meld.printf("# %s = %s (mit 's' speichern)\n", name, wert);

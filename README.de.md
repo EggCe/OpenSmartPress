@@ -23,6 +23,9 @@ Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umsch
 - **Weboberfläche** direkt vom Pico: Gewichtsanzeige, Live-Diagramm Zeit/Gewicht mit Min/Max-Band,
   Live-Statistik, Protokoll und Befehlszeile, auf **Deutsch oder Englisch** (Umschalter DE/EN). Erklärungen und
   Einstelltipps stehen in [help.de.md](help.de.md) (englisch: [help.md](help.md)).
+- **Einrichtungs-Assistent** für die erste Inbetriebnahme: Sicherheitshinweise, WLAN, Waage kalibrieren, Antrieb
+  einstellen, Richtung und Weg prüfen, Hub kalibrieren. Bediener sehen eine einfache Setzoberfläche; Diagnose und
+  Befehlszeile erscheinen nur im Entwicklermodus.
 - **Glättung** als gleitender Mittelwert über eine frei wählbare Zeit (0–60 s), unabhängig von der Datenrate.
 - **Tara und Kalibrierung** mit Plausibilitätsprüfung (Empfindlichkeit in mV/V, Unsicherheit des Faktors).
 - **Rauschanalyse**: Standardabweichung in Counts, µV und Gramm, effektive und rauschfreie Auflösung,
@@ -170,8 +173,9 @@ einem Rauschvergleich messen.
 
 | Adresse | Inhalt |
 |---|---|
-| `http://waegezelle.local/` | **Hauptseite** mit drei Ansichten: **Setzen** (Setzkurve, Ergebnis der letzten Patrone, Bereitschaft, START/STOPP, Patronen), **Auswertung** (Sortierung, Verteilung, v0, Serien, Trend, Statistik, Ladedaten, Lose vergleichen und verwalten), **Einstellungen** (Setzablauf, Auswertung, Darstellung, Simulation, Protokoll). `/presse` zeigt dieselbe Seite. |
-| `http://waegezelle.local/geraet` | **Waage & Antrieb** (Service, über Einstellungen): Live-Waage mit Verlauf, Datenrate, Glättung, Rauschtests, Tippbetrieb, Hub kalibrieren, Steifigkeitsprüfung, Protokoll und der **Einrichtungs-Assistent** (`/geraet#assistent`) |
+| `http://waegezelle.local/` | **Hauptseite** mit drei Ansichten: **Setzen** (Setzkurve, Ergebnis der letzten Patrone, Bereitschaft, START/STOPP, Patronen), **Auswertung** (Sortierung, Verteilung, v0, Serien, Trend, Statistik, Ladedaten, Lose vergleichen und verwalten), **Einstellungen** (Einrichtung, Setzablauf, Auswertung, Darstellung, WLAN, Entwicklermodus; im Entwicklermodus zusätzlich Simulation und Protokoll mit Befehlszeile). `/presse` zeigt dieselbe Seite. |
+| `http://waegezelle.local/einrichtung` | **Einrichtungs-Assistent** (erste Inbetriebnahme, Einstellungen › Einrichtung starten): Sicherheit, WLAN, Waage, Antrieb, Antrieb prüfen, Hub |
+| `http://waegezelle.local/geraet` | **Waage & Antrieb** (Service, **nur im Entwicklermodus**): Live-Waage mit Verlauf, Datenrate, Glättung, Rauschtests, Tippbetrieb, Hub kalibrieren, Steifigkeitsprüfung, Protokoll |
 | `http://waegezelle.local/wlan` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Einstellungen › WLAN) |
 
 Funktioniert `waegezelle.local` nicht, die IP-Adresse aus dem seriellen Monitor verwenden. Die Seiten liegen
@@ -209,11 +213,35 @@ Halsdruck-Fenster, Plateau-Gerade und einer Patrone mit zu niedrigem Halsdruck):
 
 ![Auswertung](docs/trend-view.png)
 
-**Waage & Antrieb – Live-Waage, Verlauf, Antrieb und Einrichtungs-Assistent:**
+**Waage & Antrieb (Entwicklermodus) – Live-Waage, Verlauf und Antrieb:**
 
 ![Waage & Antrieb](docs/weight-view.png)
 
 **Empfohlene Grundeinstellung zum Wiegen:** 2000 SPS, Glättung 0,5 s, Statistik 2–5 s.
+
+### Erste Inbetriebnahme (Einrichtungs-Assistent)
+
+1. **WLAN:** Ohne Zugangsdaten öffnet die Waage ihren Einrichtungs-Hotspot (siehe [WLAN einrichten](#wlan-einrichten)).
+   Nach dem Verbinden zeigt die WLAN-Seite die Adresse, die man aus dem eigenen Netz öffnet.
+2. Solange die Einrichtung nicht abgeschlossen ist, öffnet die Hauptseite von selbst den **Einrichtungs-Assistenten**
+   `/einrichtung` (nicht im Entwicklermodus; „Später“ schließt ihn für diesen Browser-Tab – das Setzen sperrt die
+   Firmware ohnehin):
+   - **Sicherheit:** Hinweise bestätigen (fest verdrahteter Not-Aus, keine Patrone, Hände aus dem Pressbereich).
+     Jeder Schritt, der den Antrieb bewegt, fragt zusätzlich seine eigene Checkliste ab.
+   - **Waage:** Datenrate 2000 SPS, Tara, Prüfgewicht (`k <g>`), Nullkontrolle, Speichern. Der Antrieb fährt erst
+     mit kalibrierter Waage.
+   - **Antrieb:** Pulse pro Umdrehung (DIP-Schalter des HB808C), Spindelsteigung und Übersetzung → Schritte pro mm,
+     nutzbarer Hub, Maximalkraft, ENA und ALM.
+   - **Antrieb prüfen:** 2 mm aufwärts – Richtung bestätigen (sonst wird `mp dir` umgestellt), 10 mm aufwärts – Weg
+     nachmessen (sonst werden die Schritte pro mm korrigiert), danach `einr antrieb ok`. Ohne diese Bestätigung
+     verweigert die Firmware Hub-Kalibrierung und Setzen; eine Änderung von `mp spmm`, `dir` oder `inv` setzt sie zurück.
+   - **Hub:** Endpunkt kalibrieren (`mot kal`) mit Rückstellweg (`mp kalrueck`).
+   - **Fertig:** `einr fertig`, mit `s` gespeichert.
+3. Nach Änderungen an Wägezelle, Antrieb oder Mechanik erneut über Einstellungen › **Einrichtung starten**.
+
+Der **Entwicklermodus** (Einstellungen › Entwicklermodus, je Browser gespeichert) zeigt die Simulation, die Seite
+Waage & Antrieb (`/geraet`) und das Protokoll mit Befehlszeile. Ohne ihn bleiben sie verborgen; `/geraet` leitet zu
+den Einstellungen um.
 
 ### WLAN einrichten
 
@@ -243,7 +271,7 @@ Hotspot. Über USB geht es ohne Hotspot: `wlan netz <SSID>`, `wlan pw <Passwort>
 Ein Verbindungsversuch hält Kern 0 bis zu einige Sekunden an. Er läuft daher nie, während der Antrieb fährt, und
 bei offenem Hotspot nur, solange kein Gerät mit dem Hotspot verbunden ist.
 
-### Erste Schritte
+### Erste Schritte über USB (ohne Assistent)
 
 1. Gerät 15–30 Minuten warmlaufen lassen.
 2. Zelle entlasten, **Tara** drücken (oder `t`).
@@ -285,7 +313,9 @@ Im Eingabefeld der Weboberfläche oder im seriellen Monitor. `h` zeigt alle Befe
    Vorher bewegt sich der Motor nicht.
 2. Waage kalibriert, Datenrate 2000 SPS. Unter 500 SPS oder ohne kalibrierten Faktor fährt der Antrieb nicht.
 3. Richtung prüfen: `mot ab 1` muss nach unten fahren, sonst `mp dir 0`/`1`. Weg mit `mot ab 10` nachmessen.
-4. Erste Fahrten mit kleiner Kraftgrenze: `mp fmax 2000`. Mit `s` speichern.
+4. Erste Fahrten mit kleiner Kraftgrenze: `mp fmax 2000`. Stimmen Richtung und Weg: `einr antrieb ok`, mit `s`
+   speichern. Ohne das werden `mot kal` und Setzen verweigert (der Einrichtungs-Assistent führt durch diese Prüfung);
+   eine spätere Änderung von `mp spmm`, `dir` oder `inv` setzt sie zurück.
 5. **Endpunkt-Kalibrierung** (Hub kalibrieren) mit dem Webknopf oder `mot kal`, Werkzeug liegt auf der Zelle:
    - langsam abwärts, bis die Last um mehr als 100 g steigt: **Werkzeug-Endpunkt** = neuer Nullpunkt,
    - weiter bis Kontakt + 10 Schritte oder bis 50 kg (was zuerst kommt): **tatsächlicher Endpunkt**,
@@ -303,13 +333,16 @@ Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOP
 | `mot null` / `mot ein` / `mot aus` | Position 0 setzen, Motorstrom ein/aus |
 | `mot stop` | anhalten (auch `x` und STOPP-Taster) |
 | `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt` |
+| `einr` | Stand der Einrichtung (WLAN, Waage, Antrieb, Antrieb geprüft, Hub, abgeschlossen) |
+| `einr antrieb ok` | Richtung und Weg des Antriebs als geprüft markieren (nötig für `mot kal` und Setzen; danach `s`) |
+| `einr fertig` / `einr neu` | Einrichtung abschließen (nur wenn alles erledigt ist) / zurücksetzen (Assistent und Antriebsprüfung neu); danach `s` |
 
 ### Pressen (Produktion)
 
 Auf der Hauptseite `http://waegezelle.local/` (Ansicht Setzen):
 
 Die Bereitschaft steht rechts als Checkliste; ist etwas offen, ist START gesperrt und der Grund steht darunter.
-Tara, Prüfgewicht und Hub zusammen führt der Einrichtungs-Assistent durch (Einstellungen › Assistent starten).
+Bei der ersten Inbetriebnahme führt der Einrichtungs-Assistent (Einstellungen › Einrichtung starten, `/einrichtung`) einmal durch alles.
 
 1. **Matrize einsetzen und tarieren** – das Gewicht der Matrize wird abgezogen.
 2. **Hub kalibrieren** (ohne Patrone, nach jedem Einschalten nötig): Matrizen-Endpunkt = Weg 0, dazu der
@@ -497,10 +530,11 @@ Gramm = (Counts − tara) / faktor
 | Adresse | Inhalt |
 |---|---|
 | `GET /` (auch `/presse`) / `GET /geraet` | Hauptseite / Waage & Antrieb, gzip-komprimiert (`Content-Encoding: gzip`). Auch während der Antrieb fährt: der Pico sendet in Stücken von 2 KB und leert dazwischen die Puffer für Messwerte und Pressaufzeichnung. Die Hauptseite fragt vor dem Verlassen nach, solange der Antrieb fährt (die Rohdaten der laufenden Pressung im Browser wären sonst unvollständig). |
+| `GET /einrichtung` | Einrichtungs-Assistent (gzip) |
 | `GET /stil.css` / `GET /sprache.js` | gemeinsames Stylesheet / Sprachwahl mit den englischen Texten beider Seiten (gzip, 5 min zwischengespeichert) |
-| `GET /daten?p=<punkt>&l=<log>` | JSON: Konfiguration, Diagrammpunkte (Zeit, Mittel, Min, Max, geglättet), Statistik, neue Protokollzeilen |
+| `GET /daten?p=<punkt>&l=<log>` | JSON: Konfiguration (`cfg.einr` = Einrichtungs-Bits: 1 Antrieb geprüft, 2 abgeschlossen), Diagrammpunkte (Zeit, Mittel, Min, Max, geglättet), Statistik, Antrieb, neue Protokollzeilen |
 | `POST /cmd` mit `c=<befehl>` | führt einen Befehl aus (Kopfzeile `X-Waegezelle: 1` nötig, siehe unten) |
-| `GET /presse/status` | JSON: Bereitschaft, Antrieb, aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
+| `GET /presse/status` | JSON: Bereitschaft, Antrieb, Einrichtungs-Bits (`einr`), aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
 | `GET /presse/roh?id=&ab=` | binär: jede Probe der laufenden/letzten Pressung ab Probe `ab` (Kopf 48 Byte + 8 Byte je Probe, Format in `src/web/presse_web.cpp` und `src/presse.h`) |
 | `GET /sitzungen` | JSON: alle Sitzungen und Speicherbelegung |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/sitzungen.h`) |

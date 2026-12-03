@@ -2,9 +2,10 @@
  * webui.h - Seite „Waage & Antrieb“ der Weboberfläche (/geraet, ohne externe Dateien)
  *
  * Live-Waage mit Verlauf, Messeinstellungen (Rate, Glättung, Statistik), Rauschtests, Antrieb (Tippbetrieb,
- * Hub kalibrieren, Steifigkeitsprüfung), Protokoll und der Einrichtungs-Assistent (#assistent):
- * Tara -> Prüfgewicht (k <g>) -> Hub kalibrieren (mot kal) -> Rauschcheck (n) -> Speichern (s).
- * Kopfleiste und Farbschema wie die Hauptseite (presse.h); erreichbar über Einstellungen.
+ * Hub kalibrieren, Steifigkeitsprüfung) und Protokoll mit Befehlszeile. Nur im Entwicklermodus (localStorage
+ * "wz_entwickler", Einstellungen der Hauptseite), sonst Umleitung dorthin. Der Einrichtungs-Assistent ist
+ * /einrichtung (einrichtung.h); #assistent leitet dorthin um.
+ * Kopfleiste und Farbschema wie die Hauptseite (presse.h).
  *
  * Der Browser fragt 4x pro Sekunde /daten ab (JSON: Graphpunkte, Statistik,
  * Konfiguration, neue Log-Zeilen) und schickt Befehle per POST an /cmd.
@@ -21,6 +22,8 @@ static const char WEBUI_HTML[] = R"WEBUI(<!doctype html>
 <title>Wägezelle – Waage &amp; Antrieb</title>
 <link rel="stylesheet" href="/stil.css">
 <script>try{const t=localStorage.getItem("wz_thema");if(t==="hell"||t==="dunkel")document.documentElement.dataset.thema=t;}catch(e){}</script>
+<script>try{const h=location.hash;if(h==="#assistent"||h==="#kalibrieren")location.replace("/einrichtung");
+  else if(localStorage.getItem("wz_entwickler")!=="1")location.replace("/#bEntwickler");}catch(e){}</script>
 <script src="/sprache.js"></script>
 <style>
 .seitenkopf{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between}
@@ -33,15 +36,6 @@ static const char WEBUI_HTML[] = R"WEBUI(<!doctype html>
 .yfest{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .yfest button{min-height:34px;padding:0 12px}
 .leiste label{font-size:13px}
-/* Assistent */
-#kalDlg{width:720px}
-.aswaage{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding:14px 16px;margin:14px 0 4px;
-border-radius:14px;background:var(--bg2);border:1px solid var(--rand)}
-.aswaage .wert{font-size:40px}
-.aswaage .einh{font-size:18px}
-#kalDlg .schritt:not(.jetzt):not(.ok) .knoepfe{opacity:.75}
-#kalDlg .schritt.jetzt b{color:var(--text)}
-#kalDlg input[type=number]{width:120px}
 </style></head><body>
 <div class="banner offline" id="offlineBanner" role="alert" hidden>Keine Verbindung zum Pico – Befehle sind gesperrt, die Seite verbindet sich von selbst neu.</div>
 <header class="kopf"><div class="innen">
@@ -63,7 +57,7 @@ border-radius:14px;background:var(--bg2);border:1px solid var(--rand)}
 <div class="seitenkopf">
   <div><div class="sub"><a href="/#einstellungen">Einstellungen</a> ›</div><h1>Waage &amp; Antrieb</h1></div>
   <div class="knoepfe" style="margin:0"><a class="knopf" href="/wlan" title="WLAN-Netz und Gerätename einstellen">WLAN</a>
-    <button class="primaer sendet" id="kalOeffnen" title="Tara, Prüfgewicht, Hub-Kalibrierung, Rauschcheck und Speichern der Reihe nach">Assistent starten</button></div>
+    <a class="knopf primaer" href="/einrichtung" title="Schritt für Schritt: WLAN, Waage, Antrieb einstellen und prüfen, Hub">Einrichtung</a></div>
 </div>
 
 <div class="oben">
@@ -147,40 +141,6 @@ border-radius:14px;background:var(--bg2);border:1px solid var(--rand)}
   </div>
 </div>
 
-<dialog id="kalDlg">
-  <div class="titel">Waage &amp; Hub einrichten</div>
-  <div class="sub">Der Reihe nach durchgehen; jeder Schritt lässt sich überspringen. Nach jedem Einschalten reichen meist Tara und Hub.
-    Für das Prüfgewicht vorher 15–30 min warmlaufen lassen, Datenrate 2000 SPS.</div>
-  <div class="aswaage">
-    <div><div class="etikett">Waage live</div><span class="wert" id="asWert">–</span><span class="einh">g</span></div>
-    <div class="sub" id="kalLauf">&nbsp;</div>
-  </div>
-  <div class="schritt" id="k1"><div class="nr">1</div><div>
-    <b>Matrize einsetzen und tarieren</b>
-    <div class="sub">Keine Patrone, nichts berühren. Mittelt etwa 2 s.</div>
-    <div class="knoepfe"><button class="sendet" id="kalTara">Tara setzen</button></div></div></div>
-  <div class="schritt" id="k2"><div class="nr">2</div><div>
-    <b>Prüfgewicht auflegen (optional)</b>
-    <div class="sub">Mittig, möglichst 5 kg oder mehr (10 % der Nennlast). Etwa 10 s warten, bis die Anzeige ruhig ist.</div>
-    <div class="sub" id="kalErg">–</div>
-    <div class="knoepfe"><label>Gewicht [g] <input type="number" id="kalG" min="1" max="50000" step="any" value="5000"></label>
-      <button class="sendet" id="kalStart">Kalibrieren</button></div></div></div>
-  <div class="schritt" id="k3"><div class="nr">3</div><div>
-    <b>Hub kalibrieren</b>
-    <div class="sub">Prüfgewicht abnehmen, Matrize eingesetzt, keine Patrone. Der Antrieb fährt langsam auf die Matrize und zurück.</div>
-    <div class="sub" id="asHub">–</div>
-    <div class="knoepfe"><button class="sendet" id="asHubStart">Hub kalibrieren</button><button class="stopp" data-c="x">STOPP</button></div></div></div>
-  <div class="schritt" id="k4"><div class="nr">4</div><div>
-    <b>Rauschcheck (optional)</b>
-    <div class="sub">Misst etwa 5 s ungeglättet – Zelle nicht berühren. Ergebnis im Protokoll und in der Live-Statistik.</div>
-    <div class="sub" id="asRausch">–</div>
-    <div class="knoepfe"><button class="sendet" id="asRauschStart">Rauschcheck</button></div></div></div>
-  <div class="schritt" id="k5"><div class="nr">5</div><div>
-    <b>Im Flash speichern</b>
-    <div class="sub">Tara, Faktor und Einstellungen überstehen danach einen Neustart. Der Hub muss nach jedem Einschalten neu kalibriert werden.</div>
-    <div class="knoepfe"><button class="primaer sendet" id="kalSpeichern">Speichern</button></div></div></div>
-  <div class="knoepfe"><a class="knopf" href="/#setzen">Zum Setzen</a><button id="kalZu">Schließen</button></div>
-</dialog>
 <dialog id="sfDlg" style="width:780px;max-width:calc(100vw - 32px)">
   <div class="titel">Steifigkeit prüfen</div>
   <div class="sub">Matrize über der Zelle, <b>keine Patrone</b>. Der Antrieb fährt in Schritten bis zur Zielkraft
@@ -401,72 +361,10 @@ function verarbeiten(d){
   if(document.activeElement!==selRate)selRate.value=String(cfg.stufe||cfg.rate);
   flAngleichen(cfg.filter);
   if(!wsGesetzt){$("ws").value=String(d.ws);wsGesetzt=true;}
-  wertZeigen();statusZeigen();motZeigen();kalZeigen();sfZeigen();leistenZeigen();
+  wertZeigen();statusZeigen();motZeigen();sfZeigen();leistenZeigen();
 }
 
-// ---------- Einrichtungs-Assistent (Dialog): Tara -> k <g> -> mot kal -> n -> s ----------
-// Tara, Kalibrieren und Rauschcheck sind Aufträge der Firmware (/daten: auftrag), die Hub-Kalibrierung eine Fahrt
-// (mot.lauf). Ein Schritt gilt als erledigt, wenn sein Auftrag lief und endete (Kalibrieren: Faktor geändert,
-// Hub: Position danach referenziert). Der aktuelle Schritt ist der erste nicht erledigte.
-let kalWarten=null;
-const asOk={tara:false,kal:false,hub:false,rausch:false,speichern:false};
-function kalAuftrag(art,c){
-  kalWarten={art,gesehen:false,t0:Date.now(),faktor:cfg?cfg.faktor:NaN,stId:st?st.id:null};
-  befehl(c);kalZeigen();
-}
-function kalZeigen(){
-  if(!$("kalDlg").open||!letzt||!cfg)return;
-  const w=kalWarten,m=letzt.mot||{};
-  if(w){
-    const laeuft=w.art==="hub"?!!m.lauf:!!letzt.auftrag;
-    if(laeuft)w.gesehen=true;
-    else if(w.gesehen||Date.now()-w.t0>(w.art==="hub"?4000:2500)){    // beendet (oder nie gestartet)
-      if(w.art==="tara")asOk.tara=w.gesehen;
-      if(w.art==="kal")asOk.kal=w.gesehen&&cfg.faktor!==w.faktor;
-      if(w.art==="hub")asOk.hub=w.gesehen&&!!m.ref;
-      if(w.art==="rausch")asOk.rausch=w.gesehen;
-      kalWarten=null;
-    }
-  }
-  if(!asOk.hub&&m.ref&&m.kal&&!(kalWarten&&kalWarten.art==="hub"))asOk.hub=true;   // seit dem Einschalten schon kalibriert
-  const reihe=["tara","kal","hub","rausch","speichern"],jetzt=reihe.find(k=>!asOk[k]);
-  reihe.forEach((k,i)=>{const el=$("k"+(i+1));el.classList.toggle("ok",asOk[k]);el.classList.toggle("jetzt",k===jetzt);});
-  $("asWert").textContent=f(umrechnenG(letzt.w),1);
-  const art=kalWarten&&kalWarten.art;
-  $("kalLauf").textContent=art==="tara"?T("Tara läuft …"):art==="kal"?T("Kalibrierung läuft … Gewicht nicht berühren"):
-    art==="hub"?T("Hub-Kalibrierung läuft …")+(m.ok?" "+f(m.pos/m.spmm,2)+" mm":""):art==="rausch"?T("Rauschcheck läuft … Zelle nicht berühren"):
-    (cfg.filter>0?T("geglättet über {0} s",f(cfg.filter_ist,3)):T("ungeglättet"));
-  $("kalErg").innerHTML=asOk.kal?T("Neuer Faktor <b>{0}</b> Counts/g · Anzeige jetzt <b>{1} g</b>. Details (Empfindlichkeit, Unsicherheit) im Protokoll.",
-    f(cfg.faktor,5),f(umrechnenG(letzt.w),1)):
-    (cfg.kal?T("Aktueller Faktor {0} Counts/g",f(cfg.faktor,5)):T("Noch nicht kalibriert (Schätzwert)"));
-  $("asHub").innerHTML=!m.ok?'<span class="warn">'+T("Antrieb nicht eingerichtet (mp spmm).")+'</span>':
-    m.kal&&m.ref?T("Kontakt {0} mm unter dem Start",f(m.kt/m.spmm,3))+" · "+T("Endpunkt <b>+{0} Schritte</b> bei <b>{1} kg</b>",m.ke,f(m.kk/1000,2)):
-    T("seit dem Einschalten noch nicht kalibriert");
-  $("asRausch").innerHTML=asOk.rausch&&st&&st.sigma>0?T("σ = <b>{0} g</b> je Messwert",f(st.sigma/(Math.abs(cfg.faktor)||1),3))+
-    (cfg.filter>0&&st.sg>0?" · "+T("σ geglättet <b>{0} g</b>",f(st.sg/(Math.abs(cfg.faktor)||1),4)):""):"–";
-  const sperre=!!kalWarten||!!letzt.auftrag||!!m.lauf;
-  for(const id of ["kalTara","kalStart","asRauschStart","kalSpeichern"])$(id).disabled=sperre;
-  $("asHubStart").disabled=sperre||!m.ok;
-}
 const umrechnenG=c=>(c-cfg.tara)/cfg.faktor;
-function assistentOeffnen(){
-  for(const k of Object.keys(asOk))asOk[k]=false;
-  kalWarten=null;$("kalDlg").showModal();kalZeigen();
-}
-$("kalOeffnen").onclick=assistentOeffnen;
-$("kalTara").onclick=()=>kalAuftrag("tara","t");
-$("kalStart").onclick=()=>{
-  const g=parseFloat(String($("kalG").value).replace(",","."));
-  if(!(g>0)){$("kalG").focus();return;}
-  if(!asOk.tara&&!confirm(T("Ohne Tara im Assistenten kalibrieren? Der aktuelle Nullpunkt wird verwendet.")))return;
-  kalAuftrag("kal","k "+g);
-};
-$("asHubStart").onclick=()=>kalAuftrag("hub","mot kal");
-$("asRauschStart").onclick=()=>kalAuftrag("rausch","n");
-$("kalSpeichern").onclick=()=>{befehl("s");asOk.speichern=true;kalZeigen();};
-$("kalZu").onclick=()=>$("kalDlg").close();
-// #assistent (Verweis aus Einstellungen/Setzen) und das frühere #kalibrieren öffnen den Assistenten
-if(location.hash==="#assistent"||location.hash==="#kalibrieren")setTimeout(assistentOeffnen,0);
 
 // ---------- Antrieb ----------
 document.addEventListener("keydown",e=>{if(e.key==="Escape")befehl("x");});   // Esc = STOPP
@@ -887,7 +785,7 @@ $("csv").onclick=()=>{
 const flTexte=()=>[...selFl.options].forEach(o=>{if(o.value!=="0")o.textContent=Number(o.value).toLocaleString(LOC())+" s";});
 spracheStart(()=>{
   flTexte();statZeigen();
-  if(letzt){wertZeigen();statusZeigen();motZeigen();kalZeigen();sfZeigen();sfErgZeigen();sfZeichnen();leistenZeigen();}
+  if(letzt){wertZeigen();statusZeigen();motZeigen();sfZeigen();sfErgZeigen();sfZeichnen();leistenZeigen();}
   else statusZeigen();
 });
 flTexte();

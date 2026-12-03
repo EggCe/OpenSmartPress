@@ -1,7 +1,8 @@
 /*
  * webserver.h - HTTP-Server der Weboberfläche (nur Kern 0)
  *
- *   GET  /geraet    Waage & Antrieb mit Einrichtungs-Assistent (seiten/webui.h)
+ *   GET  /geraet    Waage & Antrieb, Diagnose und Protokoll (seiten/webui.h; im Browser nur im Entwicklermodus)
+ *   GET  /einrichtung  Einrichtungs-Assistent: Sicherheit, WLAN, Waage, Antrieb, Hub (seiten/einrichtung.h)
  *   GET  /stil.css  gemeinsames Stylesheet (seiten/webstil.h)
  *   GET  /daten     JSON: Konfiguration, Graphpunkte, Statistik, Antrieb, neue Log-Zeilen
  *                   Parameter p/l = ab Punkt/Log-Position

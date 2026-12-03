@@ -21,7 +21,7 @@ import sys
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEITEN = os.path.join(WURZEL, "src", "web", "seiten")
 ZIEL = os.path.join(SEITEN, "gz")
-QUELLEN = ["webui.h", "presse.h", "webstil.h", "sprache.h", "wlan_seite.h"]
+QUELLEN = ["webui.h", "presse.h", "webstil.h", "sprache.h", "wlan_seite.h", "einrichtung.h"]
 
 ROHSTRING = re.compile(r'static const char (\w+)\[\] = R"(\w+)\((.*?)\)\2"\s*;', re.S)
 BYTES = re.compile(r"0x([0-9a-f]{2})")

@@ -6,7 +6,7 @@ Diese Seite erklärt jeden Regler und jede Kennzahl der Weboberfläche und gibt 
 Alle Werte beziehen sich auf den Aufbau: 50-kg-Wägezelle mit 1,0–2,0 mV/V, 5,00 V Speisung aus dem LT3042,
 ADS1256 mit PGA 64. Verdrahtung, Datenformate und Dateiaufbau stehen in der [README](README.de.md).
 
-**Inhalt:** [Schnellstart](#schnellstart) · [Signalweg](#signalweg) · [Regler](#regler) ·
+**Inhalt:** [Schnellstart](#schnellstart) · [Einrichtung](#einrichtung) · [Signalweg](#signalweg) · [Regler](#regler) ·
 [Kennzahlen](#kennzahlen) · [Datenrate](#datenrate) · [Tipps](#tipps) · [Kalibrieren](#kalibrieren) ·
 [Antrieb](#antrieb) · [Pressen](#pressen) · [Befehle](#befehle)
 
@@ -47,6 +47,39 @@ dann unter `http://waegezelle.local` (bzw. dem eingestellten Gerätenamen) errei
 
 ---
 
+## Einrichtung
+
+### Erste Inbetriebnahme
+
+Bei der ersten Inbetriebnahme führt der **Einrichtungs-Assistent** (`http://waegezelle.local/einrichtung`) durch
+alles, was die Presse braucht. Solange die Einrichtung nicht abgeschlossen ist, öffnet ihn die Hauptseite von
+selbst; **Später** schließt ihn für diesen Browser-Tab. Das Setzen sperrt die Firmware, bis Waage und Antrieb
+eingerichtet sind – das Überspringen des Assistenten umgeht das nicht. Erneut durchlaufen (neue Wägezelle, andere
+Spindel, geänderte Verdrahtung): Einstellungen › **Einrichtung starten**.
+
+Die Leiste oben zeigt alle Schritte; ein Haken heißt erledigt. Zu jedem Schritt kann man zurückspringen.
+
+| Schritt | Was passiert | Sicherheit |
+|---|---|---|
+| 1 Sicherheit | Hinweise lesen und bestätigen: fest verdrahteter Not-Aus in Reichweite, keine Patrone und keine Hülse in der Presse, Hände aus dem Bereich unter dem Presskopf. | Nötig für jede Fahrt im Assistenten (je Browser-Tab). |
+| 2 WLAN | Zeigt Netz, Verbindung und Adresse. „WLAN ändern …“ öffnet `/wlan` und führt zurück. | – |
+| 3 Waage | Datenrate 2000 SPS (wird automatisch gesetzt), Tara mit eingesetzter Matrize, Prüfgewicht (möglichst ≥ 5 kg) und **Kalibrieren**, dann Gewicht abnehmen: die Anzeige muss wieder etwa 0 g zeigen. **Stimmt – speichern** legt Tara und Faktor ab. Die Empfindlichkeit in mV/V wird auf Plausibilität geprüft (üblich 1–2 mV/V). | Ohne kalibrierte Waage fährt der Antrieb überhaupt nicht. |
+| 4 Antrieb | Pulse pro Motorumdrehung (DIP-Schalter SW1–4 des HB808C, Steuerplatine: 4000), Spindelsteigung (SFU1605: 5 mm) und Übersetzung ergeben die Schritte pro mm. Dazu: nutzbarer Hub (weiteste Fahrt der Hub-Kalibrierung), Maximalkraft, ENA und ALM. **Übernehmen und speichern**. | Die Maximalkraft stoppt jede Abwärtsfahrt sofort. Ohne ENA kommt eine Rückfrage. |
+| 5 Antrieb prüfen | Checkliste abhaken (Presskopf ≥ 15 mm vom oberen Anschlag und von der Matrize). **2 mm nach oben fahren** und angeben, wohin sich der Presskopf bewegt hat – ging er nach unten, wird die Richtung umgestellt und der Test wiederholt. **10 mm nach oben fahren**, den Weg mit Messschieber oder Lineal messen und eintragen – weicht er mehr als 0,2 mm ab, werden die Schritte pro mm korrigiert und der Test wiederholt. **Antrieb geprüft** bestätigt (`einr antrieb ok`). Tippknöpfe erscheinen erst, wenn die Richtung feststeht. | Ohne diese Bestätigung verweigert die Firmware Hub-Kalibrierung und Setzen. Eine spätere Änderung von Schritten/mm oder Richtung setzt sie zurück. |
+| 6 Hub | Rückstellweg über der Matrize („Danach stehen bleiben über der Matrize“), Checkliste (Matrize eingesetzt, nichts im Pressbereich), **Hub kalibrieren**. Zeigt Kontakttiefe und Endpunkt; schlägt es fehl, nennt ein Hinweis den Grund (kein Kontakt im Hub, Maximalkraft vor dem Kontakt). | Der Antrieb fährt langsam mit Kraftüberwachung nach unten; STOPP-Leiste, Esc und STOPP-Taster halten an. |
+| 7 Fertig | **Einrichtung abschließen** (`einr fertig` + `s`). | – |
+
+**Nach jedem Einschalten** (Ansicht Setzen): mit eingesetzter Matrize tarieren, dann Hub kalibrieren – die
+Position des Antriebs ist nach dem Ausschalten unbekannt. „Hub kalibrieren“ fragt dort vorher nach.
+
+### Entwicklermodus
+
+Einstellungen › **Entwicklermodus** (je Browser gespeichert) zeigt zusätzlich die Simulation, die Seite
+**Waage & Antrieb** (`/geraet`) und das Protokoll mit Befehlszeile. Ohne ihn sehen Bediener nur, was die Produktion
+braucht; `/geraet` leitet zu den Einstellungen um. Gedacht für Inbetriebnahme, Fehlersuche und Rauschmessungen.
+
+---
+
 ## Signalweg
 
 ### Vom Gewicht zur Zahl
@@ -76,9 +109,9 @@ Die Hauptseite `http://waegezelle.local/` hat drei Ansichten (Navigation oben):
   Ladedaten kurz, Tabelle der Patronen und Details der ausgewählten Patrone.
 - **Auswertung** – Sortierung und Verteilung, „Lohnt das Sortieren?“ (Kennwert ↔ v0, Chronograph-Import), Serien,
   Trend, Statistik des Loses, Ladedaten, Lose vergleichen und Lose verwalten.
-- **Einstellungen** – Setzablauf (Wege, Geschwindigkeiten, Kontakt, Maximalkraft, Haltezeit), Auswertung,
-  Darstellung, Simulation, WLAN, Protokoll mit Befehlszeile und der Weg zu **Waage & Antrieb** (`/geraet`) mit dem
-  Einrichtungs-Assistenten.
+- **Einstellungen** – Einrichtungs-Assistent, Setzablauf (Wege, Geschwindigkeiten, Kontakt, Maximalkraft,
+  Haltezeit), Auswertung, Darstellung, WLAN und Entwicklermodus; im [Entwicklermodus](#entwicklermodus) zusätzlich
+  Simulation, Protokoll mit Befehlszeile und der Weg zu **Waage & Antrieb** (`/geraet`).
 
 Begriffe: Pressung = **Patrone**, Sitzung = **Los**, Werkzeug = **Matrize**; Hersteller-Lose von Geschoss und Hülse
 heißen **Charge**. Befehle und Protokoll behalten die technischen Namen (`sit`, `pr`). Es gibt keinen Zugriffsschutz.
@@ -103,7 +136,7 @@ Auf allen Seiten gilt:
 
 ### Waage & Antrieb (`/geraet`)
 
-Erreichbar über Einstellungen › Waage & Antrieb. Oben stehen Live-Waage und Messeinstellungen, darunter der Verlauf,
+Nur im [Entwicklermodus](#entwicklermodus), über Einstellungen › Waage & Antrieb. Oben stehen Live-Waage und Messeinstellungen, darunter der Verlauf,
 der Antrieb, Live-Statistik und Protokoll.
 
 | Regler | Was er tut | Tipp |
@@ -118,7 +151,7 @@ der Antrieb, Live-Statistik und Protokoll.
 | Pause | Friert den angezeigten Verlauf ein. Die Messung läuft weiter. | Im angehaltenen Verlauf kann weiter gezoomt und verschoben werden. |
 | Y-Skala | **Auto** passt die Achse laufend an. **Auto mit Null** hält die Null-Linie im Bild. **Fest** nutzt die Werte für „von“ und „bis“ in der gewählten Einheit. | Im Diagramm: Mausrad zoomt um den Mauszeiger, Ziehen verschiebt, Doppelklick schaltet auf Auto. Bei fester Skala zeigt „▲ Werte darüber“ bzw. „▼ darunter“, dass etwas abgeschnitten ist. Beim Wechsel der Einheit springt die Skala auf Auto. |
 | Tara | Mittelt etwa 2 s und setzt diesen Wert als Nullpunkt. | Nur bei entlasteter, ruhiger Zelle drücken. |
-| Assistent starten | Öffnet den Einrichtungs-Assistenten: tarieren, Prüfgewicht auflegen und kalibrieren, Hub kalibrieren, Rauschcheck, speichern. Jeder Schritt lässt sich überspringen. | Siehe [Kalibrieren](#kalibrieren). |
+| Einrichtung | Öffnet den [Einrichtungs-Assistenten](#einrichtung) (`/einrichtung`). | – |
 | Speichern | Speichert Tara, Faktor, Glättung, Datenrate und Ausgabemodus dauerhaft (wie `s`). | Ohne Speichern gelten Änderungen nur bis zum Neustart. |
 | Rauschtest | Misst etwa 5 s ungeglättet und schreibt eine ausführliche Rauschanalyse ins Protokoll. | Zelle dabei nicht berühren. |
 | Rauschvergleich | Misst nacheinander bei mehreren Datenraten und gibt eine Vergleichstabelle aus. | Dauert etwa 25 s. Danach wird die vorherige Datenrate wiederhergestellt. |
@@ -250,9 +283,10 @@ Der Quarz steht als `ADS_TAKT_HZ` in `src/konfig.h` (Modul: 7680000).
 
 ### Faktor bestimmen
 
-Am einfachsten mit dem **Einrichtungs-Assistenten** (Einstellungen › Assistent starten bzw. `/geraet#assistent`): Er führt
-durch Tara, Kalibrieren mit dem bekannten Gewicht, Hub, Rauschcheck und Speichern und zeigt den neuen Faktor. Steht beim Setzen „Waage
-nicht kalibriert“, öffnet der Link dort diesen Dialog. Von Hand bzw. über USB:
+Am einfachsten mit dem **Einrichtungs-Assistenten** (Einstellungen › Einrichtung starten bzw. `/einrichtung`,
+Schritt „Waage“): Er führt durch Tara, Kalibrieren mit dem bekannten Gewicht, eine Nullkontrolle und Speichern und
+zeigt den neuen Faktor mit Empfindlichkeit. Steht beim Setzen „Waage nicht kalibriert“, öffnet der Link dort den
+Assistenten. Von Hand bzw. über USB:
 
 1. Datenrate 2000 SPS, Gerät warmgelaufen.
 2. Zelle entlasten, warten bis ruhig, **Tara**.
@@ -297,7 +331,9 @@ Alles kommt an die Klemmen der Steuerplatine (Pin-Tabellen in der [README](READM
 3. Richtung prüfen: `mot ab 1` muss nach unten fahren (Rechtslauf). Sonst `mp dir 0` bzw. `mp dir 1`.
 4. Weg prüfen: `mot ab 10` mit dem Messschieber nachmessen, bei Abweichung `spmm` anpassen.
 5. Stopp testen: langsam abwärts fahren und von Hand auf die Zelle drücken. Der Motor muss sofort stehen.
-6. Mit `s` speichern.
+6. Mit `einr antrieb ok` bestätigen und mit `s` speichern. Ohne diese Bestätigung werden `mot kal` und Setzen
+   verweigert; eine Änderung von `spmm`, `dir` oder `inv` setzt sie zurück. Der [Einrichtungs-Assistent](#einrichtung)
+   führt durch die Schritte 1–6.
 
 ### Hub kalibrieren (Endpunkt)
 
@@ -390,7 +426,7 @@ Patronen-Tabelle und Details folgen darunter. Auswertung und Einstellungen sind 
    Rückfahrgeschwindigkeit zurück zum Start. Ist eine Hülsennummer eingetragen, steht sie auf dem START-Knopf.
 
 Fehlt etwas, ist START gesperrt; der Grund steht unter dem Knopf, die offenen Punkte der Checkliste sind nicht
-abgehakt. Tara, Prüfgewicht und Hub zusammen führt der Einrichtungs-Assistent durch.
+abgehakt. Bei der ersten Inbetriebnahme führt der [Einrichtungs-Assistent](#einrichtung) einmal durch alles.
 
 ### Diagramm und Kennwerte
 
@@ -581,7 +617,7 @@ zurück. „Im Flash speichern“ übernimmt offene Änderungen und speichert da
 
 ### Simulation ohne Motor
 
-`sim an` oder der Schalter unter Einstellungen › Simulation: Die Kraft wird aus der Position berechnet – virtuelles Werkzeug
+`sim an` oder der Schalter unter Einstellungen › Simulation ([Entwicklermodus](#entwicklermodus)): Die Kraft wird aus der Position berechnet – virtuelles Werkzeug
 unter der aktuellen Position, je Pressung ein Werkstück mit zufälliger Spitzenkraft. ADC und Zelle müssen
 angeschlossen sein, `mp spmm` gesetzt. Danach Hub kalibrieren und pressen. Simulierte Pressungen sind markiert;
 nach einem Neustart ist die Simulation aus. Solange sie läuft, steht oben auf der Hauptseite ein orangefarbener
@@ -651,6 +687,7 @@ Eingabe im Feld unter dem Protokoll oder im seriellen Monitor (Zeilenende „Neu
 | `mot null\|ein\|aus` | Position 0 setzen, Motorstrom ein bzw. aus |
 | `mot stop` | Anhalten (auch `x`, Esc im Browser, STOPP-Taster) |
 | `mp [name wert]` | Antrieb- und Press-Parameter anzeigen bzw. setzen (u. a. `anfahrt`, `vpress`, `halt`) |
+| `einr` | Stand der Einrichtung; `einr antrieb ok` = Antrieb geprüft (nötig für `mot kal` und Setzen), `einr fertig` = abschließen, `einr neu` = zurücksetzen (danach `s`) |
 | `pr` / `pr x` | Pressung starten (wie START-Taster) / abbrechen |
 | `sim [an\|aus]` | Simulation ohne Motor (Kraft aus der Position berechnet) |
 | `sim par` / `sim <name> <wert>` | Simulationsparameter anzeigen / setzen: `werkzeug weg fmin fmax rauschen riss spitze` |

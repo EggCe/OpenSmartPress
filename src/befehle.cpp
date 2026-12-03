@@ -58,6 +58,9 @@ static void zeigeHilfe() {
   meld.println(F("#      mot null|ein|aus   Position 0 setzen / Motorstrom ein / aus"));
   meld.println(F("#      mot stop           anhalten (auch 'x' und STOPP-Taster)"));
   meld.println(F("#      mp [name wert]     Antrieb- und Press-Parameter anzeigen bzw. setzen (anfahrt, vpress, vanfahrt, vrueck, halt, kalrueck ...)"));
+  meld.println(F("#      einr               Stand der Einrichtung (Assistent: Webseite /einrichtung)"));
+  meld.println(F("#      einr antrieb ok    Richtung und Weg des Antriebs als geprueft markieren (sonst kein 'mot kal'/Pressen)"));
+  meld.println(F("#      einr fertig | neu  Einrichtung abschliessen / zuruecksetzen (danach 's')"));
   meld.println(F("#      enc [0|aus]        Encoder-Test: EA+/EB+ ueber Teiler an GP10/GP11 mitzaehlen"));
   meld.println(F("#      wlan [an|aus]      WLAN-Status bzw. ein-/ausschalten"));
   meld.println(F("#                         ('wlan aus' fuer Rauschmessungen ohne Funk; danach nur per USB wieder an)"));
@@ -70,6 +73,46 @@ static void zeigeHilfe() {
   meld.println(F("#      wd test 0|1        Kern 0 bzw. 1 absichtlich aufhaengen (Watchdog pruefen, loest Neustart aus)"));
   meld.println(F("# Ablauf: Zelle entlasten -> 't' -> Gewicht auflegen -> 'k 5000' -> 's'"));
   meld.println(F("# ---------------------------------------------------------------"));
+}
+
+// Befehl 'einr': Stand der Erstinbetriebnahme (Einrichtungs-Assistent /einrichtung)
+static void einrBefehl(const char *a1, const char *a2) {
+  if (!a1) {
+    const WlanStatus w = wlanStatus();
+    meld.println(F("# ---------------- Einrichtung ----------------"));
+    meld.printf("# 1 WLAN:              %s\n", w.verbunden ? "verbunden" : (w.zugang ? "nicht verbunden" : "keine Zugangsdaten"));
+    meld.printf("# 2 Waage kalibriert:  %s (Datenrate %.0f SPS%s)\n", cfg.kalibriert ? "ja" : "NEIN", ads.sampleRate(),
+                ads.sampleRate() < 500.0f ? ", fuer den Antrieb mind. 500" : "");
+    meld.printf("# 3 Antrieb:           %s\n", mot.schritteProMm > 0.0f ? "eingestellt" : "NICHT eingestellt ('mp spmm')");
+    meld.printf("# 4 Antrieb geprueft:  %s\n", (cfg.einrichtung & EINR_ANTRIEB_GEPRUEFT) ? "ja" : "NEIN ('einr antrieb ok')");
+    meld.printf("# 5 Hub kalibriert:    %s\n", motorEndpunktAktuell() ? "ja (seit dem Einschalten)" :
+                                                (mot.kalGueltig ? "frueher ja, seit dem Einschalten nicht" : "NEIN ('mot kal')"));
+    meld.printf("# Abgeschlossen:       %s\n", (cfg.einrichtung & EINR_FERTIG) ? "ja" : "NEIN ('einr fertig')");
+    return;
+  }
+  if (antrieb::beschaeftigt()) { meld.println(F("# Antrieb faehrt - erst danach ('x').")); return; }
+  if (strcmp(a1, "antrieb") == 0 && a2 && strcmp(a2, "ok") == 0) {
+    if (mot.schritteProMm <= 0.0f) { meld.println(F("# Erst Schritte pro mm einstellen ('mp spmm').")); return; }
+    cfg.einrichtung |= EINR_ANTRIEB_GEPRUEFT;
+    meld.println(F("# Antrieb geprueft: Richtung und Weg bestaetigt (mit 's' speichern)."));
+    return;
+  }
+  if (strcmp(a1, "fertig") == 0) {
+    const char *fehlt = !cfg.kalibriert ? "Waage kalibrieren ('k <g>')"
+                      : mot.schritteProMm <= 0.0f ? "Antrieb einstellen ('mp spmm')"
+                      : !(cfg.einrichtung & EINR_ANTRIEB_GEPRUEFT) ? "Antrieb pruefen ('einr antrieb ok')"
+                      : !mot.kalGueltig ? "Hub kalibrieren ('mot kal')" : nullptr;
+    if (fehlt) { meld.printf("# Einrichtung noch nicht vollstaendig: %s.\n", fehlt); return; }
+    cfg.einrichtung |= EINR_FERTIG;
+    meld.println(F("# Einrichtung abgeschlossen (mit 's' speichern)."));
+    return;
+  }
+  if (strcmp(a1, "neu") == 0) {
+    cfg.einrichtung &= (uint8_t)~(EINR_ANTRIEB_GEPRUEFT | EINR_FERTIG);
+    meld.println(F("# Einrichtung zurueckgesetzt: Assistent /einrichtung, Antrieb neu pruefen (mit 's' speichern)."));
+    return;
+  }
+  meld.println(F("# Aufruf: einr | einr antrieb ok | einr fertig | einr neu"));
 }
 
 static void zeigeInfo() {
@@ -108,6 +151,7 @@ static void zeigeInfo() {
     meld.printf("# Antrieb:        %s, %s\n", antrieb::zustandText(s.zustand),
                 mot.schritteProMm > 0.0f ? "eingerichtet ('mot' fuer Details)" : "nicht eingerichtet ('mp spmm')");
   }
+  meld.printf("# Einrichtung:    %s\n", (cfg.einrichtung & EINR_FERTIG) ? "abgeschlossen" : "NICHT abgeschlossen ('einr')");
   meld.println(F("# -----------------------------------------"));
 }
 
@@ -185,6 +229,7 @@ void verarbeiteBefehl(char *text) {
   }
   if (strcmp(cmd, "mot") == 0) { motorBefehl(a1, a2); return; }
   if (strcmp(cmd, "mp") == 0)  { motorParameter(a1, a2); return; }
+  if (strcmp(cmd, "einr") == 0) { einrBefehl(a1, a2); return; }
   if (strcmp(cmd, "enc") == 0) { geberBefehl(a1); return; }
   if (ist(cmd, "m", "modus")) {    // auch während eines Auftrags erlaubt
     long m = -1;

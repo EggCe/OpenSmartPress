@@ -163,6 +163,10 @@ void einstellungenStarten() {
   } else {
     motorStandard();
     meld.println(F("# Antrieb: Standardwerte, nicht eingerichtet ('mp' zeigt die Parameter)."));
+    cfg.einrichtung &= (uint8_t)~(EINR_ANTRIEB_GEPRUEFT | EINR_FERTIG);   // Prüfung galt den alten Werten
+  }
+  if (!(cfg.einrichtung & EINR_FERTIG)) {
+    meld.println(F("# Einrichtung nicht abgeschlossen: Assistent unter http://<name>.local/einrichtung ('einr')."));
   }
 
   if (blockLaden(pres, dateiDa, d.p, PRESSE_EEPROM_ADR, ausEeprom)) {

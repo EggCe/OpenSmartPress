@@ -54,7 +54,7 @@ translation (see "Bilingual docs and UI" above).
   ~/bin/arduino-cli compile --fqbn rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152 --warnings all --build-path build .
   python tools/ram_pruefen.py build
   ```
-  Must build without compiler warnings. Reference size: ~573 KB of 2 MB flash, ~402 KB of 512 KB static RAM (~120 KB
+  Must build without compiler warnings. Reference size: ~618 KB of 2 MB flash, ~402 KB of 512 KB static RAM (~120 KB
   left for heap/stack — the IDE's "low memory" notice above 75 % is expected; `roh[ROH_N]` is 128 KB, the press
   recording ring `proben[PROBEN_N]` 96 KB; CI fails above 410 000 bytes; `wd` shows both cores' stack
   high-water marks). `tools/ram_pruefen.py` disassembles the build and fails if any `.time_critical` function of the
@@ -143,14 +143,24 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.st
 - **Flash writes pause core 1** (ADC ISR, step counting). All writes go through `sitzungen.cpp`, which refuses while
   `antrieb::beschaeftigt()`, and call `watchdogWarten()` + `messTimeoutNeustart()` afterwards.
 - Web UI layout: `/` (also `/presse`) is the main page `presse.h` with three hash views (`#setzen`, `#auswertung`,
-  `#einstellungen`; `hashAnwenden()` opens the view containing any other anchor), `/geraet` is `webui.h` (scale & drive,
-  setup assistant `#assistent`: tare → `k <g>` → `mot kal` → `n` → `s`), `/wlan` is `wlan_seite.h`. The UI uses
+  `#einstellungen`; `hashAnwenden()` opens the view containing any other anchor), `/einrichtung` is `einrichtung.h`
+  (setup assistant, see below), `/geraet` is `webui.h` (scale & drive, developer mode only), `/wlan` is
+  `wlan_seite.h`. The UI uses
   reloading terms (press = Patrone, session = Los, tool = Matrize, plateau force = Halsdruck, insertion peak =
   Losbrechkraft, manufacturer lot = Charge); commands, log, firmware texts and formats keep the technical names
   (firmware reasons are mapped for display in `DE_TEXT`). Colour scheme: `wz_thema` = "" (system) / "hell" / "dunkel",
   tokens in `webstil.h` (light values exist twice: `[data-thema="hell"]` and the `prefers-color-scheme` block; canvas
   code reads `--akzent`, `--ar`, `--wr`, `--fr`, `--hell` etc., keep those names). Charts in a hidden view are skipped
   (`sichtbar()`). The previous UI is kept in `backup/web-v1/` (not compiled).
+- **First start-up and developer mode:** `Einstellungen::einrichtung` (former reserve byte) holds `EINR_ANTRIEB_GEPRUEFT`
+  (direction and steps/mm confirmed, `einr antrieb ok`; without it `mot kal` and `presseBereit()` refuse unless
+  simulating; `mp spmm/dir/inv` with a new value clears it) and `EINR_FERTIG` (`einr fertig`); both go out as `einr`
+  in `/daten` (`cfg`) and `/presse/status`. The main page redirects to `/einrichtung` while `EINR_FERTIG` is missing
+  (not in developer mode, not after "Später", sessionStorage `wz_einr_spaeter`). The assistant (safety → WLAN →
+  scale → drive `mp` → direction/travel check → `mot kal` → `einr fertig`) gates every move behind a checklist.
+  Developer mode = localStorage `wz_entwickler`: elements with class `nurEntw` (simulation, log/command line, link to
+  `/geraet`) are hidden without it, and `webui.h` redirects to `/#bEntwickler`. Keep safety-relevant checks in the
+  firmware; the page only guides.
 - Web: main page routes in `src/web/presse_web.cpp` (status, sessions, binary curves, CSV/JSON export). Long
   responses call `hintergrund()` = `webHintergrund()` (feed watchdog, drain ADC samples, `presseSchritt()`). JSON helpers `jsonStart/jsonf/jsonEnde` live in
   `webserver.cpp`. The START button (GP6) starts a press; calibration only via web/`mot kal`.

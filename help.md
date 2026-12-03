@@ -10,7 +10,7 @@ The web interface can be switched between German and English (**DE / EN**, top r
 page). The log and the Pico's messages stay German; commands are German words (e.g. `an` = on,
 `aus` = off, `ja` = yes) and are explained in the [command table](#commands).
 
-**Contents:** [Quick start](#quick-start) · [Signal path](#signal-path) · [Controls](#controls) ·
+**Contents:** [Quick start](#quick-start) · [Setup](#setup) · [Signal path](#signal-path) · [Controls](#controls) ·
 [Figures](#figures) · [Data rate](#data-rate) · [Tips](#tips) · [Calibration](#calibration) ·
 [Drive](#drive) · [Pressing](#pressing) · [Commands](#commands)
 
@@ -51,6 +51,39 @@ opens by itself (otherwise `http://192.168.42.1/wlan`): **Search networks**, cho
 
 ---
 
+## Setup
+
+### First start-up
+
+At the first start-up the **setup assistant** (`http://waegezelle.local/einrichtung`) guides you through
+everything the press needs. As long as the setup is not completed, the main page opens it by itself; **Later**
+closes it for this browser tab. Seating stays locked by the firmware until scale and drive are set up – skipping
+the assistant does not bypass that. To run it again (new load cell, other spindle, changed wiring): Settings ›
+**Start setup**.
+
+The progress bar at the top shows every step; a tick means done. You can jump back to any step.
+
+| Step | What happens | Safety |
+|---|---|---|
+| 1 Safety | Read and confirm the notes: hard-wired emergency stop within reach, no cartridge or case in the press, hands out of the area below the ram. | Required for every move in the assistant (per browser tab). |
+| 2 WLAN | Shows network, connection and address. "Change WLAN …" opens `/wlan` and comes back. | – |
+| 3 Scale | Data rate 2000 SPS (set automatically), tare with the die inserted, test weight (preferably ≥ 5 kg) and **Calibrate**, then remove the weight: the reading must return to about 0 g. **Correct – save** stores tare and factor. The sensitivity in mV/V is checked for plausibility (typically 1–2 mV/V). | Without a calibrated scale the drive does not move at all. |
+| 4 Drive | Pulses per motor revolution (DIP switches SW1–4 of the HB808C, control board: 4000), spindle pitch (SFU1605: 5 mm) and gear ratio give the steps per mm. Also: usable stroke (longest move of the stroke calibration), maximum force, ENA and ALM. **Apply and save**. | The maximum force stops every downward move immediately. Without ENA you are asked to confirm. |
+| 5 Check drive | Tick the checklist (ram ≥ 15 mm from the upper stop and the die). **Move up 2 mm** and say which way the ram moved – if it went down, the direction is reversed and the test repeated. **Move up 10 mm**, measure the travel with a caliper or ruler and enter it – if it deviates by more than 0.2 mm, the steps per mm are corrected and the test repeated. **Drive checked** confirms (`einr antrieb ok`). Jog buttons only appear once the direction is known. | Without this confirmation the firmware refuses the stroke calibration and pressing. Changing steps/mm or the direction later resets it. |
+| 6 Stroke | Return distance above the die ("Then stop above the die at"), checklist (die inserted, nothing in the press area), **Calibrate stroke**. Shows contact depth and end point; if it fails, a hint explains why (no contact within the stroke, maximum force before contact). | The drive moves down slowly with force monitoring; STOP bar, Esc and the STOP push-button stop it. |
+| 7 Done | **Complete setup** (`einr fertig` + `s`). | – |
+
+**After every power-up** (Seating view): tare with the die inserted, then calibrate the stroke – the drive
+position is unknown after switching off. "Calibrate stroke" there asks for confirmation first.
+
+### Developer mode
+
+Settings › **Developer mode** (stored per browser) additionally shows the simulation, the page **Scale & drive**
+(`/geraet`) and the log with the command line. Without it, operators only see what production needs; `/geraet`
+redirects to the settings. Use it for bring-up, troubleshooting and noise measurements.
+
+---
+
 ## Signal path
 
 ### From weight to number
@@ -80,8 +113,9 @@ The main page `http://waegezelle.local/` has three views (navigation at the top)
   START/STOP, load data summary, table of cartridges and details of the selected cartridge.
 - **Evaluation** – sorting and distribution, "Is sorting worth it?" (indicator ↔ MV, chronograph import), strings,
   trend, batch statistics, load data, compare batches and manage batches.
-- **Settings** – seating sequence (paths, speeds, contact, max. force, hold time), evaluation, appearance,
-  simulation, WLAN, log with command line and the way to **Scale & drive** (`/geraet`) with the setup assistant.
+- **Settings** – setup assistant, seating sequence (paths, speeds, contact, max. force, hold time), evaluation,
+  appearance, WLAN and developer mode; in [developer mode](#developer-mode) also simulation, log with command line
+  and the way to **Scale & drive** (`/geraet`).
 
 Terms: press = **cartridge**, session = **batch** (German "Los"), tool = **die**; manufacturer lots of bullets and
 cases are called **lot** (German "Charge"). Commands and log keep the technical names (`sit`, `pr`). There is no
@@ -108,7 +142,7 @@ On all pages:
 
 ### Scale & drive (`/geraet`)
 
-Reached via Settings › Scale & drive. At the top are the live scale and the measurement settings, below them the
+Only in [developer mode](#developer-mode), via Settings › Scale & drive. At the top are the live scale and the measurement settings, below them the
 history, the drive, live statistics and the log.
 
 | Control | What it does | Tip |
@@ -123,7 +157,7 @@ history, the drive, live statistics and the log.
 | Pause | Freezes the displayed history. Measuring continues. | In the frozen history you can still zoom and pan. |
 | Y scale | **Auto** adjusts the axis continuously. **Auto with zero** keeps the zero line in view. **Fixed** uses the "from" and "to" values in the selected unit. | In the chart: mouse wheel zooms around the pointer, dragging pans, double-click switches to Auto. With a fixed scale "▲ values above" or "▼ values below" shows that something is cut off. Changing the unit switches the scale to Auto. |
 | Tare | Averages for about 2 s and sets this value as the zero point. | Only press with an unloaded, steady cell. |
-| Start assistant | Opens the setup assistant: tare, place the test weight and calibrate, calibrate the stroke, noise check, save. Every step can be skipped. | See [Calibration](#calibration). |
+| Setup | Opens the [setup assistant](#setup) (`/einrichtung`). | – |
 | Save | Saves tare, factor, smoothing, data rate and output mode permanently (like `s`). | Without saving, changes only last until restart. |
 | Noise test | Measures about 5 s unsmoothed and writes a detailed noise analysis to the log. | Do not touch the cell meanwhile. |
 | Noise comparison | Measures at several data rates in turn and outputs a comparison table. | Takes about 25 s. Afterwards the previous data rate is restored. |
@@ -255,9 +289,9 @@ along: step 50 measures at 52.1 SPS and rejects 50 Hz much less. The crystal is 
 
 ### Determining the factor
 
-The easiest way is the **setup assistant** (Settings › Start assistant or `/geraet#assistent`): it guides you through
-tare, calibration with the known weight, stroke, noise check and saving, and shows the new factor. If the Seating view
-says "Scale not calibrated", the link there opens the assistant. Manually or over USB:
+The easiest way is the **setup assistant** (Settings › Start setup or `/einrichtung`, step "Scale"): it guides
+you through tare, calibration with the known weight, a zero check and saving, and shows the new factor with its
+sensitivity. If the Seating view says "Scale not calibrated", the link there opens the assistant. Manually or over USB:
 
 1. Data rate 2000 SPS, device warmed up.
 2. Unload the cell, wait until steady, **Tare**.
@@ -303,7 +337,8 @@ Everything connects to the control board's terminals (pin tables in the [README]
 3. Check the direction: `mot ab 1` must move down (clockwise). Otherwise `mp dir 0` or `mp dir 1`.
 4. Check the distance: measure `mot ab 10` with a caliper, adjust `spmm` if it deviates.
 5. Test the stop: move down slowly and press on the cell by hand. The motor must stop immediately.
-6. Save with `s`.
+6. Confirm with `einr antrieb ok` and save with `s`. Without this confirmation `mot kal` and pressing are refused;
+   changing `spmm`, `dir` or `inv` resets it. The [setup assistant](#setup) guides you through steps 1–6.
 
 ### Calibrating the stroke (end point)
 
@@ -396,7 +431,7 @@ the top).
    case number is entered, it is shown on the START button.
 
 If something is missing, START is locked; the reason is shown below the button and the open items of the checklist
-are not ticked. The setup assistant walks through tare, test weight and stroke in one go.
+are not ticked. At the first start-up the [setup assistant](#setup) walks through everything once.
 
 ### Chart and indicators
 
@@ -586,7 +621,7 @@ this out.
 
 ### Simulation without motor
 
-`sim an` or the switch under Settings › Simulation: the force is calculated from the position – virtual tool
+`sim an` or the switch under Settings › Simulation ([developer mode](#developer-mode)): the force is calculated from the position – virtual tool
 below the current position, per press a workpiece with a random peak force. ADC and cell must be
 connected, `mp spmm` set. Then calibrate the stroke and press. Simulated presses are marked;
 after a restart the simulation is off. While it runs, an orange bar with "End simulation" appears at the top
@@ -657,6 +692,7 @@ Commands and the firmware's answers are German; the English meaning of the Germa
 | `mot null\|ein\|aus` | set position 0 (zero), motor current on / off |
 | `mot stop` | stop (also `x`, Esc in the browser, STOP push-button) |
 | `mp [name value]` | show or set drive and press parameters (e.g. `anfahrt`, `vpress`, `halt`) |
+| `einr` | state of the setup; `einr antrieb ok` = drive checked (required for `mot kal` and pressing), `einr fertig` = complete, `einr neu` = reset (then `s`) |
 | `pr` / `pr x` | start a press (like the START push-button) / abort |
 | `sim [an\|aus]` | simulation without motor (on / off; force calculated from the position) |
 | `sim par` / `sim <name> <value>` | show / set simulation parameters: `werkzeug weg fmin fmax rauschen riss spitze` (tool, path, min/max force, noise, crack, peak) |

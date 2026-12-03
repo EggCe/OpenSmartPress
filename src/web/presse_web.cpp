@@ -66,9 +66,9 @@ static void webPresseStatus() {
   jsonf("{\"t\":%lu,\"bereit\":%u,\"grund\":\"%s\",\"zust\":\"%s\",\"bes\":%u,\"alarm\":%u,",
         (unsigned long)millis(), bereit ? 1u : 0u, grund, antrieb::zustandText(s.zustand),
         antrieb::beschaeftigt() ? 1u : 0u, s.alarm ? 1u : 0u);
-  jsonf("\"ok\":%u,\"rate\":%g,\"kal\":%u,\"auftrag\":%u,\"ref\":%u,\"sim\":%u,",
+  jsonf("\"ok\":%u,\"rate\":%g,\"kal\":%u,\"auftrag\":%u,\"ref\":%u,\"sim\":%u,\"einr\":%u,",
         adsOk ? 1u : 0u, (double)ads.sampleRate(), (unsigned)cfg.kalibriert, auftragLaeuft() ? 1u : 0u,
-        s.referenziert ? 1u : 0u, motorSimulation() ? 1u : 0u);
+        s.referenziert ? 1u : 0u, motorSimulation() ? 1u : 0u, (unsigned)cfg.einrichtung);
   jsonZahl("pos", mot.schritteProMm > 0.0f ? (float)(s.position / spmm) : NAN, 3);
   jsonZahl("kraft", adsOk ? (float)(inGramm(filterMittel()) * N_PRO_GRAMM) : NAN, 2);
   jsonZahl("last", (float)(s.lastCounts / fa * N_PRO_GRAMM), 2);

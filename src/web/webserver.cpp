@@ -20,6 +20,7 @@
 #include "seiten/gz/webstil_gz.h"
 #include "seiten/gz/webui_gz.h"
 #include "seiten/gz/sprache_gz.h"
+#include "seiten/gz/einrichtung_gz.h"
 
 static WebServer server(80);
 static char      jsonPuf[1400];
@@ -102,6 +103,11 @@ static void webSeite() {
   webSeiteSenden("text/html; charset=utf-8", WEBUI_HTML_GZ, WEBUI_HTML_GZ_LAENGE);
 }
 
+// Einrichtungs-Assistent (einrichtung.h): Erstinbetriebnahme WLAN -> Waage -> Antrieb
+static void webEinrichtung() {
+  webSeiteSenden("text/html; charset=utf-8", EINRICHTUNG_HTML_GZ, EINRICHTUNG_HTML_GZ_LAENGE, "no-store");
+}
+
 // 5 Minuten zwischenspeichern: nach einem Firmware-Update ist neues CSS spätestens dann aktiv
 static void webStil() {
   webSeiteSenden("text/css; charset=utf-8", WEBUI_CSS_GZ, WEBUI_CSS_GZ_LAENGE, "max-age=300");
@@ -136,10 +142,10 @@ static void webDaten() {
   jsonLen = 0;
 
   jsonf("{\"t\":%lu,\"cfg\":{\"rate\":%g,\"stufe\":%g,\"uv\":%.9g,\"tara\":%.3f,\"faktor\":%.6f,\"kal\":%u,"
-        "\"filter\":%g,\"filter_ist\":%.4f,\"modus\":%u,\"pga\":%u,\"nennlast\":%.0f,\"gl\":%lu},",
+        "\"filter\":%g,\"filter_ist\":%.4f,\"modus\":%u,\"pga\":%u,\"nennlast\":%.0f,\"gl\":%lu,\"einr\":%u},",
         (unsigned long)millis(), ads.sampleRate(), ads.stufe(), ads.microvoltsPerCount(), cfg.tara, cfg.faktor,
         cfg.kalibriert, cfg.filterMs / 1000.0, cfg.filterMs ? filterSekunden() : 0.0, cfg.modus, ads.gain(),
-        NENNLAST_G, (unsigned long)graphLaenge);
+        NENNLAST_G, (unsigned long)graphLaenge, cfg.einrichtung);
   jsonf("\"ok\":%u,\"kont\":%u,\"w\":%.2f,\"auftrag\":%u,\"verl\":%lu,\"ringmax\":%lu,\"rssi\":%ld,\"ws\":%g,",
         adsOk ? 1 : 0, ads.isContinuous() ? 1 : 0, filterMittel(), auftragLaeuft() ? 1 : 0,
         (unsigned long)ads.overruns(), (unsigned long)ads.ringMaximum(), wlanRssi(), webStatSek);
@@ -153,9 +159,10 @@ static void webDaten() {
           (long)s.position, mot.schritteProMm, s.referenziert ? 1 : 0, s.alarm ? 1 : 0,
           mot.enaModus, s.enaEin ? 1 : 0, antrieb::stoppText(s.letzterStopp), s.lastCounts / fa);
     jsonf("\"vs\":%g,\"vf\":%g,\"kg\":%g,\"fmax\":%g,\"ue\":%ld,\"hub\":%g,"
-          "\"kal\":%u,\"kt\":%ld,\"ke\":%ld,\"kk\":%.1f,\"kgr\":%u},",
+          "\"kal\":%u,\"kt\":%ld,\"ke\":%ld,\"kk\":%.1f,\"kgr\":%u,\"akt\":%u,\"dir\":%u,\"alm_m\":%u,\"kr\":%.2f},",
           mot.vSuchMmS, mot.vFahrtMmS, mot.kontaktG, motorMaxKraftG(), (long)mot.ueberSchritte, mot.hubMm,
-          mot.kalGueltig, (long)mot.kalTiefe, (long)mot.kalEnde, mot.kalKraftG, mot.kalGrund);
+          mot.kalGueltig, (long)mot.kalTiefe, (long)mot.kalEnde, mot.kalKraftG, mot.kalGrund,
+          motorEndpunktAktuell() ? 1u : 0u, mot.dirAb, mot.almModus, mot.kalRueck100 * 0.01);
   }
 
   if (webErgId > 0) {
@@ -208,6 +215,7 @@ static void webBefehl() {
 // ===========================================================================
 void webserverStarten() {
   server.on("/geraet", HTTP_GET, webSeite);
+  server.on("/einrichtung", HTTP_GET, webEinrichtung);
   server.on("/stil.css", HTTP_GET, webStil);
   server.on("/sprache.js", HTTP_GET, webSprache);
   server.on("/daten", HTTP_GET, webDaten);
