@@ -39,7 +39,6 @@
  *     WLAN einrichten: ohne Zugangsdaten öffnet die Waage den Hotspot "Waegezelle-XXXX" mit der
  *     Seite /wlan (auch: START + STOPP beim Einschalten gedrückt halten). Für die Entwicklung
  *     optional Vorgabewerte in wlan_zugang.h (Vorlage: wlan_zugang.beispiel.h).
- *   - Live-Anzeige über USB: tools/waegezelle_plot.py (schaltet Binärmodus ein).
  *   Datenformate (USB und HTTP): siehe README.md.
  */
 #include <Arduino.h>

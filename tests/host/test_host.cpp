@@ -46,7 +46,7 @@ static void testCrc() {
   PRUEFE((c ^ CRC32_START) == 0xCBF43926UL);
 }
 
-// Gegenstück zu tools/waegezelle_plot.py: Rahmen prüfen und zerlegen
+// Gegenstück zu binaerRahmen(): Rahmen prüfen und zerlegen
 static bool rahmenLesen(const uint8_t f[8], uint16_t &seq, int32_t &counts) {
   if (f[0] != 0xA5 || f[1] != 0x5A || crc8(&f[2], 5) != f[7]) return false;
   seq = (uint16_t)(f[2] | (f[3] << 8));

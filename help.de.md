@@ -1,10 +1,10 @@
 # Hilfe & Tipps – EcklC OpenSmartPress
 
-[English](help.en.md) · **Deutsch**
+[English](help.md) · **Deutsch**
 
 Diese Seite erklärt jeden Regler und jede Kennzahl der Weboberfläche und gibt Empfehlungen für typische Aufgaben.
 Alle Werte beziehen sich auf den Aufbau: 50-kg-Wägezelle mit 1,0–2,0 mV/V, 5,00 V Speisung aus dem LT3042,
-ADS1256 mit PGA 64. Verdrahtung, Datenformate und Dateiaufbau stehen in der [README](README.md).
+ADS1256 mit PGA 64. Verdrahtung, Datenformate und Dateiaufbau stehen in der [README](README.de.md).
 
 **Inhalt:** [Schnellstart](#schnellstart) · [Signalweg](#signalweg) · [Regler](#regler) ·
 [Kennzahlen](#kennzahlen) · [Datenrate](#datenrate) · [Tipps](#tipps) · [Kalibrieren](#kalibrieren) ·
@@ -124,7 +124,7 @@ der Antrieb, Live-Statistik und Protokoll.
 | Rauschvergleich | Misst nacheinander bei mehreren Datenraten und gibt eine Vergleichstabelle aus. | Dauert etwa 25 s. Danach wird die vorherige Datenrate wiederhergestellt. |
 | Info | Schreibt den aktuellen Gerätestatus ins Protokoll. | Zeigt auch verlorene Werte und die WLAN-Verbindung. |
 | Auftrag abbrechen | Bricht Tara, Kalibrierung oder Rauschtest ab (wie STOPP, hält also auch den Motor an). | Läuft nichts, schaltet er die USB-Ausgabe aus. |
-| CSV speichern | Lädt die Diagrammdaten herunter: Zeit, Mittel, Min, Max und geglätteter Wert, 50 Zeilen pro Sekunde. | Für jeden einzelnen Messwert die Aufzeichnung über USB mit `waegezelle_plot.py` nutzen. |
+| CSV speichern | Lädt die Diagrammdaten herunter: Zeit, Mittel, Min, Max und geglätteter Wert, 50 Zeilen pro Sekunde. | Das Diagramm enthält 50 zusammengefasste Punkte pro Sekunde, nicht jeden einzelnen Messwert. |
 
 ---
 
@@ -194,6 +194,15 @@ Werte aus eigenen Messungen (Rauschvergleich mit eingeschaltetem, stehendem Moto
 (mit der Wurzel der Anzahl), die Unterschiede liegen in der Messunsicherheit eines 3-s-Laufs (etwa ±13 %).
 Für belastbare Zahlen `nv 10 2000 100 2000 100` laufen lassen.
 
+### Quarz und tatsächliche Rate
+
+Die Datenraten heißen nach ihrem Wert beim 7,68-MHz-Quarz des ADS1256-Moduls („Stufe“). Die Steuerplatine hat
+einen 8-MHz-Quarz, damit sind alle Raten um den Faktor 8 / 7,68 = 1,0417 höher: Stufe 2000 misst mit 2083 SPS,
+30000 mit 31250 SPS. `r` nimmt die Stufe oder die tatsächliche Rate (`r 2000` = `r 2083`), Anzeige, `i` und `#CFG`
+zeigen die tatsächliche Rate (`#CFG` zusätzlich `stufe=` und `takt_hz=`). Die Netzbrumm-Unterdrückung der
+langsamen Stufen verschiebt sich mit: Stufe 50 misst mit 52,1 SPS und unterdrückt 50 Hz deutlich schlechter.
+Der Quarz steht als `ADS_TAKT_HZ` in `src/konfig.h` (Modul: 7680000).
+
 ---
 
 ## Tipps
@@ -228,10 +237,9 @@ Für belastbare Zahlen `nv 10 2000 100 2000 100` laufen lassen.
 - WLAN-Einfluss prüfen: über USB `wlan aus`, `nv 5`, dann `wlan an`, `nv 5`.
 
 **Aufbau**
-- ADS1256-Versorgung aus dem LT3042 statt aus USB-5 V.
-- Sternmasse am AGND des ADS1256, eigene Leitungen für Pico und Zelle.
-- Grün/Weiß (AIN0/AIN1) verdrillen und vom Pico fernhalten.
-- „ÜBERSTEUERT“ bei unbelasteter Zelle: Verdrahtung prüfen.
+- Geschirmtes Wägezellenkabel, Schirm an J3 Pin 5, getrennt von Motorkabel und Treiber führen.
+- Grün/Weiß (AIN0/AIN1, J3 Pin 3/4) bis zur Klemme verdrillt lassen.
+- „ÜBERSTEUERT“ bei unbelasteter Zelle: Anschluss der Wägezelle an J3 prüfen (Aderbruch, fehlende Speisung).
 
 > **Überlast:** Ab 50 kg (100 %) erscheint eine Warnung, ab 60 kg (120 %) ein Alarm, und die LED am Pico leuchtet.
 > Sofort entlasten. Die Grenzen nutzen den Faktor; ohne Kalibrierung sind sie nur geschätzt.
@@ -270,15 +278,16 @@ Der Pico gibt Schritt- und Richtungsimpulse aus; Encoder und Regelkreis stecken 
 Abwärtsfahrt prüft der Pico **jeden einzelnen Messwert** der Wägezelle und hält den Motor innerhalb eines Schritts
 an, sobald Kontakt oder die Maximalkraft erreicht ist. Aufwärts darf der Motor immer fahren.
 
-| Pico | Treiber / Taster | Hinweis |
+Alles kommt an die Klemmen der Steuerplatine (Pin-Tabellen in der [README](README.de.md#anschlüsse)):
+
+| Klemme | Signal (Pico) | Hinweis |
 |---|---|---|
-| GP2 | PUL | Der HB808C braucht 4,5–28 V an den Eingängen (PUL, DIR, ENA). Über einen 5-V-Pegelwandler (z. B. 74AHCT125) oder gemeinsame Anode an 5 V mit Transistor gegen GND anschließen; dann `mp inv 1`. |
-| GP3 | DIR | wie PUL |
-| GP4 | ENA (empfohlen) | wie PUL. Über den Not-Aus-Kreis führen, damit der Not-Aus den Motor auch ohne Pico stromlos schaltet. |
-| GP5 | ALM (optional) | Alarmausgang des Treibers, z. B. bei Schleppfehler. Mit `mp alm 1` bzw. `2` aktivieren. |
-| GP6 | START-Taster gegen GND | Startet eine Pressung (wenn alles bereit ist). |
-| GP7 | STOPP-Taster gegen GND | Hält sofort an (Software). Ersetzt keinen Not-Aus. |
-| GP10 / GP11 | Encoder EA+ / EB+ (nur zur Fehlersuche) | Je über Spannungsteiler 10 kΩ in Reihe, 20 kΩ nach GND (der Encoder liefert 5 V, der Pico verträgt nur 3,3 V); Pico-GND an EGND. Für den Befehl `enc`, danach wieder abklemmen. |
+| J2 1–6 | PUL (GP2), DIR (GP3), ENA (GP4) | Die Platine legt 5 V an PUL+/DIR+/ENA+ und schaltet PUL−/DIR−/ENA− gegen GND. High-Pegel am Pin = Optokoppler an: `mp inv 0` (Standard). |
+| J2 6 | ENA (empfohlen) | `mp ena 1` (Opto an = Motor aus). Für den Not-Aus gehört ein Öffnerkontakt des Schützes zwischen ENA− und GND (J2 Pin 8), siehe README. |
+| J2 7/8 | ALM (GP5, optional) | Alarmausgang des Treibers (ALM+ / ALM−), z. B. bei Schleppfehler. Mit `mp alm 1` bzw. `2` aktivieren. |
+| J4 1 | START-Taster gegen GND (GP6) | Startet eine Pressung (wenn alles bereit ist). |
+| J4 2 | STOPP-Taster gegen GND (GP7) | Hält sofort an (Software). Ersetzt keinen Not-Aus. |
+| J5 2/3 | Encoder EA+ / EB+ (GP10/GP11, nur zur Fehlersuche) | Je über Spannungsteiler 10 kΩ in Reihe, 20 kΩ nach GND (der Encoder liefert 5 V, der Pico verträgt nur 3,3 V); GND (J5 Pin 6) an EGND. Für den Befehl `enc`, danach wieder abklemmen. |
 
 ### Einrichten
 
@@ -328,8 +337,7 @@ Spitzenkraft, mit R²), **Linearität** (größte Abweichung von der Geraden), *
 gleichen Weg) – beide in % der Spitzenkraft – und **Nullpunktrückkehr** in g. „CSV speichern“ lädt die Messpunkte
 herunter, **„Für die Setzseite übernehmen“** speichert die Belastungskurve in diesem Browser für die
 Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)). STOPP (oder Esc) hält an, fährt die Zelle
-frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen. Dasselbe über USB ohne Browser:
-`python tools/steifigkeit_pruefen.py` (siehe README).
+frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen.
 
 **Sensorfehler:** Steht der Messwert am Anschlag des ADC (z. B. Aderbruch, fehlende Brückenspeisung) oder ändert er
 sich 64 Werte lang überhaupt nicht (ADC oder SPI hängt), ist die Kraft unbekannt. Dann hält jede Abwärtsfahrt sofort
@@ -348,7 +356,7 @@ Simulation wird nicht geprüft.
 |---|---|---|
 | `spmm` | Schritte pro mm, 0 = gesperrt | 0 |
 | `dir` | DIR-Pegel für „ab“ | 1 |
-| `inv` | Ausgänge invertiert (gemeinsame Anode mit Transistor) | 0 |
+| `inv` | Ausgänge invertiert (Pin LOW = Optokoppler an; Steuerplatine: 0) | 0 |
 | `ena` | 0 unbenutzt, 1 Opto an = Motor aus, 2 Opto an = Motor ein | 0 |
 | `alm` | 0 aus, 1 Alarm bei LOW, 2 Alarm bei HIGH | 0 |
 | `vsuch` | Geschwindigkeit Kontaktsuche und Überlauf (mm/s) | 1 |
@@ -628,7 +636,7 @@ Eingabe im Feld unter dem Protokoll oder im seriellen Monitor (Zeilenende „Neu
 | `t [n]` | Tara aus n Werten (Standard etwa 2 s) |
 | `k <g> [n]` | Kalibrieren mit bekanntem Gewicht in Gramm |
 | `f <c/g>` | Faktor direkt setzen (Counts pro Gramm) |
-| `r <sps>` | Datenrate: 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
+| `r <sps>` | Datenrate (Stufe, mit 8-MHz-Quarz × 1,0417, siehe [Quarz](#quarz-und-tatsächliche-rate)): 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
 | `fl <s>` | Glättung in Sekunden (0–60, `fl 0` bzw. `fl aus` = keine) |
 | `ws <s>` | Dauer der Live-Statistik (0,5–60 s) |
 | `n [n]` | Rauschanalyse über n Werte (Standard etwa 5 s) |
@@ -636,6 +644,7 @@ Eingabe im Feld unter dem Protokoll oder im seriellen Monitor (Zeilenende „Neu
 | `s` | Einstellungen dauerhaft speichern |
 | `i` | Status anzeigen |
 | `m <0..4>` | USB-Ausgabe: 0 aus, 1 lesbar, 2 CSV, 3 Plotter, 4 binär |
+| `cfg` | `#CFG`-Zeile (Umrechnungsgrößen) senden |
 | `mot` | Antrieb: Status, Position, letzte Kalibrierung |
 | `mot kal` | Hub kalibrieren (Endpunkt-Kalibrierung, nach jedem Einschalten) |
 | `mot ab\|auf <mm>` | Tippbetrieb; `mot s <n>` = n Schritte (+ ab) |

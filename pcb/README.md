@@ -1,6 +1,6 @@
 # Steuerplatine (Entwurf v0.1)
 
-Trägerplatine für Pico W / Pico 2 W, ADS1256 (direkt bestückt), LT3042 und die Motorsignale, versorgt aus dem
+Trägerplatine für den Pico 2 W(H), ADS1256 (direkt bestückt), LT3042 und die Motorsignale, versorgt aus dem
 24-V-Netzteil des Motortreibers. KiCad 10, 2 Lagen, 126 × 55 mm (vier M3-Löcher in den Ecken, Lochbild 119 × 48 mm), für JLCPCB-Bestückung (SMD) ausgelegt;
 Schraubklemmen und Buchsenleisten für den Pico sind THT.
 
@@ -45,7 +45,9 @@ Schraubklemmen J2–J4 (KANGNEX WJ15EDGRC-3.81, Footprint Phoenix MC 1,5/x-G-3,8
 Buchsenleisten J6/J7 (2541FV-20P-B) für den Pico und den Quarz Y1. Nur der Pico wird selbst eingesteckt.
 
 Die **Schraubstecker** gehören nicht zur Bestückung, sie werden lose bei LCSC (oder im JLCPCB-Warenkorb als Teile)
-mitbestellt, je Platine einmal:
+mitbestellt, je Platine einmal. `jlcpcb_export.py` schreibt sie als `fertigung/lose_teile.csv` (aus
+`entwurf.LOSE_TEILE`; Spalten LCSC-Nummer, Menge je Platine, Bezeichnung – für den LCSC-BOM-Upload Menge mit der
+Platinenzahl multiplizieren). Sie stehen absichtlich nicht in der Bestückungs-BOM, sonst sucht JLCPCB eine CPL-Position:
 
 | Buchse | Platine (bestückt) | Schraubstecker (lose) |
 |---|---|---|
@@ -58,8 +60,9 @@ mitbestellt, je Platine einmal:
 work“, TI nennt selbst ECS-80-5-4 mit 8 MHz). Folgen: alle Datenraten sind um den Faktor 8/7,68 = 1,0417 höher als
 die Tabelle (2000 → 2083 SPS), die 50/60-Hz-Kerben der langsamen Raten (≤ 60 SPS) verschieben sich entsprechend;
 SCLK-Grenze f/4 = 2 MHz (Firmware 1,9 MHz) und die Wartezeiten t6/t10/t11 passen weiter.
-**Firmware noch auf 7,68 MHz:** erst nach Eintreffen der Platinen eine Takt-Konstante (z. B. `ADS_TAKT_HZ` in
-`src/konfig.h`) einführen, die Ratentabelle, Anzeige, `#CFG` und das PC-Werkzeug umrechnet (README/help mit ändern).
+**Firmware umgestellt (2026-12-03):** `ADS_TAKT_HZ = 8000000` in `src/konfig.h` (für das alte ADS1256-Modul
+7680000). Die Raten behalten ihre Namen (Stufen der 7,68-MHz-Tabelle, `r 2000`); Anzeige, `i`, `#CFG` und Web-UI
+zeigen die tatsächliche Rate, Zeitbezüge (Filter, Timeouts, Pressaufzeichnung) rechnen mit ihr.
 
 `von_hand.csv` bleibt leer, solange jedes Teil eine LCSC-Nummer hat.
 
@@ -84,8 +87,8 @@ LMR16006X ca. 0,60 $; die meisten Passiven sind Basic-Teile, die ICs und Sonderw
 | 6,5 V | U1 LMR16006X (60 V, 0,6 A, 700 kHz), L1 22 µH 1,4 A (CYN5040, 5×5), D3 SS210, R3/R4 75k/10k → 0,765 V × 8,5 = 6,50 V; Schleife C3 → VIN → SW → D3 → C3 kompakt und von Hand vorgegeben (`VORROUTEN`) |
 | 5 V digital | U2 AMS1117-5.0 (oder LDL1117S50R, gleiche Belegung) → Pico VSYS über D4 (B5819W), Motor-Optokoppler, Power-LED |
 | 5,00 V analog | FB1 + U6 LT3042 (R6 49,9k 0,1 %, C10 4,7 µF) → Brücke (J3), ADS1256 AVDD, REF5025 |
-| ADC | U4 ADS1256, U5 REF5025 (2,5 V, ersetzt ADR03), Y1 7,68 MHz, Eingangsfilter 100 Ω / 10 nF diff. / 1 nF, SPI-Serienwiderstände 33 Ω, DVDD = 3V3 des Pico |
-| Motor | Q1–Q3 AO3400A schalten PUL−/DIR−/ENA− gegen GND (gemeinsame Anode 5 V, `mp inv 1` wie bisher), ALM über 1k + 10k Pull-up an GP5; J2 8-polig |
+| ADC | U4 ADS1256, U5 REF5025 (2,5 V, ersetzt ADR03), Y1 8 MHz, Eingangsfilter 100 Ω / 10 nF diff. / 1 nF, SPI-Serienwiderstände 33 Ω, DVDD = 3V3 des Pico |
+| Motor | Q1–Q3 AO3400A schalten PUL−/DIR−/ENA− gegen GND (gemeinsame Anode 5 V; High am Pin = Opto an, also `mp inv 0` – anders als der Pegelwandler des Testaufbaus), ALM über 1k + 10k Pull-up an GP5; J2 8-polig |
 | Taster | J4 START/STOPP/GND, je 1k Serie, 10k Pull-up, 100 nF |
 | Erweiterung | J5: 3V3, GP10, GP11, GP26, GP27, GND (z. B. Encoder-Teiler für `enc`) |
 | Pico | steckt auf J6 (Pins 1–20) und J7 (Pins 21–40); Antennen-Sperrfläche und Umriss aus dem Pico-Footprint |
@@ -94,8 +97,9 @@ Pinbelegung wie `src/konfig.h` (GP2–7, GP16–21). Der Pico steckt auf Buchsen
 oben rechts über der Sperrfläche des Footprints. Eine durchgehende GND-Fläche (TI-Empfehlung für den ADS1256),
 Schaltregler unten links weit weg vom ADC.
 
-Not-Halt bleibt extern (README): das Schütz trennt nur die 24 V des HB808C; die Platine hängt vor dem Schütz, ENA
-kann zusätzlich über einen Öffner in der ENA+-Leitung geführt werden.
+Not-Halt bleibt extern (README): das Schütz trennt nur die 24 V des HB808C; die Platine hängt vor dem Schütz. ENA
+zusätzlich über einen Öffner-(Spiegel-)Kontakt des Schützes zwischen ENA− und GND (J2 Pin 8) sperren – nicht über
+einen Öffner in der ENA+-Leitung: mit `mp ena 1` (Opto an = Motor aus) würde Öffnen den Motor freigeben.
 
 ## Prüfung vor der Bestellung (2026-11-24)
 
@@ -110,14 +114,14 @@ SPICE (kein Simulator installiert).
 
 **Inbetriebnahme** (Messpunkte TP1–TP7: 24V, 6V5, 5V, 5VA, 3V3, VREF, GND):
 1. Ohne Pico, Labornetzteil 24 V mit Strombegrenzung ca. 100 mA: 6V5 ≈ 6,5 V, 5V ≈ 5 V, 5VA = 5,00 V, VREF = 2,500 V.
-2. Pico einstecken (3V3 ≈ 3,3 V), Firmware auf 8 MHz umstellen (siehe oben), `i` und Rauschmessung.
+2. Pico einstecken (3V3 ≈ 3,3 V), `i` (Datenrate „2083,3 SPS (Stufe 2000, Quarz 8,000 MHz)“, `nv` zeigt die gemessene Rate) und Rauschmessung.
 
 ## Vor der Bestellung prüfen (nicht gegen Datenblätter verifiziert)
 
 - [x] ADS1256-Pinbelegung des eigenen Symbols gegen das TI-Datenblatt (SBAS288K, Pins 1–28) – stimmt
 - [x] ADS1256: unbenutzte Analogeingänge offen (laut Datenblatt), D1–D3 nach Reset Eingänge (100k an GND passt),
       Quarz-Kondensatoren 5–20 pF (15 pF), eine gemeinsame GND-Fläche
-- [ ] Firmware auf 8 MHz umstellen, sobald die Platinen da sind (siehe oben)
+- [x] Firmware auf 8 MHz umstellen (2026-12-03; auf der Platine noch prüfen: gemessene Rate ≈ 2083 SPS)
 - [x] LT3042: Pinbild MSE-10, SET 100 µA (49,9k → 4,99 V), PGFB-Schwelle 300 mV, ILIM an GND, EN/UV an IN
 - [x] LMR16006: Pins, FB 0,765 V, asynchron (Freilaufdiode nötig), SHDN bis 65 V / 1,25 V Schwelle, CB 0,1 µF, 22 µH
 - [x] REF5025: Pins, Cout 1–100 µF, VIN ≥ VOUT + 0,2 V, C an TRIM/NR

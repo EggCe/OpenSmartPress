@@ -29,9 +29,10 @@ static void puffern(const void *daten, uint16_t n) {
 void sendeCfg() {
   pufferSenden();                  // Reihenfolge wahren
   meld.printf("#CFG rate=%g pga=%u vref=%.4f uv_count=%.9g tara=%.3f faktor=%.6f kalibriert=%u "
-              "modus=%u filter_s=%.3f nennlast_g=%.0f spi_hz=%lu\n",
+              "modus=%u filter_s=%.3f nennlast_g=%.0f spi_hz=%lu stufe=%g takt_hz=%.0f\n",
               ads.sampleRate(), ads.gain(), VREF_V, ads.microvoltsPerCount(), cfg.tara, cfg.faktor,
-              cfg.kalibriert, cfg.modus, cfg.filterMs / 1000.0, NENNLAST_G, (unsigned long)ads.spiTakt());
+              cfg.kalibriert, cfg.modus, cfg.filterMs / 1000.0, NENNLAST_G, (unsigned long)ads.spiTakt(),
+              ads.stufe(), ads.taktHz());
 }
 
 // Lesbar und Plotter: Gewicht aus dem Filter. CSV und Binär: nur Rohwerte.
@@ -87,7 +88,7 @@ void setzeModus(uint8_t m) {
                         meld.println(F("# seq = laufende Nummer, t_us = Zeitstempel (laeuft nach ca. 71 min ueber)"));
                         Serial.println(F("seq,t_us,roh")); break;
     case MODUS_PLOTTER: meld.println(F("# Ausgabe: Serieller Plotter (max. 100 Punkte/s).")); break;
-    case MODUS_BINAER:  meld.println(F("# Ausgabe: binaer (8-Byte-Rahmen, fuer waegezelle_plot.py).")); break;
+    case MODUS_BINAER:  meld.println(F("# Ausgabe: binaer (8-Byte-Rahmen).")); break;
   }
   sendeCfg();
 }

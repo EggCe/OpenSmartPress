@@ -33,6 +33,7 @@ static void zeigeHilfe() {
   meld.println(F("#  k | kal <g> [n]        Kalibrieren mit bekanntem Gewicht in Gramm"));
   meld.println(F("#  f | faktor <c/g>       Kalibrierfaktor direkt setzen (Counts pro Gramm)"));
   meld.println(F("#  r | rate <sps>         Datenrate: 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000"));
+  meld.println(F("#                         (Stufen bei 7,68-MHz-Quarz; mit 8 MHz je x1,0417, z. B. 2000 -> 2083 SPS)"));
   meld.println(F("# fl | filter <s>         Glaettung: gleitender Mittelwert ueber s Sekunden (0..60, 0 = aus)"));
   meld.println(F("#  m | modus <0..4>       0 aus, 1 lesbar, 2 CSV (Rohwerte), 3 Plotter, 4 binaer"));
   meld.println(F("#  n | rausch [n]         Rauschanalyse ueber n Messungen (Standard: ca. 5 s)"));
@@ -78,8 +79,8 @@ static void zeigeInfo() {
               (unsigned long)(rp2040.f_cpu() / 1000000UL));
   meld.printf("# ADS1256:        %s\n", adsOk ? "bereit" : "NICHT initialisiert");
   if (adsOk) {
-    meld.printf("# Datenrate:      %.1f SPS, PGA %u, Bereich +-%.3f mV\n",
-                ads.sampleRate(), ads.gain(), ads.fullScaleMicrovolts() / 1000.0);
+    meld.printf("# Datenrate:      %.1f SPS (Stufe %g, Quarz %.3f MHz), PGA %u, Bereich +-%.3f mV\n",
+                ads.sampleRate(), ads.stufe(), ads.taktHz() / 1e6, ads.gain(), ads.fullScaleMicrovolts() / 1000.0);
     meld.printf("# Aufloesung:     1 Count = %.4f nV\n", ads.microvoltsPerCount() * 1000.0);
     meld.printf("# Betrieb:        %s, SPI %.2f MHz\n",
                 ads.isContinuous() ? "Dauerbetrieb (RDATAC, Kern 1)" : "ANGEHALTEN", ads.spiTakt() / 1e6);
@@ -128,7 +129,8 @@ static void registerDump() {
               (r[0] & ADS1256::STATUS_ACAL) ? 1 : 0, (r[0] & ADS1256::STATUS_BUFEN) ? 1 : 0);
   meld.printf("# MUX:    AINP=%u, AINN=%u (8 = AINCOM)\n", r[1] >> 4, r[1] & 0x0F);
   meld.printf("# ADCON:  CLKOUT=%u, SDCS=%u, PGA=%u\n", (r[2] >> 5) & 0x03, (r[2] >> 3) & 0x03, 1u << (r[2] & 0x07));
-  meld.printf("# DRATE:  %.1f SPS\n", ADS1256::rateFromCode(r[3]));
+  meld.printf("# DRATE:  Stufe %g = %.1f SPS\n", ADS1256::rateFromCode(r[3]),
+              ADS1256::rateFromCode(r[3]) * ads.taktFaktor());
   uint32_t ofc = ((uint32_t)r[7] << 16) | ((uint32_t)r[6] << 8) | r[5];
   uint32_t fsc = ((uint32_t)r[10] << 16) | ((uint32_t)r[9] << 8) | r[8];
   meld.printf("# OFC:    %ld (Offsetkalibrierung)\n", (long)ADS1256::signExtend24(ofc));
@@ -137,9 +139,13 @@ static void registerDump() {
 }
 
 static void zeigeRaten() {
-  meld.print(F("# Gueltige Datenraten (SPS):"));
+  meld.print(F("# Gueltige Datenraten (Stufen, SPS bei 7,68 MHz):"));
   for (uint8_t i = 0; i < ADS1256::rateCount(); i++) meld.printf(" %g", ADS1256::rateByIndex(i));
   meld.println();
+  if (fabsf(ads.taktFaktor() - 1.0f) > 1e-4f) {
+    meld.printf("# Quarz %.3f MHz: tatsaechliche Rate = Stufe x %.4f (z. B. 2000 -> %.1f SPS)\n",
+                ads.taktHz() / 1e6, ads.taktFaktor(), 2000.0f * ads.taktFaktor());
+  }
 }
 
 void verarbeiteBefehl(char *text) {
@@ -304,7 +310,7 @@ void verarbeiteBefehl(char *text) {
       meld.println(F("# Loescht Tara und Kalibrierung! Zur Bestaetigung 'w ja' eingeben."));
       return;
     }
-    uint8_t modus = cfg.modus;     // Ausgabemodus beibehalten (z. B. binaer fuer das PC-Programm)
+    uint8_t modus = cfg.modus;     // Ausgabemodus beibehalten
     standardEinstellungen();
     filterReset();
     if (adsOk) setzeRate(cfg.drateCode, false);
@@ -351,12 +357,12 @@ void verarbeiteBefehl(char *text) {
     for (uint8_t i = 1; i < argc && anzahl < VERGLEICH_MAX; i++) {
       uint8_t code;
       float sps = strtof(arg[i], nullptr);
-      if (!ADS1256::codeFromRate(sps, code)) {
+      if (!ads.codeFuerRate(sps, code)) {
         meld.printf("# Ungueltige Datenrate '%s'.\n", arg[i]);
         zeigeRaten();
         return;
       }
-      raten[anzahl++] = sps;
+      raten[anzahl++] = ADS1256::rateFromCode(code);   // als Stufe
     }
     if (anzahl == 0) {
       for (float r : VERGLEICH_STANDARD) raten[anzahl++] = r;
@@ -367,9 +373,9 @@ void verarbeiteBefehl(char *text) {
   if (ist(cmd, "r", "rate")) {
     uint8_t code = 0;
     float sps = a1 ? strtof(a1, nullptr) : 0.0f;
-    if (!a1 || !ADS1256::codeFromRate(sps, code)) { zeigeRaten(); return; }
+    if (!a1 || !ads.codeFuerRate(sps, code)) { zeigeRaten(); return; }
     // blockiert für die Dauer der Selbstkalibrierung (bei 10 SPS ca. 0,3 s)
-    if (setzeRate(code, true) && sps > 2000.0f && cfg.modus != MODUS_BINAER && cfg.modus != MODUS_AUS) {
+    if (setzeRate(code, true) && ADS1256::rateFromCode(code) > 2000.0f && cfg.modus != MODUS_BINAER && cfg.modus != MODUS_AUS) {
       meld.println(F("# Hinweis: Ueber 2000 SPS fuer Datenaufzeichnung ueber USB den Binaermodus ('m 4') verwenden."));
     }
     return;

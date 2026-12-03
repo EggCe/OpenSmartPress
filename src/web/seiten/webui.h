@@ -56,7 +56,7 @@ border-radius:14px;background:var(--bg2);border:1px solid var(--rand)}
     <div class="status" id="status">verbinde …</div>
     <button class="symbol" id="themaKnopf" title="Hell / dunkel" aria-label="Hell / dunkel umschalten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div>
-    <a class="chip" href="https://github.com/EggCe/OpenSmartPress/blob/main/help.md" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.en.md" target="_blank" rel="noopener">Hilfe</a>
+    <a class="chip" href="https://github.com/EggCe/OpenSmartPress/blob/main/help.de.md" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.md" target="_blank" rel="noopener">Hilfe</a>
   </div>
 </div></header>
 <main>
@@ -355,6 +355,7 @@ function umrechnen(c){
 function einheitKurz(){return {"Gramm":"g","µV":"µV","Counts":"Counts"}[$("einheit").value];}
 const f=(v,d)=>Number(v).toLocaleString(LOC(),{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:false});
 const de=v=>Math.round(v).toLocaleString(LOC());
+const rateTxt=r=>f(r,r<100&&r%1?1:0);   // Datenrate: 2,6 / 10 / 2083
 
 // ---------- Abfrage ----------
 async function abfragen(){
@@ -394,7 +395,10 @@ function verarbeiten(d){
     while(i<P.length&&P[i][0]<tmin)i++;
     if(i)P.splice(0,i);
   }
-  if(document.activeElement!==selRate)selRate.value=String(cfg.rate);
+  // Auswahl nach Stufe (Name bei 7,68 MHz), Beschriftung mit der tatsächlichen Rate des Quarzes
+  const rk=cfg.stufe?cfg.rate/cfg.stufe:1;
+  if(selRate.dataset.k!==String(rk)){selRate.dataset.k=String(rk);for(const o of selRate.options)o.textContent=rateTxt(Number(o.value)*rk)+" SPS";}
+  if(document.activeElement!==selRate)selRate.value=String(cfg.stufe||cfg.rate);
   flAngleichen(cfg.filter);
   if(!wsGesetzt){$("ws").value=String(d.ws);wsGesetzt=true;}
   wertZeigen();statusZeigen();motZeigen();kalZeigen();sfZeigen();leistenZeigen();
@@ -743,7 +747,7 @@ function statusZeigen(){
   const zustand=d.ok?(d.kont?'<span class="punkt"></span>'+T("misst"):'<span class="punkt aus"></span>'+T("ADC angehalten"))
                      :'<span class="punkt aus"></span>'+T("ADC nicht initialisiert");
   let h='<span class="chip">'+zustand+'</span>'+
-        '<span class="chip"><b>'+cfg.rate+'</b>SPS</span>'+
+        '<span class="chip"><b>'+rateTxt(cfg.rate)+'</b>SPS</span>'+
         '<span class="chip">WLAN <b>'+d.rssi+'</b>dBm</span>'+
         '<span class="chip">'+T("verloren")+' <b>'+d.verl+'</b></span>';
   if(d.auftrag)h+='<span class="chip warn"><span class="warn">'+T("Auftrag läuft")+'</span></span>';

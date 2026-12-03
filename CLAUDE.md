@@ -12,13 +12,17 @@ Firmware for a Raspberry Pi Pico 2 W (RP2350) that reads a 50 kg load cell throu
 Nema-23 closed-loop stepper (HB808C driver), and runs a production press process: every press is recorded as a
 force-over-path curve with statistics, stored in sessions on the Pico's flash, and shown/exported via a web UI over WLAN.
 `README.md` is the authoritative user documentation (wiring, commands, data formats, file layout); keep it in sync when
-commands, pins, HTTP endpoints, the USB protocol or the file structure change. New commands also go into
-`zeigeHilfe()` in `src/befehle.cpp` and the command table in `help.md` (user help, linked from the web UI's
+commands, pins, HTTP endpoints, the USB protocol or the file structure change. The hardware/wiring sections describe
+the control board (`pcb/`): connections are given per terminal (J1 supply, J2 HB808C, J3 load cell, J4 buttons,
+J5 extension) — keep them in sync with `pcb/werkzeug/entwurf.py`. On the board, PUL/DIR/ENA are low-side AO3400A
+MOSFETs driven by the GPIO (pin high = optocoupler on → `mp inv 0`). New commands also go into
+`zeigeHilfe()` in `src/befehle.cpp` and the command tables in `help.md`/`help.de.md` (user help, linked from the web UI's
 "Hilfe" button via GitHub; there is no help page on the Pico anymore).
 
-**Bilingual docs and UI:** `README.md`, `help.md` and `docs/hardware.md` are German; `README.en.md`, `help.en.md` and
-`docs/hardware.en.md` are their English translations — every change to one must be made to the other (same structure;
-the press page links `help.en.md#pressing`, `README.en.md` links `help.en.md#curve-resolution`). The web UI is written
+**Bilingual docs and UI:** `README.md`, `help.md` and `docs/hardware.md` are English (the default on GitHub);
+`README.de.md`, `help.de.md` and `docs/hardware.de.md` are the German versions — every change to one must be made to
+the other (same structure; the web UI's "Hilfe" buttons link `help.de.md` by default and `help.md` via `data-href-en`,
+e.g. `help.de.md#pressen` / `help.md#pressing`, so keep those anchors). The web UI is written
 in German; `src/web/seiten/sprache.h` (served as `/sprache.js`) translates it in the browser (DE/EN switch,
 localStorage `wz_sprache`): static text/`title`/`placeholder` via the `WOERTER` dictionary (key = German text with
 collapsed whitespace), strings built in JS via `T("… {0} …", v)`, firmware strings (`zustandText`, `stoppText`,
@@ -61,8 +65,8 @@ translation (see "Bilingual docs and UI" above).
   `<Arduino.h>` and put new pure logic there with a test. `.github/workflows/firmware.yml` runs the tests and the
   compile check (no warnings, RAM limit, `ram_pruefen.py`). Everything else is verified on hardware via the serial monitor (newline
   line ending; `h` = help, `i` = status) or the web UI at `http://waegezelle.local/`.
-- PC tool: `python tools/waegezelle_plot.py [--port COM5] [--rate 2000] [--fenster 10]` (pyserial, numpy, pyqtgraph,
-  PyQt5). It switches the firmware into binary mode `m 4` and parses `#CFG` lines.
+- Production use is web-only: there are no desktop/PC programs. `tools/` holds only build/CI helpers and the
+  `motortest` bring-up sketch.
 
 ## Control board (`pcb/`)
 
@@ -72,8 +76,9 @@ numbers; `platine_erzeugen.py` writes schematic + unrouted board (**overwrites r
 routes with Freerouting 2.5 (Java 25) and runs `nachbearbeiten.py`, `jlcpcb_export.py` writes Gerber/BOM/CPL to
 `fertigung/`. Run them with KiCad's python (`C:/Program Files/KiCad/10.0/bin/python.exe`). Value/LCSC-only changes:
 `platine_erzeugen.py --nur-felder`. After every change: ERC, DRC with `--schematic-parity` must be clean. Status,
-part choices, bring-up and open checks are in `pcb/README.md` (German). The board uses an 8 MHz ADS1256 crystal; the
-firmware still assumes 7.68 MHz and is only changed once the boards exist.
+part choices, bring-up and open checks are in `pcb/README.md` (German). The board uses an 8 MHz ADS1256 crystal
+(`ADS_TAKT_HZ` in `src/konfig.h`, 7680000 for the old module): rate names ("Stufe", DRATE table) stay the 7.68 MHz
+values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.stufe()` the name; `#CFG`/`/daten` carry both.
 
 ## Architecture
 
@@ -175,7 +180,7 @@ firmware still assumes 7.68 MHz and is only changed once the boards exist.
 - Pins and hardware limits live only in `src/konfig.h`.
 - All user-facing text goes through `meld` (`Meldung : Print`), which writes to USB **and** the web log ring buffer.
   Messages start with `#` so they can be interleaved with binary/CSV frames. `sendeCfg()` emits the machine-readable
-  `#CFG k=v …` line used by the PC tool — keep its keys stable.
+  `#CFG k=v …` line (documented in the README) — keep its keys stable.
 - Long operations (tare, calibration, noise analysis, multi-rate comparison `nv`) are non-blocking jobs in
   `src/auftraege.cpp`; the multi-rate comparison changes the data rate only from `loop()` via
   `vergleichFaellig()`/`vergleichSchritt()`, never during sample processing.
@@ -215,5 +220,5 @@ firmware still assumes 7.68 MHz and is only changed once the boards exist.
 ### Data formats
 USB binary frame (`m 4`): 8 bytes `A5 5A | seq u16 LE | counts i24 LE | CRC-8 (poly 0x07, init 0) over bytes 2–6`,
 built by `binaerRahmen()` in `src/rahmen.h` (tested in `tests/host`). CSV (`m 2`): `seq,t_us,roh`.
-`src/rahmen.h`/`src/usb_ausgabe.cpp` and `tools/waegezelle_plot.py` must change together.
+`src/rahmen.h`/`src/usb_ausgabe.cpp` and the README's data format section must change together.
 `PressKopf` field offsets read by the press page are pinned with `static_assert(offsetof…)` in `src/sitzungen.h`.

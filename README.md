@@ -1,15 +1,15 @@
 # OpenSmartPress
 
-**English** · [Deutsch](README.md)
+**English** · [Deutsch](README.de.md)
 
 Precise force and weight measurement with a 50 kg load cell, a 24-bit **ADS1256** ADC and a
-**Raspberry Pi Pico 2 W**. Readings appear live in the browser over WLAN and on the PC over USB.
+**Raspberry Pi Pico 2 W**. Readings appear live in the browser over WLAN; USB serves only for setup and diagnostics (serial monitor).
 Data rates from 2.5 to 30 000 samples per second can be switched during operation.
 
 > The firmware only runs on the **Raspberry Pi Pico 2 W (RP2350)**.
 
-> Status: test setup. Firmware and web interface work; settings and limits are tailored to the setup
-> described below.
+> Status: firmware and web interface work on the hand-wired test setup; the control board they are now based on
+> (`pcb/`) is ready to order but not yet built. Settings and limits are tailored to the setup described below.
 
 **Video:** OpenSmartPress in action (click the image to open YouTube)
 
@@ -21,84 +21,122 @@ Data rates from 2.5 to 30 000 samples per second can be switched during operatio
   ring buffer for 4096 samples. Lost samples are counted and displayed.
 - **Web interface** served directly by the Pico: weight display, live time/weight chart with min/max band,
   live statistics, log and command line, in **German or English** (switch DE/EN). Explanations and tuning tips are
-  in [help.en.md](help.en.md).
+  in [help.md](help.md).
 - **Smoothing** as a moving average over a freely selectable time (0–60 s), independent of the data rate.
 - **Tare and calibration** with plausibility check (sensitivity in mV/V, uncertainty of the factor).
 - **Noise analysis**: standard deviation in counts, µV and grams, effective and noise-free resolution,
   scatter after averaging to 10 SPS. `nv` compares several data rates automatically.
 - **Monitoring**: warning from 100 % rated load, alarm from 120 % (LED), detection of a clipped ADC.
   A sensor fault (reading at the limit or frozen) stops and blocks every downward move.
-- **PC program** `tools/waegezelle_plot.py` for recording every single sample over USB.
 - Settings (tare, factor, smoothing, data rate, drive) are stored in flash, safe against power loss,
   in the file `/einst.bin` (LittleFS).
 
 ## Hardware
 
+The electronics sit on the **control board** in [`pcb/`](pcb/README.md) (KiCad 10, assembled by JLCPCB): the Pico
+plugs into sockets, everything else is soldered on. Load cell, driver, push-buttons and supply connect to its
+terminals. Status: draft v0.1, routed and ready to order, **not yet built or tested** – the bring-up steps are in
+[pcb/README.md](pcb/README.md).
+
 | Part | Type / value |
 |---|---|
-| Microcontroller | Raspberry Pi Pico 2 W or 2 WH (RP2350, ARM cores, 4 MB flash) |
-| ADC | ADS1256 module, 7.68 MHz crystal, ADR03 reference (2.5 V), 5 V supply, 3.3 V logic |
+| Microcontroller | Raspberry Pi Pico 2 WH (RP2350, ARM cores, 4 MB flash; with pin headers), plugged into J6/J7 |
+| ADC | ADS1256 on the board, 8 MHz crystal, REF5025 reference (2.5 V), PGA 64 |
+| Bridge excitation | 5.00 V from an LT3042 (low-noise linear regulator) on the board |
+| Supply | 24 V DC (the HB808C's power supply), on the board 24 V → 6.5 V (switching regulator) → 5 V |
 | Load cell | 50 kg, flat diaphragm, 350 Ω full bridge, 1.0–2.0 mV/V |
-| Bridge excitation | 5.00 V from an LT3042 (low-noise linear regulator) |
+| Drive | Nema 23 closed-loop stepper motor with **HB808C** driver, ball screw, stroke 45 mm |
 
-Datasheet values of the parts and what they mean for this setup: [docs/hardware.en.md](docs/hardware.en.md).
+Datasheet values of the parts and what they mean for this setup: [docs/hardware.md](docs/hardware.md).
 
-### Wiring
+The firmware still runs on the earlier test setup with an ADS1256 module (7.68 MHz crystal) wired by hand: set
+`ADS_TAKT_HZ` in `src/konfig.h` to 7680000; PUL/DIR/ENA then need a 5 V level shifter.
 
-Diagram: [docs/Verdrahtung_PicoWH_ADS1256.svg](docs/Verdrahtung_PicoWH_ADS1256.svg)
+### Connectors
 
-| Pico | ADS1256 | Function |
+All terminals are pluggable 3.81 mm screw terminals (the plugs are ordered loose, see
+[pcb/README.md](pcb/README.md)). Pin 1 is marked on the board.
+
+**J1 – supply:** barrel jack 5.5 × 2.1 mm, **centre = +24 V**, 30 V / 3 A. Protected by a PTC fuse (0.5 A), reverse
+polarity diode and TVS diode. The board draws well under 100 mA.
+
+**J2 – HB808C driver** (common anode: the board supplies 5 V to PUL+/DIR+/ENA+ and switches PUL−/DIR−/ENA− to GND
+with MOSFETs):
+
+| J2 | Signal | HB808C | Pico |
+|---|---|---|---|
+| 1 | +5 V | PUL+ | |
+| 2 | PUL (switched to GND) | PUL− | GP2 |
+| 3 | +5 V | DIR+ | |
+| 4 | DIR (switched to GND) | DIR− | GP3 |
+| 5 | +5 V | ENA+ | |
+| 6 | ENA (switched to GND) | ENA− | GP4 |
+| 7 | ALM (10 kΩ pull-up to 3.3 V, 1 kΩ series) | ALM+ | GP5 |
+| 8 | GND | ALM− | |
+
+A high pin turns the driver's optocoupler on: set **`mp inv 0`** (default). ENA is recommended (`mp ena 1`: opto
+on = motor off), ALM is optional (`mp alm 1` or `2`).
+
+**J3 – load cell:**
+
+| J3 | Signal | Wire (usual colour) |
 |---|---|---|
-| GP18 | SCLK | SPI0 clock |
-| GP19 | DIN | SPI0 TX |
-| GP16 | DOUT | SPI0 RX |
-| GP17 | CS | chip select (as GPIO) |
-| GP20 | DRDY | data ready |
-| GP21 | PDWN | power-down (optional) |
-| VBUS / GND | 5V / GND | supply |
+| 1 | +5.00 V excitation (LT3042) | red (EXC+) |
+| 2 | GND | black (EXC−) |
+| 3 | signal + → AIN0 | green (SIG+) |
+| 4 | signal − → AIN1 | white (SIG−) |
+| 5 | GND | shield |
 
-| Load cell | Connection |
-|---|---|
-| Red | +5.00 V (LT3042) |
-| Black | GND |
-| Green | AIN0 |
-| White | AIN1 |
+Differential measurement AIN0–AIN1 behind an RC filter (100 Ω, 10 nF differential, 1 nF to GND), input buffer on,
+PGA 64: range ±78.125 mV, 1 count = 9.313 nV. If the reading falls when the cell is loaded, swap green and white.
 
-Differential measurement AIN0–AIN1, input buffer on, PGA 64: range ±78.125 mV, 1 count = 9.313 nV.
+**J4 – push-buttons** (normally open, to GND; each with 10 kΩ pull-up, 1 kΩ series resistor and 100 nF on the board):
+
+| J4 | Signal | Pico | Function |
+|---|---|---|---|
+| 1 | START | GP6 | starts a press (when everything is ready) |
+| 2 | STOP | GP7 | stops immediately (software, **not** an emergency stop) |
+| 3 | GND | | common return |
+
+Holding START and STOP at power-on opens the WLAN setup hotspot.
+
+**J5 – extension** (pin header 2.54 mm): 1 = 3.3 V, 2 = GP10, 3 = GP11, 4 = GP26, 5 = GP27, 6 = GND. GP10/GP11
+are the inputs of the encoder test `enc` (encoder EA+ / EB+, each via a 10 kΩ / 20 kΩ divider to GND, because the
+encoder outputs 5 V; GND to EGND; disconnect after the test). GP26/GP27 are free.
+
+**USB** on the Pico: firmware upload and serial monitor. Not needed in production.
+
+All pins are defined only in `src/konfig.h`: SPI0 to the ADS1256 on GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
+DRDY on GP20, PDWN on GP21.
 
 ### Drive
 
-Nema 23 closed-loop stepper motor with **HB808C** driver (PUL/DIR, 24–80 V, signal inputs 4.5–28 V), stroke 45 mm,
-"down" (`ab`) = clockwise.
-
-| Pico | Connection | Note |
-|---|---|---|
-| GP2 | PUL | via a 5 V level shifter (e.g. 74AHCT125) or transistor, 3.3 V is not enough |
-| GP3 | DIR | like PUL |
-| GP4 | ENA | recommended (`mp ena`), route through the emergency stop circuit |
-| GP5 | ALM | optional, alarm output of the driver (`mp alm`) |
-| GP6 | START push-button to GND | starts a press (when everything is ready) |
-| GP7 | STOP push-button to GND | stops immediately (software, not an emergency stop) |
-| GP10 / GP11 | encoder EA+ / EB+ (test command `enc` only) | each via a 10 kΩ / 20 kΩ voltage divider to GND (5 V → 3.3 V), GND to EGND; disconnect after the test |
+Nema 23 closed-loop stepper motor with **HB808C** driver (PUL/DIR, 24–80 V), stroke 45 mm, "down" (`ab`) =
+clockwise. The 24 V supply sits at the lower end of the driver's range (less torque at high speed). Settings of the
+driver (DIP switches, encoder cable): [docs/hardware.md](docs/hardware.md).
 
 A Nema 23 on a spindle can push many times the 50 kg rated load. The force limit in the Pico is fast, but it does
 not replace an **emergency stop** or a mechanical end stop.
 
-**Emergency stop (mandatory for operation):** The STOP push-button on GP7 is polled by the firmware. If the firmware
+**Emergency stop (mandatory for operation):** The STOP push-button on J4 is polled by the firmware. If the firmware
 hangs, or core 1 is busy with the ADC (self-calibration, up to about 3 s), it has no effect. An emergency stop must
 therefore be **hard-wired** and independent of the Pico (EN ISO 13850, design according to EN ISO 13849-1):
 
 - Emergency stop button (latching, normally closed, positive opening) in series with the coil of a safety relay or
   contactor.
-- The contactor disconnects the supply of the HB808C (24–80 V). Additionally route ENA through a second normally closed
-  contact so that the driver is disabled even if the contactor welds; then set `mp ena 1` or `2` in the firmware.
+- The contactor disconnects the supply of the HB808C. The control board is connected **before** the contactor, so it
+  keeps measuring and reports the stop.
+- Additionally disable the driver via ENA so that it is off even if the contactor welds: with `mp ena 1` the motor is
+  off while the ENA optocoupler is on, so a normally closed (mirror) contact of the contactor goes between HB808C
+  ENA− and GND (J2 pin 8) – it closes when the contactor drops out. Do **not** put a break contact in the ENA+ line:
+  opening it would switch the optocoupler off and enable the motor.
 - After unlatching, the motor must not start by itself: the contactor only picks up again via a separate
   enable button (self-holding). Then recalibrate the stroke, the position is unknown.
 - Without ENA, the firmware reminds you of this on the first move after power-up.
 
-**For low noise:** supply the ADS1256 module from the LT3042 as well, star ground at the ADS1256's AGND,
-twist the green/white signal wires and keep them away from the Pico. You can measure the influence of the WLAN radio
-with `wlan aus` / `wlan an` and a noise comparison.
+**For low noise:** use a shielded 4-wire cable for the load cell with the shield on J3 pin 5, and route it away from
+the motor cable and the driver. You can measure the influence of the WLAN radio with `wlan aus` / `wlan an` and a
+noise comparison.
 
 ## Software setup
 
@@ -139,8 +177,8 @@ below explain each command in English.
 | `http://waegezelle.local/wlan` | WLAN setup: search networks, credentials, device name, hotspot (Settings › WLAN) |
 
 If `waegezelle.local` does not work, use the IP address from the serial monitor. The pages are stored in the
-Pico's flash and need no internet. The "Help" button opens [help.en.md](help.en.md) (or the German
-[help.md](help.md)) on GitHub (this needs internet): every control and figure explained, tuning tips, calibration.
+Pico's flash and need no internet. The "Help" button opens [help.md](help.md) (or the German
+[help.de.md](help.de.md)) on GitHub (this needs internet): every control and figure explained, tuning tips, calibration.
 
 The interface speaks the reloader's language: a press is called a **cartridge**, a session a **batch** (German
 "Los"), the tool the **die**, the mean plateau force **neck tension**, the insertion peak **breakaway force**;
@@ -224,12 +262,13 @@ In the input field of the web interface or in the serial monitor. `h` shows all 
 | `t [n]` | tare from n samples |
 | `k <g> [n]` | calibrate with a known weight in grams |
 | `f <c/g>` | set the calibration factor directly (counts per gram) |
-| `r <sps>` | data rate: 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
+| `r <sps>` | data rate (step at 7.68 MHz; with the control board's 8 MHz crystal × 1.0417, e.g. 2000 → 2083 SPS): 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
 | `fl <s>` | smoothing in seconds (0 = off) |
 | `ws <s>` | duration of the live statistics on the web |
 | `n [n]` | noise analysis |
 | `nv [s] [sps …]` | noise comparison of several data rates |
 | `m <0..4>` | USB output: 0 off, 1 readable, 2 CSV, 3 Arduino plotter, 4 binary |
+| `cfg` | send the `#CFG` line (conversion values) |
 | `wlan [an\|aus]` | WLAN status or switch on/off (`an` = on, `aus` = off) |
 | `wlan netz <SSID>` / `wlan pw <password>` / `wlan name <name>` / `wlan ok` | prepare WLAN credentials (case-sensitive, spaces allowed; `wlan pw` without a value = open network) and save and connect with `wlan ok` |
 | `wlan hotspot [aus]` | open or close (`aus`) the setup hotspot |
@@ -264,6 +303,7 @@ Stop at any time with `x`, the Esc key in the browser, the STOP button or the ST
 | `mot kal` | end point calibration (calibrate stroke) |
 | `mot ab <mm>` / `mot auf <mm>` / `mot s <n>` | jog mode (`ab` = down, `auf` = up, `s` = steps) |
 | `mot null` / `mot ein` / `mot aus` | set position 0, motor current on/off |
+| `mot stop` | stop (also `x` and the STOP push-button) |
 | `mp` / `mp <name> <value>` | show/set parameters: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt` |
 
 ### Pressing (production)
@@ -298,7 +338,7 @@ For **bullet seating** (reloading): mean plateau force, compression (compressed 
 frame deflection; **sorting** into class A / B / reject around the median or a target value, with a large display of
 the latest press and a sound on rejects; distribution, strings, median/MAD/ES/Cpk; case numbers, MV, CBTO and flyers
 per round, load data per session; **chronograph import** (CSV) with correlation value ↔ MV; **comparison of two
-sessions** (mean curves, Welch t-test and F-test). Details in [help.en.md](help.en.md#reloading-seating-bullets).
+sessions** (mean curves, Welch t-test and F-test). Details in [help.md](help.md#reloading-seating-bullets).
 In the simulation the curves have an insertion peak, and roughly every twelfth press gets a crack.
 
 The **force unit** can be selected above the chart and under Settings › Appearance (**N, kg, lbs**) and applies to the chart, indicators, statistics
@@ -313,7 +353,7 @@ IndexedDB. From this it builds a curve with one point per motor step (e.g. 3.1 �
 for the selected curve, the analysis and the "Raw data CSV" download (time, path, force, phase incl. hold time).
 Presses with raw data are marked **R** in the table. Without raw data (page was closed,
 WLAN gap longer than the buffer, other browser) the Pico curve applies. Details in
-[help.en.md](help.en.md#curve-resolution).
+[help.md](help.md#curve-resolution).
 
 **Simulation without motor:** `sim an` (or the switch under Settings › Simulation). The step pulses go nowhere, the
 position still counts; the force is calculated from the position: a virtual tool (default 15 mm below
@@ -340,45 +380,20 @@ session active, enough storage, drive above the end point. If something is missi
 | `mp anfahrt <mm>` / `mp vpress <mm/s>` / `mp halt <ms>` | approach point (0–45 mm, default 5), press speed, hold time (then `s`) |
 | `mp vanfahrt <mm/s>` / `mp vrueck <mm/s>` | pressing: approach to the approach point and return (0.1–50 mm/s, default 3 each) |
 
-### Recording on the PC over USB
-
-The web interface shows 50 aggregated points per second. For every single sample use the PC program.
-It switches the firmware to binary mode and optionally records to a CSV file.
-
-```
-pip install pyserial numpy pyqtgraph PyQt5
-python tools/waegezelle_plot.py                 # port is searched automatically
-python tools/waegezelle_plot.py --port COM5 --rate 2000 --fenster 10
-```
-
-The serial monitor must be closed. Web interface and PC program can run at the same time.
-
 ### Stiffness check up to 20 kg
 
 In the browser: button **"Test stiffness …"** under Scale & drive (`/geraet`, drive card), see
-[help.en.md](help.en.md#checking-the-stiffness). Over USB without a browser: `tools/steifigkeit_pruefen.py` loads the cell step by step via the drive up to the target force (default 20 kg)
-and back. The drive stands still at every point and the force is averaged. Output: stiffness in kg/mm
-(fitted line from 20 % of the peak force), linearity, hysteresis (loading vs. unloading) and zero return.
-Tool resting on the cell, **without workpiece**; if the stroke is not calibrated yet, the script asks and runs
-`mot kal`. During the check `mp fmax` is set to target + 10 %, the firmware stops every downward move there.
-Afterwards `fmax` and the output mode are restored (not saved). Ctrl+C sends `x` and unloads.
-The main page uses the loading curve (taken over in the browser or loaded as CSV) to subtract the machine's
-compliance from the path (Analysis card, "Subtract compliance").
-
-```
-pip install pyserial numpy matplotlib
-python tools/steifigkeit_pruefen.py                       # 20 kg, port searched automatically
-python tools/steifigkeit_pruefen.py --ziel 20000 --punkte 20 --csv steif.csv --plot
-python tools/steifigkeit_pruefen.py --k-min 100 --hyst-max 2 --null-max 50   # with limits, exit code 0/1
-```
-
-`--help` lists all options (step sizes, settling and averaging time, `--max-weg`, `--kal` forces `mot kal`).
-The serial monitor must be closed.
+[help.md](help.md#checking-the-stiffness). The drive loads the cell step by step up to the target force
+(default 20 kg) and back, tool resting on the cell, **without workpiece**. Output: stiffness in kg/mm,
+linearity, hysteresis (loading vs. unloading) and zero return. The main page uses the loading curve (taken over
+in the browser or loaded as CSV) to subtract the machine's compliance from the path (Analysis card,
+"Subtract compliance").
 
 ## Example measurement: noise by data rate
 
 Unloaded cell in the press, motor powered (standing still), WLAN on, PGA 64, factor 11.62 counts/g, 3 s each
-(noise comparison in the web UI or `nv`):
+(noise comparison in the web UI or `nv`; earlier test setup with ADS1256 module and 7.68 MHz crystal, not yet
+repeated on the control board):
 
 | SPS | σ single value | σ after averaging to 10 SPS | effective resolution |
 |---:|---:|---:|---:|
@@ -448,8 +463,6 @@ Waegezelle_Test/
 │       ├── livedaten.*        chart points and live statistics
 │       └── seiten/            webui.h (scale & drive), presse.h (main page: seating, evaluation, settings), wlan_seite.h (WLAN), webstil.h,
 │                              sprache.h (DE/EN); gz/ = gzip versions served by the firmware
-├── tools/waegezelle_plot.py   PC program for live display and recording over USB
-├── tools/steifigkeit_pruefen.py  stiffness check up to 20 kg (force-path, linearity, hysteresis) over USB
 ├── tools/motortest/          separate sketch for the drive only (troubleshooting, WITHOUT force monitoring;
 │                             commands via serial monitor/plotter, 'h' = help)
 ├── tools/sprache_pruefen.py   checks that every web UI text has an English translation
@@ -457,8 +470,8 @@ Waegezelle_Test/
 ├── tools/seiten_packen.py     generates src/web/seiten/gz/ from the pages (run after every page change)
 ├── tests/host/                tests of the hardware-independent logic on the PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: tests, translations, compile without warnings, RAM limit, interrupt code in RAM
-├── docs/                      wiring diagram, hardware data (hardware.md / hardware.en.md)
-└── pcb/                       control board (KiCad 10, draft): steuerplatine/ is generated by werkzeug/platine_erzeugen.py
+├── docs/                      hardware data (hardware.md / hardware.de.md), screenshots
+└── pcb/                       control board (KiCad 10, v0.1): steuerplatine/ is generated by werkzeug/platine_erzeugen.py
 ```
 
 ### Data formats

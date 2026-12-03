@@ -339,7 +339,7 @@ void motorParameter(const char *name, const char *wert) {
     meld.println(F("# ---------------- Antrieb-Parameter ('mp <name> <wert>', danach 's') ----------------"));
     meld.printf("#  spmm    %10.3f  Schritte pro mm (Mikroschritt x Uebersetzung / Spindelsteigung), 0 = gesperrt\n", mot.schritteProMm);
     meld.printf("#  dir     %10u  DIR-Pegel fuer 'ab' (Rechtslauf); falsche Richtung -> umschalten\n", mot.dirAb);
-    meld.printf("#  inv     %10u  1 = PUL/DIR/ENA invertiert (gemeinsame Anode mit Transistor)\n", mot.invertiert);
+    meld.printf("#  inv     %10u  1 = PUL/DIR/ENA invertiert (Pin LOW = Opto an; Steuerplatine: 0)\n", mot.invertiert);
     meld.printf("#  ena     %10u  0 = ENA unbenutzt, 1 = Opto an schaltet Motor aus, 2 = Opto an schaltet Motor ein\n", mot.enaModus);
     meld.printf("#  alm     %10u  0 = Alarmeingang aus, 1 = Alarm bei LOW, 2 = Alarm bei HIGH\n", mot.almModus);
     meld.printf("#  vsuch   %10.3f  mm/s Kontaktsuche und Ueberlauf\n", mot.vSuchMmS);

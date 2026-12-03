@@ -1,11 +1,11 @@
 # Hardware – datasheets and specifications
 
-**English** · [Deutsch](hardware.md)
+**English** · [Deutsch](hardware.de.md)
 
 Contents: microcontroller (Pico 2 W), load cell, drive (HB808C driver), linear module with ball screw.
 
 Technical data of the installed parts for reference (also as context for AI assistants). Wiring, pins and
-operation are in `README.en.md`, the limits in the code in `src/konfig.h`.
+operation are in `README.md`, the limits in the code in `src/konfig.h`.
 
 ## Microcontroller: Raspberry Pi Pico 2 W (RP2350)
 
@@ -32,7 +32,7 @@ Consequences for the firmware:
 - Code that runs from interrupts must be in RAM. On the RP2350 (48 GPIOs) `gpio_get()` branches and is no longer
   inlined; the DRDY interrupt therefore reads the pin directly from `sio_hw->gpio_in`. `tools/ram_pruefen.py` checks
   this after every build (also in CI).
-- Clock dividers: PWM clock 150 MHz / 150 = 1 MHz (integer), SPI clock for the ADS1256 1.875 MHz (≤ 1.92 MHz).
+- Clock dividers: PWM clock 150 MHz / 150 = 1 MHz (integer), SPI clock for the ADS1256 1.875 MHz (≤ fCLKIN/4: 1.92 MHz with the 7.68 MHz module, 2 MHz with the control board's 8 MHz crystal).
 
 ## Load cell
 
@@ -100,13 +100,15 @@ Values according to the dealer's description.
 | Input voltage | 24–80 V DC |
 | Protection functions | overvoltage, overcurrent, tracking error (position deviation), overload → alarm output ALM |
 | Signal input | PUL/DIR or CW/CCW (switchable), differential |
-| Signal level | 4.5–28 V, no series resistor needed – 3.3 V from the Pico is **not** enough, hence a level shifter (see `README.en.md`) |
+| Signal level | 4.5–28 V, no series resistor needed – 3.3 V from the Pico is **not** enough; the control board switches PUL−/DIR−/ENA− to GND with AO3400A MOSFETs (common anode at 5 V, see `README.md`) |
 
 Consequences for the firmware:
 
-- With the MOSFET level shifter the current of the optocoupler LED (approx. 7–16 mA, at 5 V rather at the low end)
-  flows through the MOSFET into the Pico pin. The firmware therefore sets GP2/GP3/GP4 to 12 mA drive strength in
-  `antrieb::init()` (RP2350 default: 4 mA).
+- On the control board the Pico pins only drive the MOSFET gates (100 Ω series, 100 kΩ pull-down), the optocoupler
+  current (approx. 7–16 mA) flows from 5 V through the MOSFET to GND. Without the Pico (reset, not plugged in) the
+  gates stay low: optocouplers off. The firmware still sets GP2/GP3/GP4 to 12 mA drive strength in
+  `antrieb::init()` (needed on the old test setup with a MOSFET level shifter, where the LED current flowed into the
+  pin; harmless on the board).
 - `schritteProMm` (`mp spmm`) = ppr set on the driver / spindle pitch, e.g. 1600 ppr / 5 mm = 320 steps/mm
   (set: 4000 ppr → 800 steps/mm, see below).
 - Step frequency = speed × `schritteProMm`; must stay below 200 kHz (at 320 steps/mm and
@@ -142,8 +144,9 @@ wrongly labels the microstep columns SW5–SW8): SW1–4 = ON OFF ON OFF → **4
 **Fault codes** of the red LED (blinks in a 5 s cycle; reset only by power cycling): 1× overcurrent,
 2× overvoltage (> 90 V), 5× tracking error out of tolerance. Undervoltage shutdown below 15 V.
 
-**Control inputs:** common anode (PUL+/DIR+/ENA+ at 5 V, the level shifter pulls PUL−/DIR−/ENA− to GND) with
-`mp inv 1`; ENA open = enabled. Pulse ≥ 1.5 µs, DIR ≥ 1 µs before the edge (firmware: 5 µs and 20 µs).
+**Control inputs:** common anode (PUL+/DIR+/ENA+ at 5 V, the board's MOSFETs pull PUL−/DIR−/ENA− to GND when the
+pin is high) with `mp inv 0` (the old test setup's level shifter pulled them low with the pin low: `mp inv 1`);
+ENA open = enabled. Pulse ≥ 1.5 µs, DIR ≥ 1 µs before the edge (firmware: 5 µs and 20 µs).
 Input current 6–16 mA. Supply 24–80 V, recommended 36/48 V.
 
 The same offer includes an open-loop variant with a **DM556** driver (20–50 V DC, 400–25 600 steps/rev) – it is

@@ -154,7 +154,7 @@ void einstellungenStarten() {
     meld.println(F("# Keine gueltigen Einstellungen im Flash - Standardwerte aktiv (unkalibriert)."));
   }
   // Binärmodus nicht automatisch starten (unlesbar im seriellen Monitor);
-  // das PC-Programm schaltet ihn selbst ein.
+  // er wird nur mit 'm 4' eingeschaltet.
   if (cfg.modus == MODUS_BINAER) cfg.modus = MODUS_LESBAR;
 
   if (blockLaden(mot, dateiDa, d.m, MOTOR_EEPROM_ADR, ausEeprom)) {

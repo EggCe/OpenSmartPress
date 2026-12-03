@@ -1,10 +1,10 @@
 # Help & tips – EcklC OpenSmartPress
 
-**English** · [Deutsch](help.md)
+**English** · [Deutsch](help.de.md)
 
 This page explains every control and every figure of the web interface and gives recommendations for typical tasks.
 All values refer to this setup: 50 kg load cell with 1.0–2.0 mV/V, 5.00 V excitation from the LT3042,
-ADS1256 with PGA 64. Wiring, data formats and file layout are in the [README](README.en.md).
+ADS1256 with PGA 64. Wiring, data formats and file layout are in the [README](README.md).
 
 The web interface can be switched between German and English (**DE / EN**, top right on every
 page). The log and the Pico's messages stay German; commands are German words (e.g. `an` = on,
@@ -129,7 +129,7 @@ history, the drive, live statistics and the log.
 | Noise comparison | Measures at several data rates in turn and outputs a comparison table. | Takes about 25 s. Afterwards the previous data rate is restored. |
 | Info | Writes the current device status to the log. | Also shows lost values and the WLAN connection. |
 | Cancel job | Cancels tare, calibration or noise test (like STOP, so it also stops the motor). | If nothing is running, it switches the USB output off. |
-| Save CSV | Downloads the chart data: time, mean, min, max and smoothed value, 50 rows per second. | For every single sample use recording over USB with `waegezelle_plot.py`. |
+| Save CSV | Downloads the chart data: time, mean, min, max and smoothed value, 50 rows per second. | The chart holds 50 aggregated points per second, not every single sample. |
 
 ---
 
@@ -199,6 +199,15 @@ Values from our own measurements (noise comparison with the motor powered and st
 square root of the count); the differences are within the uncertainty of a 3 s run (about ±13 %).
 For reliable figures run `nv 10 2000 100 2000 100`.
 
+### Crystal and actual rate
+
+The data rates are named after their value with the 7.68 MHz crystal of the ADS1256 module ("step"). The control
+board has an 8 MHz crystal, so every rate is higher by the factor 8 / 7.68 = 1.0417: step 2000 measures at
+2083 SPS, 30000 at 31250 SPS. `r` takes the step or the actual rate (`r 2000` = `r 2083`); the display, `i` and
+`#CFG` show the actual rate (`#CFG` also `stufe=` and `takt_hz=`). The mains-hum rejection of the slow steps moves
+along: step 50 measures at 52.1 SPS and rejects 50 Hz much less. The crystal is set as `ADS_TAKT_HZ` in
+`src/konfig.h` (module: 7680000).
+
 ---
 
 ## Tips
@@ -233,10 +242,9 @@ For reliable figures run `nv 10 2000 100 2000 100`.
 - Check the WLAN influence: over USB `wlan aus`, `nv 5`, then `wlan an`, `nv 5`.
 
 **Setup**
-- Supply the ADS1256 from the LT3042 instead of USB 5 V.
-- Star ground at the ADS1256's AGND, separate wires for Pico and cell.
-- Twist green/white (AIN0/AIN1) and keep them away from the Pico.
-- "CLIPPED" with an unloaded cell: check the wiring.
+- Shielded load cell cable, shield on J3 pin 5, routed away from the motor cable and the driver.
+- Keep green/white (AIN0/AIN1, J3 pins 3/4) twisted up to the terminal.
+- "CLIPPED" with an unloaded cell: check the load cell wiring on J3 (broken wire, missing excitation).
 
 > **Overload:** From 50 kg (100 %) a warning appears, from 60 kg (120 %) an alarm, and the LED on the Pico lights up.
 > Unload immediately. The limits use the factor; without calibration they are only estimated.
@@ -275,15 +283,16 @@ The Pico outputs step and direction pulses; encoder and control loop are inside 
 downward move the Pico checks **every single sample** of the load cell and stops the motor within one step
 as soon as contact or the maximum force is reached. The motor may always move upwards.
 
-| Pico | Driver / push-button | Note |
+Everything connects to the control board's terminals (pin tables in the [README](README.md#connectors)):
+
+| Terminal | Signal (Pico) | Note |
 |---|---|---|
-| GP2 | PUL | The HB808C needs 4.5–28 V at its inputs (PUL, DIR, ENA). Connect via a 5 V level shifter (e.g. 74AHCT125) or common anode at 5 V with a transistor to GND; then `mp inv 1`. |
-| GP3 | DIR | like PUL |
-| GP4 | ENA (recommended) | like PUL. Route through the emergency stop circuit so that the emergency stop de-energises the motor even without the Pico. |
-| GP5 | ALM (optional) | alarm output of the driver, e.g. on a following error. Activate with `mp alm 1` or `2`. |
-| GP6 | START push-button to GND | starts a press (when everything is ready). |
-| GP7 | STOP push-button to GND | stops immediately (software). Does not replace an emergency stop. |
-| GP10 / GP11 | encoder EA+ / EB+ (troubleshooting only) | each via a voltage divider, 10 kΩ in series, 20 kΩ to GND (the encoder outputs 5 V, the Pico only tolerates 3.3 V); Pico GND to EGND. For the `enc` command, disconnect afterwards. |
+| J2 1–6 | PUL (GP2), DIR (GP3), ENA (GP4) | The board supplies 5 V to PUL+/DIR+/ENA+ and switches PUL−/DIR−/ENA− to GND. A high pin = optocoupler on: `mp inv 0` (default). |
+| J2 6 | ENA (recommended) | `mp ena 1` (opto on = motor off). For the emergency stop, a normally closed contact of the contactor goes between ENA− and GND (J2 pin 8), see README. |
+| J2 7/8 | ALM (GP5, optional) | alarm output of the driver (ALM+ / ALM−), e.g. on a following error. Activate with `mp alm 1` or `2`. |
+| J4 1 | START push-button to GND (GP6) | starts a press (when everything is ready). |
+| J4 2 | STOP push-button to GND (GP7) | stops immediately (software). Does not replace an emergency stop. |
+| J5 2/3 | encoder EA+ / EB+ (GP10/GP11, troubleshooting only) | each via a voltage divider, 10 kΩ in series, 20 kΩ to GND (the encoder outputs 5 V, the Pico only tolerates 3.3 V); GND (J5 pin 6) to EGND. For the `enc` command, disconnect afterwards. |
 
 ### Setting up
 
@@ -333,8 +342,7 @@ Result: force-path curve (loading and unloading), **stiffness** in kg/mm (fitted
 with R²), **linearity** (largest deviation from the line), **hysteresis** (loading vs. unloading at the same path) –
 both in % of the peak force – and **zero return** in g. "Save CSV" downloads the measuring points, **"Use for the
 seating page"** stores the loading curve in this browser for the compliance correction (see
-[Analysis](#analysis-analysis-card)). STOP (or Esc) halts, unloads the cell and restores `fmax`. Do not close the page during the check. The same over USB without a
-browser: `python tools/steifigkeit_pruefen.py` (see README).
+[Analysis](#analysis-analysis-card)). STOP (or Esc) halts, unloads the cell and restores `fmax`. Do not close the page during the check.
 
 **Sensor fault:** If the reading is at the ADC's limit (e.g. broken wire, missing bridge excitation) or does not
 change at all for 64 values (ADC or SPI hangs), the force is unknown. Then every downward move stops immediately
@@ -353,7 +361,7 @@ fine for 0.5 s. Not checked in simulation.
 |---|---|---|
 | `spmm` | steps per mm, 0 = locked | 0 |
 | `dir` | DIR level for "down" | 1 |
-| `inv` | outputs inverted (common anode with transistor) | 0 |
+| `inv` | outputs inverted (pin low = optocoupler on; control board: 0) | 0 |
 | `ena` | 0 unused, 1 opto on = motor off, 2 opto on = motor on | 0 |
 | `alm` | 0 off, 1 alarm on LOW, 2 alarm on HIGH | 0 |
 | `vsuch` | speed of contact search and overtravel (mm/s) | 1 |
@@ -634,7 +642,7 @@ Commands and the firmware's answers are German; the English meaning of the Germa
 | `t [n]` | tare from n values (default about 2 s) |
 | `k <g> [n]` | calibrate with a known weight in grams |
 | `f <c/g>` | set the factor directly (counts per gram) |
-| `r <sps>` | data rate: 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
+| `r <sps>` | data rate (step, with 8 MHz crystal × 1.0417, see [crystal](#crystal-and-actual-rate)): 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
 | `fl <s>` | smoothing in seconds (0–60, `fl 0` or `fl aus` = none) |
 | `ws <s>` | duration of the live statistics (0.5–60 s) |
 | `n [n]` | noise analysis over n values (default about 5 s) |
@@ -642,6 +650,7 @@ Commands and the firmware's answers are German; the English meaning of the Germa
 | `s` | save settings permanently |
 | `i` | show status |
 | `m <0..4>` | USB output: 0 off, 1 readable, 2 CSV, 3 plotter, 4 binary |
+| `cfg` | send the `#CFG` line (conversion values) |
 | `mot` | drive: status, position, last calibration |
 | `mot kal` | calibrate stroke (end point calibration, after every power-up) |
 | `mot ab\|auf <mm>` | jog mode (down / up); `mot s <n>` = n steps (+ down) |

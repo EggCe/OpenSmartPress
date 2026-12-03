@@ -229,15 +229,15 @@ static void druckeRauschen(const RauschErgebnis &e) {
   meld.println(F("# ================================================="));
 }
 
-// Maschinenlesbare Zeile für das PC-Programm
+// Maschinenlesbare Zeile (#CFG, für Auswertung am seriellen Port)
 static void druckeRauschZeile(const RauschErgebnis &e) {
   const double uv = ads.microvoltsPerCount();
   const double fa = fabs((double)cfg.faktor);
   double enob = e.sigma > 0.0 ? log2(16777216.0 / e.sigma) : 24.0;
   double nfb  = e.sigma > 0.0 ? log2(16777216.0 / (6.6 * e.sigma)) : 24.0;
-  meld.printf("#RAUSCH rate=%g rate_ist=%.3f n=%lu verloren=%lu mittel=%.3f sigma=%.5f "
+  meld.printf("#RAUSCH rate=%g rate_ist=%.3f stufe=%g n=%lu verloren=%lu mittel=%.3f sigma=%.5f "
               "sigma_uv=%.6f sigma_g=%.6f enob=%.3f nfbit=%.3f sigma10=%.5f sigma10_g=%.6f pp=%ld clip=%u\n",
-              e.sps, e.rateIst, (unsigned long)e.n, (unsigned long)e.verloren, e.mittel, e.sigma,
+              e.sps, e.rateIst, roundf(e.sps / ads.taktFaktor() * 10.0f) / 10.0f, (unsigned long)e.n, (unsigned long)e.verloren, e.mittel, e.sigma,
               e.sigma * uv, e.sigma / fa, enob, nfb, e.sigma10, e.sigma10 / fa,
               (long)(e.maximum - e.minimum), e.clip ? 1 : 0);
 }

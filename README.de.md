@@ -1,14 +1,15 @@
 # OpenSmartPress
 
-[English](README.en.md) · **Deutsch**
+[English](README.md) · **Deutsch**
 
 Präzise Kraft- und Gewichtsmessung mit einer 50-kg-Wägezelle, einem 24-Bit-ADC **ADS1256** und einem
-**Raspberry Pi Pico 2 W**. Die Messwerte erscheinen live im Browser über WLAN und über USB auf dem PC.
+**Raspberry Pi Pico 2 W**. Die Messwerte erscheinen live im Browser über WLAN; USB dient nur zur Einrichtung und Diagnose (serieller Monitor).
 Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umschalten.
 
 > Die Firmware läuft nur auf dem **Raspberry Pi Pico 2 W (RP2350)**.
 
-> Status: Testaufbau. Firmware und Weboberfläche laufen, Einstellungen und Grenzwerte sind auf den
+> Stand: Firmware und Weboberfläche laufen auf dem von Hand verdrahteten Testaufbau; die Steuerplatine, auf der sie
+> jetzt aufbauen (`pcb/`), ist bestellfertig, aber noch nicht gefertigt. Einstellungen und Grenzwerte sind auf den
 > unten beschriebenen Aufbau zugeschnitten.
 
 **Video:** OpenSmartPress im Einsatz (Klick auf das Bild öffnet YouTube)
@@ -21,83 +22,121 @@ Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umsch
   Ringpuffer für 4096 Messwerte. Verlorene Werte werden gezählt und angezeigt.
 - **Weboberfläche** direkt vom Pico: Gewichtsanzeige, Live-Diagramm Zeit/Gewicht mit Min/Max-Band,
   Live-Statistik, Protokoll und Befehlszeile, auf **Deutsch oder Englisch** (Umschalter DE/EN). Erklärungen und
-  Einstelltipps stehen in [help.md](help.md) (englisch: [help.en.md](help.en.md)).
+  Einstelltipps stehen in [help.de.md](help.de.md) (englisch: [help.md](help.md)).
 - **Glättung** als gleitender Mittelwert über eine frei wählbare Zeit (0–60 s), unabhängig von der Datenrate.
 - **Tara und Kalibrierung** mit Plausibilitätsprüfung (Empfindlichkeit in mV/V, Unsicherheit des Faktors).
 - **Rauschanalyse**: Standardabweichung in Counts, µV und Gramm, effektive und rauschfreie Auflösung,
   Streuung nach Mittelung auf 10 SPS. Mit `nv` werden mehrere Datenraten automatisch verglichen.
 - **Überwachung**: Warnung ab 100 % Nennlast, Alarm ab 120 % (LED), Erkennung eines übersteuerten ADC.
   Ein Sensorfehler (Messwert am Anschlag oder eingefroren) stoppt und sperrt jede Abwärtsfahrt.
-- **PC-Programm** `tools/waegezelle_plot.py` für die Aufzeichnung jedes einzelnen Messwerts über USB.
 - Einstellungen (Tara, Faktor, Glättung, Datenrate, Antrieb) bleiben im Flash gespeichert, stromausfallsicher
   in der Datei `/einst.bin` (LittleFS).
 
 ## Hardware
 
+Die Elektronik sitzt auf der **Steuerplatine** in [`pcb/`](pcb/README.md) (KiCad 10, von JLCPCB bestückt): Der Pico
+steckt auf Buchsenleisten, alles andere ist aufgelötet. Wägezelle, Treiber, Taster und Versorgung kommen an ihre
+Klemmen. Stand: Entwurf v0.1, geroutet und bestellfertig, **noch nicht gefertigt oder geprüft** – die Schritte zur
+Inbetriebnahme stehen in [pcb/README.md](pcb/README.md).
+
 | Teil | Typ / Wert |
 |---|---|
-| Mikrocontroller | Raspberry Pi Pico 2 W bzw. 2 WH (RP2350, ARM-Kerne, 4 MB Flash) |
-| ADC | ADS1256-Modul, 7,68-MHz-Quarz, Referenz ADR03 (2,5 V), 5 V Versorgung, 3,3-V-Logik |
+| Mikrocontroller | Raspberry Pi Pico 2 WH (RP2350, ARM-Kerne, 4 MB Flash; mit Stiftleisten), steckt auf J6/J7 |
+| ADC | ADS1256 auf der Platine, 8-MHz-Quarz, Referenz REF5025 (2,5 V), PGA 64 |
+| Brückenspeisung | 5,00 V aus einem LT3042 (rauscharmer Linearregler) auf der Platine |
+| Versorgung | 24 V DC (Netzteil des HB808C), auf der Platine 24 V → 6,5 V (Schaltregler) → 5 V |
 | Wägezelle | 50 kg, Flachmembran, 350-Ω-Vollbrücke, 1,0–2,0 mV/V |
-| Brückenspeisung | 5,00 V aus einem LT3042 (rauscharmer Linearregler) |
+| Antrieb | Nema-23-Closed-Loop-Schrittmotor mit Treiber **HB808C**, Kugelgewindetrieb, Hub 45 mm |
 
-Datenblattwerte der Teile und was sie für diesen Aufbau bedeuten: [docs/hardware.md](docs/hardware.md).
+Datenblattwerte der Teile und was sie für diesen Aufbau bedeuten: [docs/hardware.de.md](docs/hardware.de.md).
 
-### Verdrahtung
+Die Firmware läuft weiterhin auf dem früheren Testaufbau mit ADS1256-Modul (7,68-MHz-Quarz) und Verdrahtung von Hand:
+`ADS_TAKT_HZ` in `src/konfig.h` auf 7680000 stellen; PUL/DIR/ENA brauchen dann einen 5-V-Pegelwandler.
 
-Plan als Grafik: [docs/Verdrahtung_PicoWH_ADS1256.svg](docs/Verdrahtung_PicoWH_ADS1256.svg)
+### Anschlüsse
 
-| Pico | ADS1256 | Funktion |
+Alle Klemmen sind steckbare Schraubklemmen im Raster 3,81 mm (die Stecker werden lose mitbestellt, siehe
+[pcb/README.md](pcb/README.md)). Pin 1 ist auf der Platine markiert.
+
+**J1 – Versorgung:** Hohlbuchse 5,5 × 2,1 mm, **Mitte = +24 V**, 30 V / 3 A. Geschützt durch PTC-Sicherung (0,5 A),
+Verpolschutzdiode und TVS-Diode. Die Platine braucht deutlich unter 100 mA.
+
+**J2 – Treiber HB808C** (gemeinsame Anode: die Platine legt 5 V an PUL+/DIR+/ENA+ und schaltet PUL−/DIR−/ENA− mit
+MOSFETs gegen GND):
+
+| J2 | Signal | HB808C | Pico |
+|---|---|---|---|
+| 1 | +5 V | PUL+ | |
+| 2 | PUL (gegen GND geschaltet) | PUL− | GP2 |
+| 3 | +5 V | DIR+ | |
+| 4 | DIR (gegen GND geschaltet) | DIR− | GP3 |
+| 5 | +5 V | ENA+ | |
+| 6 | ENA (gegen GND geschaltet) | ENA− | GP4 |
+| 7 | ALM (10 kΩ Pull-up an 3,3 V, 1 kΩ in Reihe) | ALM+ | GP5 |
+| 8 | GND | ALM− | |
+
+Ein High-Pegel am Pin schaltet den Optokoppler des Treibers ein: **`mp inv 0`** (Standard). ENA wird empfohlen
+(`mp ena 1`: Opto an = Motor aus), ALM ist optional (`mp alm 1` bzw. `2`).
+
+**J3 – Wägezelle:**
+
+| J3 | Signal | Ader (übliche Farbe) |
 |---|---|---|
-| GP18 | SCLK | SPI0 Takt |
-| GP19 | DIN | SPI0 TX |
-| GP16 | DOUT | SPI0 RX |
-| GP17 | CS | Chip Select (als GPIO) |
-| GP20 | DRDY | Daten bereit |
-| GP21 | PDWN | Power-Down (optional) |
-| VBUS / GND | 5V / GND | Versorgung |
+| 1 | +5,00 V Speisung (LT3042) | rot (EXC+) |
+| 2 | GND | schwarz (EXC−) |
+| 3 | Signal + → AIN0 | grün (SIG+) |
+| 4 | Signal − → AIN1 | weiß (SIG−) |
+| 5 | GND | Schirm |
 
-| Wägezelle | Anschluss |
-|---|---|
-| Rot | +5,00 V (LT3042) |
-| Schwarz | GND |
-| Grün | AIN0 |
-| Weiß | AIN1 |
+Messung differenziell AIN0–AIN1 hinter einem RC-Filter (100 Ω, 10 nF differenziell, 1 nF nach GND), Eingangspuffer
+an, PGA 64: Messbereich ±78,125 mV, 1 Count = 9,313 nV. Fällt der Messwert bei Belastung, Grün und Weiß tauschen.
 
-Messung differenziell AIN0–AIN1, Eingangspuffer an, PGA 64: Messbereich ±78,125 mV, 1 Count = 9,313 nV.
+**J4 – Taster** (Schließer gegen GND; auf der Platine je 10 kΩ Pull-up, 1 kΩ in Reihe und 100 nF):
+
+| J4 | Signal | Pico | Funktion |
+|---|---|---|---|
+| 1 | START | GP6 | startet eine Pressung (wenn alles bereit ist) |
+| 2 | STOPP | GP7 | hält sofort an (Software, **kein** Not-Aus) |
+| 3 | GND | | gemeinsamer Rückleiter |
+
+START und STOPP beim Einschalten gedrückt halten öffnet den WLAN-Einrichtungs-Hotspot.
+
+**J5 – Erweiterung** (Stiftleiste 2,54 mm): 1 = 3,3 V, 2 = GP10, 3 = GP11, 4 = GP26, 5 = GP27, 6 = GND. GP10/GP11
+sind die Eingänge des Encoder-Tests `enc` (Encoder EA+ / EB+, je über Spannungsteiler 10 kΩ / 20 kΩ nach GND, weil
+der Encoder 5 V liefert; GND an EGND; nach dem Test wieder abklemmen). GP26/GP27 sind frei.
+
+**USB** am Pico: Firmware hochladen und serieller Monitor. Im Betrieb nicht nötig.
+
+Alle Pins stehen nur in `src/konfig.h`: SPI0 zum ADS1256 an GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
+DRDY an GP20, PDWN an GP21.
 
 ### Antrieb
 
-Nema-23-Closed-Loop-Schrittmotor mit Treiber **HB808C** (PUL/DIR, 24–80 V, Signaleingänge 4,5–28 V), Hub 45 mm,
-„ab“ = Rechtslauf.
-
-| Pico | Anschluss | Hinweis |
-|---|---|---|
-| GP2 | PUL | über 5-V-Pegelwandler (z. B. 74AHCT125) oder Transistor, 3,3 V reichen nicht |
-| GP3 | DIR | wie PUL |
-| GP4 | ENA | empfohlen (`mp ena`), über den Not-Aus-Kreis führen |
-| GP5 | ALM | optional, Alarmausgang des Treibers (`mp alm`) |
-| GP6 | START-Taster gegen GND | startet eine Pressung (wenn alles bereit ist) |
-| GP7 | STOPP-Taster gegen GND | hält sofort an (Software, kein Not-Aus) |
-| GP10 / GP11 | Encoder EA+ / EB+ (nur Prüfbefehl `enc`) | je über Spannungsteiler 10 kΩ / 20 kΩ nach GND (5 V → 3,3 V), GND an EGND; nach dem Test wieder abklemmen |
+Nema-23-Closed-Loop-Schrittmotor mit Treiber **HB808C** (PUL/DIR, 24–80 V), Hub 45 mm, „ab“ = Rechtslauf. Die 24 V
+liegen am unteren Ende des Treiberbereichs (weniger Drehmoment bei hoher Drehzahl). Einstellungen des Treibers
+(DIP-Schalter, Encoderkabel): [docs/hardware.de.md](docs/hardware.de.md).
 
 Ein Nema 23 an einer Spindel kann ein Vielfaches der 50 kg Nennlast drücken. Die Kraftgrenze im Pico ist schnell,
 ersetzt aber keinen **Not-Aus** und keinen mechanischen Anschlag.
 
-**Not-Aus (Pflicht für den Betrieb):** Der STOPP-Taster an GP7 wird von der Firmware abgefragt. Hängt die Firmware
+**Not-Aus (Pflicht für den Betrieb):** Der STOPP-Taster an J4 wird von der Firmware abgefragt. Hängt die Firmware
 oder ist Kern 1 gerade mit dem ADC beschäftigt (Selbstkalibrierung, bis ca. 3 s), wirkt er nicht. Ein Not-Aus muss
 deshalb **fest verdrahtet** und unabhängig vom Pico sein (EN ISO 13850, Auslegung nach EN ISO 13849-1):
 
 - Not-Aus-Taster (rastend, Öffner, zwangsöffnend) in Reihe mit der Spule eines Sicherheitsrelais bzw. Schützes.
-- Das Schütz trennt die Versorgung des HB808C (24–80 V). Zusätzlich ENA über einen zweiten Öffnerkontakt führen,
-  damit der Treiber auch bei klebendem Schütz gesperrt ist; in der Firmware dann `mp ena 1` bzw. `2`.
+- Das Schütz trennt die Versorgung des HB808C. Die Steuerplatine hängt **vor** dem Schütz, misst also weiter und
+  meldet den Stopp.
+- Zusätzlich den Treiber über ENA sperren, damit er auch bei klebendem Schütz aus ist: Mit `mp ena 1` ist der Motor
+  aus, solange der ENA-Optokoppler an ist; ein Öffner-(Spiegel-)Kontakt des Schützes gehört deshalb zwischen
+  HB808C ENA− und GND (J2 Pin 8) – er schließt, wenn das Schütz abfällt. **Keinen** Öffner in die ENA+-Leitung
+  legen: Öffnet er, geht der Optokoppler aus und der Motor wird freigegeben.
 - Nach dem Entriegeln darf der Motor nicht von selbst anlaufen: Das Schütz zieht erst über einen separaten
   Freigabe-Taster wieder an (Selbsthaltung). Danach Hub neu kalibrieren, die Position ist unbekannt.
 - Ohne ENA erinnert die Firmware bei der ersten Fahrt nach dem Einschalten daran.
 
-**Für wenig Rauschen:** ADS1256-Modul ebenfalls aus dem LT3042 versorgen, Sternmasse am AGND des ADS1256,
-Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des WLAN-Funks kannst du mit
-`wlan aus` / `wlan an` und einem Rauschvergleich messen.
+**Für wenig Rauschen:** Für die Wägezelle ein geschirmtes 4-adriges Kabel mit Schirm an J3 Pin 5 verwenden und es
+getrennt vom Motorkabel und vom Treiber führen. Den Einfluss des WLAN-Funks kannst du mit `wlan aus` / `wlan an` und
+einem Rauschvergleich messen.
 
 ## Software einrichten
 
@@ -136,8 +175,8 @@ Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des
 | `http://waegezelle.local/wlan` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Einstellungen › WLAN) |
 
 Funktioniert `waegezelle.local` nicht, die IP-Adresse aus dem seriellen Monitor verwenden. Die Seiten liegen
-im Flash des Pico und brauchen kein Internet. Der Knopf „Hilfe“ öffnet [help.md](help.md) (englisch
-[help.en.md](help.en.md)) auf GitHub (dafür ist Internet nötig): alle Regler und Kennzahlen erklärt, Einstelltipps,
+im Flash des Pico und brauchen kein Internet. Der Knopf „Hilfe“ öffnet [help.de.md](help.de.md) (englisch
+[help.md](help.md)) auf GitHub (dafür ist Internet nötig): alle Regler und Kennzahlen erklärt, Einstelltipps,
 Kalibrierablauf.
 
 Die Oberfläche spricht die Sprache des Wiederladens: eine Pressung heißt **Patrone**, eine Sitzung **Los**, das
@@ -221,12 +260,13 @@ Im Eingabefeld der Weboberfläche oder im seriellen Monitor. `h` zeigt alle Befe
 | `t [n]` | Tara aus n Messwerten |
 | `k <g> [n]` | Kalibrieren mit bekanntem Gewicht in Gramm |
 | `f <c/g>` | Kalibrierfaktor direkt setzen (Counts pro Gramm) |
-| `r <sps>` | Datenrate: 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
+| `r <sps>` | Datenrate (Stufe bei 7,68 MHz; mit dem 8-MHz-Quarz der Steuerplatine × 1,0417, z. B. 2000 → 2083 SPS): 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
 | `fl <s>` | Glättung in Sekunden (0 = aus) |
 | `ws <s>` | Dauer der Live-Statistik im Web |
 | `n [n]` | Rauschanalyse |
 | `nv [s] [sps …]` | Rauschvergleich mehrerer Datenraten |
 | `m <0..4>` | USB-Ausgabe: 0 aus, 1 lesbar, 2 CSV, 3 Arduino-Plotter, 4 binär |
+| `cfg` | `#CFG`-Zeile (Umrechnungsgrößen) senden |
 | `wlan [an\|aus]` | WLAN-Status bzw. ein-/ausschalten |
 | `wlan netz <SSID>` / `wlan pw <Passwort>` / `wlan name <name>` / `wlan ok` | WLAN-Zugangsdaten vorbereiten (Groß-/Kleinschreibung zählt, Leerzeichen erlaubt; `wlan pw` ohne Wert = offenes Netz) und mit `wlan ok` speichern und verbinden |
 | `wlan hotspot [aus]` | Einrichtungs-Hotspot öffnen bzw. schließen |
@@ -261,6 +301,7 @@ Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOP
 | `mot kal` | Endpunkt-Kalibrierung (Hub kalibrieren) |
 | `mot ab <mm>` / `mot auf <mm>` / `mot s <n>` | Tippbetrieb |
 | `mot null` / `mot ein` / `mot aus` | Position 0 setzen, Motorstrom ein/aus |
+| `mot stop` | anhalten (auch `x` und STOPP-Taster) |
 | `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt` |
 
 ### Pressen (Produktion)
@@ -296,7 +337,7 @@ Halten, Durchbiegung des Rahmens; **Sortierung** in Klasse A / B / Ausschuss um 
 großer Anzeige der letzten Pressung und Ton bei Ausschuss; Verteilung, Serien, Median/MAD/ES/Cpk; Hülsennummern,
 v0, CBTO und Flieger je Patrone, Ladedaten je Sitzung; **Chronograph-Import** (CSV) mit Korrelation Kennwert ↔ v0;
 **Vergleich zweier Sitzungen** (mittlere Kurven, Welch-t- und F-Test). Details in
-[help.md](help.md#wiederladen-geschosse-setzen).
+[help.de.md](help.de.md#wiederladen-geschosse-setzen).
 In der Simulation haben die Kurven eine Einführspitze, und etwa jede zwölfte Pressung bekommt einen Riss.
 
 Die **Krafteinheit** ist über dem Diagramm und unter Einstellungen › Darstellung wählbar (**N, kg, lbs**) und gilt für Diagramm, Kennwerte, Statistik und
@@ -310,7 +351,7 @@ gemittelt). Ist die Hauptseite während der Pressung offen, holt der Browser zus
 IndexedDB. Daraus entsteht eine Kurve mit einem Punkt je Motorschritt (z. B. 3,1 µm bei 320 Schritten/mm), die für
 die ausgewählte Kurve, die Auswertung und den Download „Rohdaten CSV“ (Zeit, Weg, Kraft, Phase inkl. Haltezeit)
 benutzt wird. Pressungen mit Rohdaten sind in der Tabelle mit **R** markiert. Ohne Rohdaten (Seite war zu,
-WLAN-Lücke länger als der Puffer, anderer Browser) gilt die Pico-Kurve. Details in [help.md](help.md#auflösung-der-kurve).
+WLAN-Lücke länger als der Puffer, anderer Browser) gilt die Pico-Kurve. Details in [help.de.md](help.de.md#auflösung-der-kurve).
 
 **Simulation ohne Motor:** `sim an` (oder Schalter unter Einstellungen › Simulation). Die Schrittimpulse laufen ins Leere, die
 Position zählt trotzdem; die Kraft wird aus der Position berechnet: ein virtuelles Werkzeug (Standard 15 mm unter
@@ -337,45 +378,20 @@ Sitzung aktiv, genug Speicher, Antrieb steht über dem Endpunkt. Fehlt etwas, ne
 | `mp anfahrt <mm>` / `mp vpress <mm/s>` / `mp halt <ms>` | Anfahrpunkt (0–45 mm, Standard 5), Pressgeschwindigkeit, Haltezeit (danach `s`) |
 | `mp vanfahrt <mm/s>` / `mp vrueck <mm/s>` | Pressen: Anfahrt bis zum Anfahrpunkt und Rückfahrt (0,1–50 mm/s, Standard je 3) |
 
-### Aufzeichnung am PC über USB
-
-Die Weboberfläche zeigt 50 zusammengefasste Punkte pro Sekunde. Für jeden einzelnen Messwert das PC-Programm
-verwenden. Es schaltet die Firmware in den Binärmodus und zeichnet auf Wunsch in eine CSV-Datei auf.
-
-```
-pip install pyserial numpy pyqtgraph PyQt5
-python tools/waegezelle_plot.py                 # Port wird automatisch gesucht
-python tools/waegezelle_plot.py --port COM5 --rate 2000 --fenster 10
-```
-
-Der serielle Monitor muss dabei geschlossen sein. Weboberfläche und PC-Programm können gleichzeitig laufen.
-
 ### Steifigkeitsprüfung bis 20 kg
 
 Im Browser: Knopf **„Steifigkeit prüfen …“** unter Waage & Antrieb (`/geraet`, Karte Antrieb), siehe
-[help.md](help.md#steifigkeit-prüfen). Über USB ohne Browser: `tools/steifigkeit_pruefen.py` belastet die Zelle über den Antrieb schrittweise bis zur Zielkraft (Standard 20 kg)
-und wieder zurück. An jedem Punkt steht der Antrieb, die Kraft wird gemittelt. Ausgabe: Steifigkeit in kg/mm
-(Ausgleichsgerade ab 20 % der Spitzenkraft), Linearität, Hysterese (Be- gegen Entlastung) und Nullpunktrückkehr.
-Werkzeug auf der Zelle, **ohne Werkstück**; ist der Hub noch nicht kalibriert, fragt das Skript und führt `mot kal`
-aus. Während der Prüfung steht `mp fmax` auf Ziel + 10 %, die Firmware stoppt jede Abwärtsfahrt dort. Danach
-werden `fmax` und der Ausgabemodus zurückgesetzt (nicht gespeichert). Strg+C sendet `x` und entlastet.
-Die Belastungskurve (aus dem Browser übernommen oder als CSV geladen) nutzt die Hauptseite, um die Nachgiebigkeit der
-Maschine vom Weg abzuziehen (Karte Auswertung, „Nachgiebigkeit abziehen“).
-
-```
-pip install pyserial numpy matplotlib
-python tools/steifigkeit_pruefen.py                       # 20 kg, Port automatisch
-python tools/steifigkeit_pruefen.py --ziel 20000 --punkte 20 --csv steif.csv --plot
-python tools/steifigkeit_pruefen.py --k-min 100 --hyst-max 2 --null-max 50   # mit Grenzwerten, Exit-Code 0/1
-```
-
-`--help` zeigt alle Optionen (Schrittweiten, Beruhigungs- und Messzeit, `--max-weg`, `--kal` erzwingt `mot kal`).
-Der serielle Monitor muss geschlossen sein.
+[help.de.md](help.de.md#steifigkeit-prüfen). Der Antrieb belastet die Zelle schrittweise bis zur Zielkraft
+(Standard 20 kg) und wieder zurück, Werkzeug auf der Zelle, **ohne Werkstück**. Ausgabe: Steifigkeit in kg/mm,
+Linearität, Hysterese (Be- gegen Entlastung) und Nullpunktrückkehr. Die Belastungskurve (aus dem Browser übernommen
+oder als CSV geladen) nutzt die Hauptseite, um die Nachgiebigkeit der Maschine vom Weg abzuziehen (Karte Auswertung,
+„Nachgiebigkeit abziehen“).
 
 ## Beispielmessung: Rauschen nach Datenrate
 
 Unbelastete Zelle in der Presse, Motor eingeschaltet (stehend), WLAN an, PGA 64, Faktor 11,62 Counts/g, je 3 s
-(Rauschvergleich der Weboberfläche bzw. `nv`):
+(Rauschvergleich der Weboberfläche bzw. `nv`; früherer Testaufbau mit ADS1256-Modul und 7,68-MHz-Quarz, auf
+der Steuerplatine noch nicht wiederholt):
 
 | SPS | σ Einzelwert | σ nach Mittelung auf 10 SPS | effektive Auflösung |
 |---:|---:|---:|---:|
@@ -444,8 +460,6 @@ Waegezelle_Test/
 │       ├── livedaten.*        Diagrammpunkte und Live-Statistik
 │       └── seiten/            webui.h (Waage & Antrieb), presse.h (Hauptseite: Setzen, Auswertung, Einstellungen), wlan_seite.h (WLAN), webstil.h,
 │                              sprache.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
-├── tools/waegezelle_plot.py   PC-Programm für Live-Anzeige und Aufzeichnung über USB
-├── tools/steifigkeit_pruefen.py  Steifigkeitsprüfung bis 20 kg (Kraft-Weg, Linearität, Hysterese) über USB
 ├── tools/motortest/          eigener Sketch nur für den Antrieb (Fehlersuche, OHNE Kraftüberwachung;
 │                             Befehle über seriellen Monitor/Plotter, 'h' = Hilfe)
 ├── tools/sprache_pruefen.py   prüft, ob jeder Text der Weboberfläche eine englische Übersetzung hat
@@ -453,8 +467,8 @@ Waegezelle_Test/
 ├── tools/seiten_packen.py     erzeugt src/web/seiten/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
 ├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
-├── docs/                      Verdrahtungsplan, Hardwaredaten (hardware.md / hardware.en.md)
-└── pcb/                       Steuerplatine (KiCad 10, Entwurf): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
+├── docs/                      Hardwaredaten (hardware.de.md / hardware.md), Bildschirmfotos
+└── pcb/                       Steuerplatine (KiCad 10, v0.1): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
 ```
 
 ### Datenformate

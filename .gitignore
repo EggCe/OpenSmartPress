@@ -1,7 +1,7 @@
 # Persönliche WLAN-Zugangsdaten (Vorlage: wlan_zugang.beispiel.h)
 wlan_zugang.h
 
-# Aufzeichnungen von waegezelle_plot.py und der Weboberfläche
+# Aufzeichnungen der Weboberfläche
 waegezelle_*.csv
 
 # Python
@@ -20,3 +20,6 @@ fp-info-cache
 
 # FreeCAD-Sicherungen
 *.FCBak
+
+# 3D-Druck-Dateien (Ausnahmen folgen später)
+3dprint/

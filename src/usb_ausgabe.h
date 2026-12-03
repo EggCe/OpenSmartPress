@@ -5,7 +5,7 @@
  *   Modus 2 CSV:   "seq,t_us,roh" je Messwert
  *   Modus 4 Binär: 8-Byte-Rahmen  A5 5A | seq u16 LE | counts i24 LE | CRC-8 über Byte 2..6
  *
- * Format von CSV, Binärrahmen und #CFG nur zusammen mit tools/waegezelle_plot.py ändern.
+ * Format von CSV, Binärrahmen und #CFG nur zusammen mit dem README (Datenformate) ändern.
  */
 #pragma once
 

@@ -3,7 +3,7 @@
  *
  *   A5 5A | seq u16 LE | counts i24 LE | CRC-8 (Polynom 0x07, Start 0) über Byte 2..6
  *
- * tools/waegezelle_plot.py liest dieses Format - beide zusammen ändern.
+ * Format im README (Datenformate) beschrieben - beide zusammen ändern.
  * Ohne Arduino-Abhängigkeit, damit tests/host es auf dem PC prüfen kann.
  */
 #pragma once

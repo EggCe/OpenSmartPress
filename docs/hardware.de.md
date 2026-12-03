@@ -1,11 +1,11 @@
 # Hardware – Datenblätter und Kennwerte
 
-[English](hardware.en.md) · **Deutsch**
+[English](hardware.md) · **Deutsch**
 
 Inhalt: Mikrocontroller (Pico 2 W), Wägezelle, Antrieb (Treiber HB808C), Linearmodul mit Kugelumlaufspindel.
 
 Technische Daten der verbauten Teile als Referenz (auch als Kontext für KI-Assistenten). Verdrahtung, Pins und
-Bedienung stehen in `README.md`, die Grenzwerte im Code in `src/konfig.h`.
+Bedienung stehen in `README.de.md`, die Grenzwerte im Code in `src/konfig.h`.
 
 ## Mikrocontroller: Raspberry Pi Pico 2 W (RP2350)
 
@@ -32,7 +32,7 @@ Folgen für die Firmware:
 - Code, der aus Interrupts läuft, muss im RAM liegen. `gpio_get()` verzweigt auf dem RP2350 (48 GPIOs) und wird
   nicht mehr eingebettet; im DRDY-Interrupt wird der Pin deshalb direkt aus `sio_hw->gpio_in` gelesen.
   `tools/ram_pruefen.py` prüft das nach jedem Übersetzen (auch in der CI).
-- Taktteiler: PWM-Takt 150 MHz / 150 = 1 MHz (ganzzahlig), SPI-Takt für den ADS1256 1,875 MHz (≤ 1,92 MHz).
+- Taktteiler: PWM-Takt 150 MHz / 150 = 1 MHz (ganzzahlig), SPI-Takt für den ADS1256 1,875 MHz (≤ fCLKIN/4: 1,92 MHz beim 7,68-MHz-Modul, 2 MHz beim 8-MHz-Quarz der Steuerplatine).
 
 ## Wägezelle
 
@@ -100,13 +100,15 @@ Angaben laut Händlerbeschreibung.
 | Eingangsspannung | 24–80 V DC |
 | Schutzfunktionen | Überspannung, Überstrom, Verfolgungsfehler (Positionsabweichung), Überlast → Alarmausgang ALM |
 | Signaleingang | PUL/DIR oder CW/CCW (umschaltbar), differenziell |
-| Signalpegel | 4,5–28 V, kein Vorwiderstand nötig – 3,3 V vom Pico reichen **nicht**, daher Pegelwandler (siehe `README.md`) |
+| Signalpegel | 4,5–28 V, kein Vorwiderstand nötig – 3,3 V vom Pico reichen **nicht**; die Steuerplatine schaltet PUL−/DIR−/ENA− mit AO3400A-MOSFETs gegen GND (gemeinsame Anode an 5 V, siehe `README.de.md`) |
 
 Folgen für die Firmware:
 
-- Beim MOSFET-Pegelwandler fließt der Strom der Optokoppler-LED (ca. 7–16 mA, bei 5 V eher unten) durch den MOSFET
-  in den Pico-Pin. Die Firmware stellt GP2/GP3/GP4 deshalb in `antrieb::init()` auf 12 mA Treiberstärke
-  (Standard des RP2350: 4 mA).
+- Auf der Steuerplatine treiben die Pico-Pins nur die MOSFET-Gates (100 Ω in Reihe, 100 kΩ Pull-down), der Strom
+  der Optokoppler (ca. 7–16 mA) fließt von 5 V über den MOSFET nach GND. Ohne Pico (Reset, nicht gesteckt) bleiben
+  die Gates low: Optokoppler aus. Die Firmware stellt GP2/GP3/GP4 in `antrieb::init()` weiterhin auf 12 mA
+  Treiberstärke (nötig beim alten Testaufbau mit MOSFET-Pegelwandler, wo der LED-Strom in den Pin floss; auf der
+  Platine unschädlich).
 - `schritteProMm` (`mp spmm`) = am Treiber eingestellte ppr / Spindelsteigung, z. B. 1600 ppr / 5 mm = 320 Schritte/mm
   (eingestellt sind 4000 ppr → 800 Schritte/mm, siehe unten).
 - Schrittfrequenz = Geschwindigkeit × `schritteProMm`; muss unter 200 kHz bleiben (bei 320 Schritte/mm und
@@ -142,8 +144,9 @@ also `mp spmm 800` bei 5 mm Steigung; SW5 OFF (CCW), SW6 OFF (FOC), SW7/8 = OFF/
 **Fehlercodes** der roten LED (blinkt im 5-s-Zyklus; Rücksetzen nur durch Aus-/Einschalten): 1× Überstrom,
 2× Überspannung (> 90 V), 5× Schleppfehler außerhalb der Toleranz. Unterspannungsabschaltung unter 15 V.
 
-**Steuereingänge:** gemeinsame Anode (PUL+/DIR+/ENA+ an 5 V, Pegelwandler zieht PUL−/DIR−/ENA− nach GND) mit
-`mp inv 1`; ENA offen = freigegeben. Impuls ≥ 1,5 µs, DIR ≥ 1 µs vor der Flanke (Firmware: 5 µs bzw. 20 µs).
+**Steuereingänge:** gemeinsame Anode (PUL+/DIR+/ENA+ an 5 V, die MOSFETs der Platine ziehen PUL−/DIR−/ENA− bei
+High-Pegel am Pin nach GND) mit `mp inv 0` (der Pegelwandler des alten Testaufbaus zog sie bei Low-Pegel nach GND:
+`mp inv 1`); ENA offen = freigegeben. Impuls ≥ 1,5 µs, DIR ≥ 1 µs vor der Flanke (Firmware: 5 µs bzw. 20 µs).
 Eingangsstrom 6–16 mA. Versorgung 24–80 V, empfohlen 36/48 V.
 
 Im selben Angebot gibt es eine Open-Loop-Variante mit Treiber **DM556** (20–50 V DC, 400–25 600 Schritte/U) – sie ist

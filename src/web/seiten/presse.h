@@ -174,7 +174,7 @@ td.unters{color:var(--warn)}
     <div class="status" id="status">verbinde …</div>
     <button class="symbol" id="themaKnopf" title="Hell / dunkel" aria-label="Hell / dunkel umschalten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div>
-    <a class="chip" href="https://github.com/EggCe/OpenSmartPress/blob/main/help.md#pressen" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.en.md#pressing" target="_blank" rel="noopener">Hilfe</a>
+    <a class="chip" href="https://github.com/EggCe/OpenSmartPress/blob/main/help.de.md#pressen" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.md#pressing" target="_blank" rel="noopener">Hilfe</a>
   </div>
 </div></header>
 <main id="oben">
