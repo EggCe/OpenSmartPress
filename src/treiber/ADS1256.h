@@ -60,7 +60,8 @@ public:
     CMD_SYNC = 0xFC, CMD_STANDBY = 0xFD, CMD_RESET = 0xFE
   };
 
-  // ----- DRATE-Codes (gültig für 7,68-MHz-Quarz) -----
+  // ----- DRATE-Codes, benannt nach der Datenrate bei 7,68 MHz ("Stufe") -----
+  // Mit einem anderen Quarz skalieren alle Raten mit fCLKIN / 7,68 MHz (sampleRate()).
   enum : uint8_t {
     DR_30000 = 0xF0, DR_15000 = 0xE0, DR_7500 = 0xD0, DR_3750 = 0xC0,
     DR_2000 = 0xB0, DR_1000 = 0xA1, DR_500 = 0x92, DR_100 = 0x82,
@@ -82,7 +83,10 @@ public:
   static const int32_t FULLSCALE_NEG = -0x800000;
   static const int32_t CLIP_GRENZE   = FULLSCALE_POS - 8388;   // ca. 0,1 % unter Vollausschlag
 
-  // SCLK: max. fCLKIN/4 = 1,92 MHz. Der RP2350 rundet immer nach unten.
+  // Quarz, auf den sich die Namen der Datenraten (Stufen) beziehen
+  static constexpr float TAKT_NENN_HZ = 7680000.0f;
+
+  // SCLK: max. fCLKIN/4 (1,92 MHz bei 7,68 MHz). Der RP2350 rundet immer nach unten.
   static const uint32_t SPI_TAKT_STANDARD = 1900000;
 
   // Ringpuffer für den Dauerbetrieb (Zweierpotenz!). 4096 Werte = 48 KB,
@@ -119,9 +123,9 @@ public:
   // Callback, der im DRDY-Interrupt für jeden gültigen Messwert aufgerufen wird (kurz halten!)
   typedef void (*DrdyCallback)(uint32_t zeitstempelMikros, int32_t counts);
 
-  // pinPDWN = -1, wenn der Pin nicht angeschlossen ist
+  // pinPDWN = -1, wenn der Pin nicht angeschlossen ist; taktHz = Quarzfrequenz (fCLKIN)
   ADS1256(SPIClass &spi, uint8_t pinCS, uint8_t pinDRDY, int8_t pinPDWN = -1,
-          float vref = 2.5f, uint32_t spiTakt = SPI_TAKT_STANDARD);
+          float vref = 2.5f, uint32_t spiTakt = SPI_TAKT_STANDARD, float taktHz = TAKT_NENN_HZ);
 
   // Komplette Initialisierung: RESET, SDATAC, ID prüfen, Register schreiben,
   // SELFCAL, Register zurücklesen. Blockiert (je nach Datenrate bis ca. 1 s).
@@ -164,7 +168,11 @@ public:
   uint8_t  chipId() const { return _chipId; }
   uint8_t  gain() const { return (uint8_t)(1u << _cfg.pgaCode); }
   uint8_t  dataRateCode() const { return _cfg.drateCode; }
-  float    sampleRate() const { return rateFromCode(_cfg.drateCode); }
+  float    sampleRate() const { return rateFromCode(_cfg.drateCode) * _taktFaktor; }  // tatsächlich, SPS
+  float    stufe() const { return rateFromCode(_cfg.drateCode); }   // Name der Datenrate (bei 7,68 MHz)
+  float    taktFaktor() const { return _taktFaktor; }               // fCLKIN / 7,68 MHz
+  float    taktHz() const { return _taktFaktor * TAKT_NENN_HZ; }
+  bool     codeFuerRate(float sps, uint8_t &code) const;  // Stufe oder tatsächliche Rate (±1 %)
   uint32_t spiTakt() const { return _spiTakt; }
   double   microvoltsPerCount() const;               // LSB-Größe in µV
   double   countsToMicrovolts(double counts) const { return counts * microvoltsPerCount(); }
@@ -177,8 +185,9 @@ public:
     return (int32_t)wert24;
   }
   static bool    isClipped(int32_t counts);         // ADC am Anschlag?
-  static bool    codeFromRate(float sps, uint8_t &code);
-  static float   rateFromCode(uint8_t code);        // 0, wenn Code ungültig
+  // Stufen (Datenrate bei 7,68 MHz)
+  static bool    codeFromRate(float stufe, uint8_t &code);
+  static float   rateFromCode(uint8_t code);        // Stufe, 0 wenn Code ungültig
   static uint8_t rateCount();
   static float   rateByIndex(uint8_t index);
 
@@ -186,7 +195,8 @@ private:
   struct RateEntry { float sps; uint8_t code; };
   static const RateEntry RATES[];
 
-  // Zeiten laut Datenblatt bei fCLKIN = 7,68 MHz (tCLKIN = 130 ns), mit Reserve
+  // Zeiten laut Datenblatt bei fCLKIN = 7,68 MHz (tCLKIN = 130 ns), mit Reserve;
+  // gelten auch für schnellere Quarze bis 10 MHz (kürzeres tCLKIN)
   static const uint32_t T6_US  = 10;   // >= 50 tCLKIN = 6,5 µs  (Befehl -> Daten)
   static const uint32_t T10_US = 2;    // >= 8 tCLKIN  = 1,0 µs  (letzter SCLK -> CS high)
   static const uint32_t T11_US = 4;    // >= 24 tCLKIN = 3,1 µs  (Abstand zwischen Befehlen)
@@ -220,6 +230,7 @@ private:
   spi_inst_t *_hwSpi = spi0;        // dieselbe Schnittstelle für das Lesen im Interrupt (Register)
   SPISettings _spiSettings;
   uint32_t    _spiTakt;
+  float       _taktFaktor;
   uint8_t     _pinCS;
   uint8_t     _pinDRDY;
   int8_t      _pinPDWN;

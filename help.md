@@ -1,661 +1,667 @@
-# Hilfe & Tipps – EcklC OpenSmartPress
+# Help & tips – EcklC OpenSmartPress
 
-[English](help.en.md) · **Deutsch**
+**English** · [Deutsch](help.md)
 
-Diese Seite erklärt jeden Regler und jede Kennzahl der Weboberfläche und gibt Empfehlungen für typische Aufgaben.
-Alle Werte beziehen sich auf den Aufbau: 50-kg-Wägezelle mit 1,0–2,0 mV/V, 5,00 V Speisung aus dem LT3042,
-ADS1256 mit PGA 64. Verdrahtung, Datenformate und Dateiaufbau stehen in der [README](README.md).
+This page explains every control and every figure of the web interface and gives recommendations for typical tasks.
+All values refer to this setup: 50 kg load cell with 1.0–2.0 mV/V, 5.00 V excitation from the LT3042,
+ADS1256 with PGA 64. Wiring, data formats and file layout are in the [README](README.en.md).
 
-**Inhalt:** [Schnellstart](#schnellstart) · [Signalweg](#signalweg) · [Regler](#regler) ·
-[Kennzahlen](#kennzahlen) · [Datenrate](#datenrate) · [Tipps](#tipps) · [Kalibrieren](#kalibrieren) ·
-[Antrieb](#antrieb) · [Pressen](#pressen) · [Befehle](#befehle)
+The web interface can be switched between German and English (**DE / EN**, top right on every
+page). The log and the Pico's messages stay German; commands are German words (e.g. `an` = on,
+`aus` = off, `ja` = yes) and are explained in the [command table](#commands).
+
+**Contents:** [Quick start](#quick-start) · [Signal path](#signal-path) · [Controls](#controls) ·
+[Figures](#figures) · [Data rate](#data-rate) · [Tips](#tips) · [Calibration](#calibration) ·
+[Drive](#drive) · [Pressing](#pressing) · [Commands](#commands)
 
 ---
 
-## Schnellstart
+## Quick start
 
-### Empfohlene Grundeinstellung zum Wiegen
+### Recommended basic settings for weighing
 
-| Einstellung | Wert | Warum |
+| Setting | Value | Why |
 |---|---|---|
-| Datenrate | 2000 SPS | Nach dem Mitteln sind 500–15000 SPS gleich genau (σ @10 SPS 0,4–0,5 g); 2000 SPS liegt darin und belastet Pico und WLAN wenig. |
-| Glättung | 0,5 s | Ruhige Anzeige, reagiert trotzdem nach etwa 0,25 s auf Laständerungen. |
-| Statistik | 2–5 s | Genug Werte für ein stabiles σ, aber kurz genug, um Änderungen zu sehen. |
-| Fenster | 10 s | Zeigt Einschwingen und Drift, ohne dass Details verschwinden. |
-| Min/Max-Band | an | Zeigt die Rauschbreite um die Linie. |
+| Data rate | 2000 SPS | After averaging, 500–15000 SPS are equally accurate (σ @10 SPS 0.4–0.5 g); 2000 SPS is in that range and puts little load on the Pico and WLAN. |
+| Smoothing | 0.5 s | Steady reading that still reacts to load changes after about 0.25 s. |
+| Statistics | 2–5 s | Enough values for a stable σ, but short enough to see changes. |
+| Window | 10 s | Shows settling and drift without details disappearing. |
+| Min/max band | on | Shows the noise width around the line. |
 
-### Ablauf nach dem Einschalten
+### Procedure after power-up
 
-1. Gerät **15–30 Minuten warmlaufen** lassen. Zelle, Referenz und ADC driften in der ersten Zeit am stärksten.
-2. Datenrate und Glättung wie oben einstellen.
-3. Zelle entlasten, kurz warten, bis die Linie ruhig ist, dann **Tara** drücken.
-4. Falls noch nicht geschehen: einmal [kalibrieren](#kalibrieren).
-5. Mit `s` speichern. Gespeichert werden Tara, Faktor, Glättung, Datenrate und Ausgabemodus.
+1. Let the device **warm up for 15–30 minutes**. Cell, reference and ADC drift most in the first minutes.
+2. Set data rate and smoothing as above.
+3. Unload the cell, wait briefly until the line is steady, then press **Tare**.
+4. If not done yet: [calibrate](#calibration) once.
+5. Save with `s`. Tare, factor, smoothing, data rate and output mode are saved.
 
-### WLAN einrichten
+### WLAN setup
 
-Ohne gespeichertes Netz öffnet die Waage das offene WLAN **`Waegezelle-XXXX`**. Damit verbinden, die
-Einrichtungsseite öffnet sich von selbst (sonst `http://192.168.42.1/wlan`): **Netze suchen**, Netz wählen,
-Passwort eingeben, **Speichern und verbinden**. Steht die Verbindung, schließt der Hotspot nach 60 s; die Waage ist
-dann unter `http://waegezelle.local` (bzw. dem eingestellten Gerätenamen) erreichbar.
+Without a saved network the scale opens the open WLAN **`Waegezelle-XXXX`**. Connect to it and the setup page
+opens by itself (otherwise `http://192.168.42.1/wlan`): **Search networks**, choose a network, enter the password,
+**Save and connect**. Once connected, the hotspot closes after 60 s; the scale is then reachable at
+`http://waegezelle.local` (or the device name you set).
 
-- **Netz wechseln:** Einstellungen › **WLAN einstellen** (Seite `/wlan`).
-- **Hotspot erzwingen**, z. B. wenn das alte Netz nicht mehr da ist: beim Einschalten START und STOPP gedrückt
-  halten. Ist das eingestellte Netz 2 Minuten nach dem Einschalten nicht erreichbar, öffnet er sich auch von selbst.
-- Über den Hotspot ist nur die WLAN-Seite erreichbar. Er hat kein Passwort – nur zur Einrichtung offen lassen.
-- Nur 2,4-GHz-Netze. Mehrere Waagen im selben Netz brauchen verschiedene Gerätenamen.
-
----
-
-## Signalweg
-
-### Vom Gewicht zur Zahl
-
-**Wägezelle** (Vollbrücke 350 Ω, bei 50 kg 5–10 mV = 1,0–2,0 mV/V × 5 V)
-→ **ADS1256** (24 Bit, PGA 64, Messbereich ±78,125 mV, 1 Count = 9,313 nV)
-→ **Pico, Kern 1** (liest jeden Wert sofort nach dem DRDY-Signal und puffert ihn)
-→ **Pico, Kern 0** (Glättung, Statistik, Überlastwarnung, WLAN und USB)
-→ **Browser / USB** (Waage & Antrieb 50 Punkte pro Sekunde, Hauptseite beim Setzen jeder einzelne Wert, über USB jeder einzelne Wert)
-
-Bei 50 kg nutzt das Signal nur etwa ein Achtel des ADC-Bereichs. Der Rest ist Reserve, damit auch Überlast
-noch gemessen werden kann.
-
-Umrechnung: `Gramm = (Counts − Tara) / Faktor` und `µV = Counts × 0,0093132`.
-Tara ist der Nullpunkt in Counts, der Faktor sind Counts pro Gramm (zuletzt etwa 10,06).
+- **Change network:** Settings › **Set up Wi-Fi** (page `/wlan`).
+- **Force the hotspot**, e.g. when the old network is gone: hold START and STOPP while switching on. If the
+  configured network is not reachable 2 minutes after power-on, it also opens by itself.
+- Only the WLAN page is reachable through the hotspot. It has no password – only leave it open for setup.
+- 2.4 GHz networks only. Several scales on the same network need different device names.
 
 ---
 
-## Regler
+## Signal path
 
-### Aufbau der Oberfläche
+### From weight to number
 
-Die Hauptseite `http://waegezelle.local/` hat drei Ansichten (Navigation oben):
+**Load cell** (350 Ω full bridge, 5–10 mV at 50 kg = 1.0–2.0 mV/V × 5 V)
+→ **ADS1256** (24 bit, PGA 64, range ±78.125 mV, 1 count = 9.313 nV)
+→ **Pico, core 1** (reads every value immediately after the DRDY signal and buffers it)
+→ **Pico, core 0** (smoothing, statistics, overload warning, WLAN and USB)
+→ **Browser / USB** (scale & drive 50 points per second, main page while seating every single value, over USB every single value)
 
-- **Setzen** – Setzkurve, Ergebnis der letzten Patrone (Klasse, Halsdruck, Lage im Toleranzfeld, Losfortschritt),
-  Bereitschaft als Checkliste (Matrize tariert, Hub kalibriert, Los gewählt), nächste Hülse Nr., START/STOPP,
-  Ladedaten kurz, Tabelle der Patronen und Details der ausgewählten Patrone.
-- **Auswertung** – Sortierung und Verteilung, „Lohnt das Sortieren?“ (Kennwert ↔ v0, Chronograph-Import), Serien,
-  Trend, Statistik des Loses, Ladedaten, Lose vergleichen und Lose verwalten.
-- **Einstellungen** – Setzablauf (Wege, Geschwindigkeiten, Kontakt, Maximalkraft, Haltezeit), Auswertung,
-  Darstellung, Simulation, WLAN, Protokoll mit Befehlszeile und der Weg zu **Waage & Antrieb** (`/geraet`) mit dem
-  Einrichtungs-Assistenten.
+At 50 kg the signal uses only about one eighth of the ADC range. The rest is headroom so that an overload
+can still be measured.
 
-Begriffe: Pressung = **Patrone**, Sitzung = **Los**, Werkzeug = **Matrize**; Hersteller-Lose von Geschoss und Hülse
-heißen **Charge**. Befehle und Protokoll behalten die technischen Namen (`sit`, `pr`). Es gibt keinen Zugriffsschutz.
+Conversion: `grams = (counts − tare) / factor` and `µV = counts × 0.0093132`.
+Tare is the zero point in counts, the factor is counts per gram (most recently about 10.06).
 
-**Farbschema:** Sonne/Mond oben rechts schaltet zwischen hell und dunkel; unter Einstellungen › Darstellung gibt es
-zusätzlich „System“ (folgt dem Gerät, Standard). Der Browser merkt sich die Wahl für alle Seiten.
+---
 
-Auf allen Seiten gilt:
+## Controls
 
-- **STOPP-Leiste** – Solange der Antrieb fährt, steht unten in der Mitte eine Leiste mit Zustand, Position, Kraft
-  und **STOPP**, auch wenn weiter unten gescrollt ist. Die Taste **Esc** hält ebenfalls an.
-- **Rückmeldungen** – Nach einem Knopfdruck erscheint die Antwort des Pico einige Sekunden unten rechts
-  (gelb = Hinweis, rot = Fehler). Fehlermeldungen des Pico erscheinen dort immer. Alles steht weiterhin im Protokoll.
-- **Keine Verbindung** – Antwortet der Pico länger als etwa 1 s nicht, erscheint oben ein roter Balken und alle
-  Befehlsknöpfe außer STOPP sind gesperrt, bis die Verbindung wieder steht.
-- **Neuladen während der Fahrt** – Alle Seiten lassen sich jederzeit laden, auch während einer Pressung (die
-  Pico-Kurve bleibt vollständig). Nur die Hauptseite fragt vor dem Neuladen oder Verlassen nach, solange der Antrieb
-  fährt, weil die Rohdaten der laufenden Pressung im Browser sonst unvollständig bleiben.
-- **Sprache** – **DE / EN** schaltet die Oberfläche sofort und ohne Neuladen um (also auch während einer Pressung).
-  Zahlen, Datum und die CSV-Exporte des Browsers folgen der Sprache. Protokoll und Meldungen des Pico bleiben deutsch.
-- Über unterstrichene Begriffe (z. B. Kennwerte) fahren zeigt eine kurze Erklärung.
+### Layout of the interface
 
-### Waage & Antrieb (`/geraet`)
+The main page `http://waegezelle.local/` has three views (navigation at the top):
 
-Erreichbar über Einstellungen › Waage & Antrieb. Oben stehen Live-Waage und Messeinstellungen, darunter der Verlauf,
-der Antrieb, Live-Statistik und Protokoll.
+- **Seating** – seating curve, result of the last cartridge (class, neck tension, position in the tolerance band,
+  batch progress), readiness as a checklist (die tared, stroke calibrated, batch chosen), next case no.,
+  START/STOP, load data summary, table of cartridges and details of the selected cartridge.
+- **Evaluation** – sorting and distribution, "Is sorting worth it?" (indicator ↔ MV, chronograph import), strings,
+  trend, batch statistics, load data, compare batches and manage batches.
+- **Settings** – seating sequence (paths, speeds, contact, max. force, hold time), evaluation, appearance,
+  simulation, WLAN, log with command line and the way to **Scale & drive** (`/geraet`) with the setup assistant.
 
-| Regler | Was er tut | Tipp |
+Terms: press = **cartridge**, session = **batch** (German "Los"), tool = **die**; manufacturer lots of bullets and
+cases are called **lot** (German "Charge"). Commands and log keep the technical names (`sit`, `pr`). There is no
+access protection.
+
+**Colour scheme:** sun/moon at the top right switches between light and dark; Settings › Appearance additionally
+offers "System" (follows the device, default). The browser remembers the choice for all pages.
+
+On all pages:
+
+- **STOP bar** – While the drive is moving, a bar with state, position, force and **STOP** appears at the bottom
+  centre, even when scrolled further down. The **Esc** key also stops.
+- **Feedback** – After pressing a button, the Pico's answer appears at the bottom right for a few seconds
+  (yellow = note, red = error). Error messages from the Pico always appear there. Everything also stays in the log.
+  These messages come from the firmware and are German.
+- **No connection** – If the Pico does not answer for more than about 1 s, a red bar appears at the top and all
+  command buttons except STOP are locked until the connection is back.
+- **Reloading while moving** – All pages can be loaded at any time, also during a press (the Pico curve stays
+  complete). Only the main page asks before reloading or leaving while the drive is moving, because the browser's
+  raw data of the running press would otherwise stay incomplete.
+- **Language** – **DE / EN** switches the interface language immediately, without a reload (so also during a
+  press). Numbers, dates and the browser's CSV exports follow the language.
+- Hovering over underlined terms (e.g. indicators) shows a short explanation.
+
+### Scale & drive (`/geraet`)
+
+Reached via Settings › Scale & drive. At the top are the live scale and the measurement settings, below them the
+history, the drive, live statistics and the log.
+
+| Control | What it does | Tip |
 |---|---|---|
-| Datenrate | Wie oft der ADC pro Sekunde misst (2,5 bis 30000 SPS). Nach jedem Wechsel kalibriert sich der ADC kurz selbst. | Siehe [Datenrate](#datenrate). Für Wägungen 2000 SPS. |
-| Anzeige | Einheit für Gewichtsanzeige und Diagramm: Gramm, µV (Brückenspannung) oder Counts (Rohwert). | µV und Counts helfen bei der Fehlersuche, weil sie nicht von Tara und Faktor abhängen. |
-| Fenster | Wie viele Sekunden das Diagramm zeigt (1–600 s). | Kurz (2–5 s) für schnelle Vorgänge, lang (60 s und mehr) für Drift. |
-| Glättung | Gleitender Mittelwert über die gewählte Zeit. Wirkt auf die Gewichtsanzeige und die grüne Linie, nicht auf die Statistik. | Die Anzeige hinkt etwa um die halbe Glättungszeit hinterher. |
-| Rohsignal | Blendet die blasse, ungeglättete Linie ein oder aus. | Aus, wenn nur der geglättete Verlauf interessiert. |
-| Statistik | Über wie viele Sekunden die Live-Statistik gerechnet wird. Danach beginnt eine neue Runde. | 2–5 s für den Alltag, 30–60 s für genaue Rauschwerte. |
-| Min/Max-Band | Grüne Fläche zwischen kleinstem und größtem Rohwert je Diagrammpunkt (je 20 ms). | Wird das Band plötzlich breiter, kommt eine Störung dazu. |
-| Pause | Friert den angezeigten Verlauf ein. Die Messung läuft weiter. | Im angehaltenen Verlauf kann weiter gezoomt und verschoben werden. |
-| Y-Skala | **Auto** passt die Achse laufend an. **Auto mit Null** hält die Null-Linie im Bild. **Fest** nutzt die Werte für „von“ und „bis“ in der gewählten Einheit. | Im Diagramm: Mausrad zoomt um den Mauszeiger, Ziehen verschiebt, Doppelklick schaltet auf Auto. Bei fester Skala zeigt „▲ Werte darüber“ bzw. „▼ darunter“, dass etwas abgeschnitten ist. Beim Wechsel der Einheit springt die Skala auf Auto. |
-| Tara | Mittelt etwa 2 s und setzt diesen Wert als Nullpunkt. | Nur bei entlasteter, ruhiger Zelle drücken. |
-| Assistent starten | Öffnet den Einrichtungs-Assistenten: tarieren, Prüfgewicht auflegen und kalibrieren, Hub kalibrieren, Rauschcheck, speichern. Jeder Schritt lässt sich überspringen. | Siehe [Kalibrieren](#kalibrieren). |
-| Speichern | Speichert Tara, Faktor, Glättung, Datenrate und Ausgabemodus dauerhaft (wie `s`). | Ohne Speichern gelten Änderungen nur bis zum Neustart. |
-| Rauschtest | Misst etwa 5 s ungeglättet und schreibt eine ausführliche Rauschanalyse ins Protokoll. | Zelle dabei nicht berühren. |
-| Rauschvergleich | Misst nacheinander bei mehreren Datenraten und gibt eine Vergleichstabelle aus. | Dauert etwa 25 s. Danach wird die vorherige Datenrate wiederhergestellt. |
-| Info | Schreibt den aktuellen Gerätestatus ins Protokoll. | Zeigt auch verlorene Werte und die WLAN-Verbindung. |
-| Auftrag abbrechen | Bricht Tara, Kalibrierung oder Rauschtest ab (wie STOPP, hält also auch den Motor an). | Läuft nichts, schaltet er die USB-Ausgabe aus. |
-| CSV speichern | Lädt die Diagrammdaten herunter: Zeit, Mittel, Min, Max und geglätteter Wert, 50 Zeilen pro Sekunde. | Für jeden einzelnen Messwert die Aufzeichnung über USB mit `waegezelle_plot.py` nutzen. |
+| Data rate | How often the ADC measures per second (2.5 to 30000 SPS). After every change the ADC briefly self-calibrates. | See [Data rate](#data-rate). 2000 SPS for weighing. |
+| Display | Unit for the weight display and chart: grams, µV (bridge voltage) or counts (raw value). | µV and counts help with troubleshooting because they do not depend on tare and factor. |
+| Window | How many seconds the chart shows (1–600 s). | Short (2–5 s) for fast events, long (60 s and more) for drift. |
+| Smoothing | Moving average over the selected time. Applies to the weight display and the green line, not to the statistics. | The display lags by about half the smoothing time. |
+| Raw signal | Shows or hides the pale, unsmoothed line. | Off if only the smoothed history matters. |
+| Statistics | Over how many seconds the live statistics are calculated. Then a new round begins. | 2–5 s for everyday use, 30–60 s for accurate noise values. |
+| Min/max band | Green area between the smallest and largest raw value per chart point (every 20 ms). | If the band suddenly gets wider, a disturbance has been added. |
+| Pause | Freezes the displayed history. Measuring continues. | In the frozen history you can still zoom and pan. |
+| Y scale | **Auto** adjusts the axis continuously. **Auto with zero** keeps the zero line in view. **Fixed** uses the "from" and "to" values in the selected unit. | In the chart: mouse wheel zooms around the pointer, dragging pans, double-click switches to Auto. With a fixed scale "▲ values above" or "▼ values below" shows that something is cut off. Changing the unit switches the scale to Auto. |
+| Tare | Averages for about 2 s and sets this value as the zero point. | Only press with an unloaded, steady cell. |
+| Start assistant | Opens the setup assistant: tare, place the test weight and calibrate, calibrate the stroke, noise check, save. Every step can be skipped. | See [Calibration](#calibration). |
+| Save | Saves tare, factor, smoothing, data rate and output mode permanently (like `s`). | Without saving, changes only last until restart. |
+| Noise test | Measures about 5 s unsmoothed and writes a detailed noise analysis to the log. | Do not touch the cell meanwhile. |
+| Noise comparison | Measures at several data rates in turn and outputs a comparison table. | Takes about 25 s. Afterwards the previous data rate is restored. |
+| Info | Writes the current device status to the log. | Also shows lost values and the WLAN connection. |
+| Cancel job | Cancels tare, calibration or noise test (like STOP, so it also stops the motor). | If nothing is running, it switches the USB output off. |
+| Save CSV | Downloads the chart data: time, mean, min, max and smoothed value, 50 rows per second. | For every single sample use recording over USB with `waegezelle_plot.py`. |
 
 ---
 
-## Kennzahlen
+## Figures
 
-### Live-Statistik
+### Live statistics
 
-Die Statistik rechnet mit **jedem einzelnen, ungeglätteten Messwert** der letzten Statistik-Runde,
-nicht mit den 50 Diagrammpunkten pro Sekunde. Sie zeigt also, was der ADC wirklich liefert.
+The statistics use **every single, unsmoothed sample** of the last statistics round,
+not the 50 chart points per second. So they show what the ADC really delivers.
 
-- **Mittelwert** – Durchschnitt aller Werte der Runde, in Counts, µV und Gramm.
-- **Std.-Abw. σ** – Standardabweichung, also das typische Rauschen **eines einzelnen Messwerts**. Etwa zwei Drittel
-  aller Werte liegen innerhalb ±1 σ um den Mittelwert. Steigt mit der Datenrate, weil der ADC bei hoher Rate weniger
-  intern mittelt. Deshalb allein kein gutes Maß für die Ablesegenauigkeit.
-- **Spitze-Spitze** – Abstand zwischen kleinstem und größtem Wert der Runde. Etwa 6–7 σ bei reinem Rauschen;
-  deutlich mehr deutet auf Ausreißer, Stöße oder Störungen hin.
-- **σ @10 SPS** – Streuung der Mittelwerte über je 0,1 s. Das ist **die wichtigste Zahl zum Vergleichen von
-  Datenraten**, weil sie bei jeder Rate dasselbe misst: wie genau ein 0,1-s-Mittel ist. Sie ist gemessen, nicht
-  geschätzt, enthält also auch langsames Rauschen und Drift. 50-Hz-Brummen fällt heraus, weil 0,1 s genau
-  5 Netzperioden sind.
-- **σ geglättet** – Streuung des geglätteten Werts, also **wie ruhig die Gewichtsanzeige mit der gewählten Glättung
-  ist**. Erscheint nur bei eingeschalteter Glättung. Bei rein zufälligem Rauschen sinkt sie mit der Wurzel der
-  Glättungszeit: viermal so lange glätten halbiert das Rauschen. Langsame Drift entfernt die Glättung nicht.
-- **Effektive Auflösung** – `ENOB = log2(2²⁴ / σ)`, in Bit, bezogen auf den vollen ADC-Bereich ±78,125 mV.
-  Jedes Bit mehr halbiert das Rauschen.
-- **Rauschfrei** – `log2(2²⁴ / (6,6 × σ))`. Innerhalb ±3,3 σ liegen 99,9 % aller Werte; so viele Bit sind praktisch
-  ohne Flackern ablesbar. Immer etwa 2,7 Bit weniger als die effektive Auflösung.
-- **Bezogen auf Nennlast** – `50 000 g / σ in Gramm`: in wie viele unterscheidbare Schritte sich der Bereich 0–50 kg
-  teilen lässt. Aussagekräftiger als die effektive Auflösung, weil die Zelle nur ein Achtel des ADC-Bereichs nutzt.
-  Die Zeile „Nach Mittelung auf 10 SPS“ rechnet dasselbe mit σ @10 SPS.
-- **Rate gemessen** – Tatsächliche Datenrate aus den Zeitstempeln. Kleine Abweichungen vom Sollwert (unter 0,01 %)
-  kommen vom Quarz und sind normal.
-- **verloren** – Wandlungen, die nicht gelesen wurden. Kurze Lücken entstehen beim Speichern (`s`), beim Ratenwechsel
-  und beim Registerlesen. Steigt der Zähler im normalen Betrieb, ist die Datenrate zu hoch für die Verarbeitung.
-- **ÜBERSTEUERT** – Der ADC war am Anschlag. Bei einer Wägezelle heißt das fast immer: Ader gebrochen, Kurzschluss
-  oder fehlende Speisung. Werte aus dieser Runde nicht verwenden.
+- **Mean** – average of all values of the round, in counts, µV and grams.
+- **Std. dev. σ** – standard deviation, i.e. the typical noise **of a single sample**. About two thirds
+  of all values lie within ±1 σ of the mean. Rises with the data rate because the ADC averages less internally at
+  high rates. Therefore not a good measure of reading accuracy on its own.
+- **Peak-to-peak** – distance between the smallest and largest value of the round. About 6–7 σ for pure noise;
+  much more points to outliers, knocks or interference.
+- **σ @10 SPS** – scatter of the means over 0.1 s each. This is **the most important figure for comparing
+  data rates**, because it measures the same thing at every rate: how accurate a 0.1 s mean is. It is measured, not
+  estimated, so it also contains slow noise and drift. 50 Hz hum drops out because 0.1 s is exactly
+  5 mains periods.
+- **σ smoothed** – scatter of the smoothed value, i.e. **how steady the weight display is with the selected
+  smoothing**. Only appears with smoothing switched on. For purely random noise it falls with the square root of the
+  smoothing time: smoothing four times as long halves the noise. Smoothing does not remove slow drift.
+- **Effective resolution** – `ENOB = log2(2²⁴ / σ)`, in bits, relative to the full ADC range ±78.125 mV.
+  Each additional bit halves the noise.
+- **Noise-free** – `log2(2²⁴ / (6.6 × σ))`. 99.9 % of all values lie within ±3.3 σ; that many bits can be read
+  practically without flicker. Always about 2.7 bits less than the effective resolution.
+- **Relative to rated load** – `50 000 g / σ in grams`: into how many distinguishable steps the range 0–50 kg can be
+  divided. More meaningful than the effective resolution, because the cell only uses one eighth of the ADC range.
+  The line "After averaging to 10 SPS" calculates the same with σ @10 SPS.
+- **Measured rate** – actual data rate from the time stamps. Small deviations from the nominal value (below 0.01 %)
+  come from the crystal and are normal.
+- **lost** – conversions that were not read. Short gaps occur when saving (`s`), changing the rate
+  and reading registers. If the counter rises during normal operation, the data rate is too high for processing.
+- **CLIPPED** – the ADC was at its limit. With a load cell this almost always means: broken wire, short circuit
+  or missing excitation. Do not use values from this round.
 
-### Statusanzeige oben rechts
+### Status display top right
 
-- **misst** (grüner Punkt): der ADC liefert Werte. Rot heißt angehalten, nicht initialisiert oder keine Verbindung zum Pico.
-- **WLAN … dBm**: Signalstärke. Besser als −67 dBm ist gut, schlechter als −80 dBm wird es unzuverlässig.
-- **verloren**: Summe aller verlorenen Werte seit dem Start.
-- **Auftrag läuft**: Tara, Kalibrierung oder Rauschtest ist aktiv. Andere Befehle werden so lange abgelehnt.
+- **measuring** (green dot): the ADC delivers values. Red means stopped, not initialised or no connection to the Pico.
+- **WLAN … dBm**: signal strength. Better than −67 dBm is good, worse than −80 dBm becomes unreliable.
+- **lost**: total of all lost values since start-up.
+- **job running**: tare, calibration or noise test is active. Other commands are rejected meanwhile.
 
 ---
 
-## Datenrate
+## Data rate
 
-### Mehr Werte, mehr Rauschen pro Wert
+### More values, more noise per value
 
-Bei niedriger Rate mittelt der ADS1256 intern über viele Abtastungen, jeder Wert ist ruhig. Bei hoher Rate
-kommen mehr, aber unruhigere Werte. Entscheidend ist, wie genau das Ergebnis **nach dem Mitteln** ist.
-Das zeigt σ @10 SPS.
+At a low rate the ADS1256 averages internally over many samples, each value is steady. At a high rate
+there are more, but noisier values. What matters is how accurate the result is **after averaging**.
+That is what σ @10 SPS shows.
 
-| SPS | σ Einzelwert | σ @10 SPS | Geeignet für |
+| SPS | σ single value | σ @10 SPS | Suitable for |
 |---|--:|--:|---|
-| 10–60 | – | – | Langzeitmessung mit wenig Daten. 50 SPS unterdrückt 50-Hz-Netzbrummen besonders gut. |
-| 100 | 33,0 Counts · 2,8 g | 0,75 g | Einfache Anzeige, wenig Datenvolumen. |
-| 500–1000 | 48,8–63,0 Counts · 4,2–5,4 g | 0,58–0,49 g | Langsame Kraftverläufe. |
-| 2000 | 78,2 Counts · 6,7 g | 0,52 g | **Wiegen und Kalibrieren**: so genau wie die höheren Raten, wenig Last. |
-| 3750–7500 | 106,8–143,5 Counts · 9,2–12,3 g | 0,42–0,47 g | Schnelle Kraftverläufe, Pressvorgänge. |
-| 15000 | 181,7 Counts · 15,6 g | 0,40 g | Sehr kurze Ereignisse (Stöße). Hohe Last für Pico und WLAN. |
-| 30000 | 210,3 Counts · 18,1 g | 0,62 g | Nur wenn nötig – mehr Rauschen nach dem Mitteln, höchste Last. |
+| 10–60 | – | – | Long-term measurement with little data. 50 SPS suppresses 50 Hz mains hum particularly well. |
+| 100 | 33.0 counts · 2.8 g | 0.75 g | Simple display, little data volume. |
+| 500–1000 | 48.8–63.0 counts · 4.2–5.4 g | 0.58–0.49 g | Slow force profiles. |
+| 2000 | 78.2 counts · 6.7 g | 0.52 g | **Weighing and calibrating**: as accurate as the higher rates, little load. |
+| 3750–7500 | 106.8–143.5 counts · 9.2–12.3 g | 0.42–0.47 g | Fast force profiles, pressing. |
+| 15000 | 181.7 counts · 15.6 g | 0.40 g | Very short events (impacts). High load for Pico and WLAN. |
+| 30000 | 210.3 counts · 18.1 g | 0.62 g | Only if needed – more noise after averaging, highest load. |
 
-Werte aus eigenen Messungen (Rauschvergleich mit eingeschaltetem, stehendem Motor, WLAN an, Faktor
-11,62 Counts/g, je 3 s). Von 500 bis 15000 SPS sinkt das Rauschen beim Mitteln wie bei reinem Zufallsrauschen
-(mit der Wurzel der Anzahl), die Unterschiede liegen in der Messunsicherheit eines 3-s-Laufs (etwa ±13 %).
-Für belastbare Zahlen `nv 10 2000 100 2000 100` laufen lassen.
-
----
-
-## Tipps
-
-**Statisch wiegen**
-- 2000 SPS, Glättung 0,5–1 s.
-- Gewicht mittig auflegen. Flachmembran-Zellen reagieren auf außermittige Last.
-- Nach dem Auflegen 2–5 s warten, bis die grüne Linie flach ist.
-- Für die letzte Stelle: Glättung 2 s und auf „σ geglättet“ achten.
-
-**Kraftverläufe und Pressvorgänge**
-- 2000–7500 SPS, Glättung aus oder 0,02–0,05 s, sonst werden Spitzen abgeflacht.
-- Min/Max-Band an: zeigt Spitzen auch zwischen zwei Diagrammpunkten.
-- Fenster 2–10 s, mit Pause eine Stelle ansehen.
-- Pressungen: Hauptseite geöffnet lassen, dann bekommt der Browser jeden einzelnen Messwert (siehe [Rohdaten](#rohdaten-im-browser)).
-
-**Glättung richtig wählen**
-- Verzögerung ≈ halbe Glättungszeit: bei 2 s reagiert die Anzeige etwa 1 s später.
-- Viermal längere Glättung halbiert zufälliges Rauschen.
-- Gegen Drift und Kriechen hilft Glättung nicht, nur Tara und Warmlaufen.
-- Statistik und Aufträge (Tara, Kalibrierung) rechnen immer mit Rohwerten.
-
-**Stabile Messwerte**
-- 15–30 Minuten warmlaufen lassen, dann tarieren.
-- Vor jeder Messreihe neu tarieren.
-- Nach großer Last kriecht die Zelle einige Minuten nach. Vor dem Tarieren kurz warten.
-- Luftzug, Vibration und Temperaturwechsel an der Zelle vermeiden.
-
-**Rauschen messen**
-- Zelle unbelastet, nichts berühren, Tisch nicht anstoßen.
-- Datenraten abwechselnd messen, z. B. `nv 10 2000 100 2000 100`, damit Drift nicht eine Rate benachteiligt.
-- WLAN-Einfluss prüfen: über USB `wlan aus`, `nv 5`, dann `wlan an`, `nv 5`.
-
-**Aufbau**
-- ADS1256-Versorgung aus dem LT3042 statt aus USB-5 V.
-- Sternmasse am AGND des ADS1256, eigene Leitungen für Pico und Zelle.
-- Grün/Weiß (AIN0/AIN1) verdrillen und vom Pico fernhalten.
-- „ÜBERSTEUERT“ bei unbelasteter Zelle: Verdrahtung prüfen.
-
-> **Überlast:** Ab 50 kg (100 %) erscheint eine Warnung, ab 60 kg (120 %) ein Alarm, und die LED am Pico leuchtet.
-> Sofort entlasten. Die Grenzen nutzen den Faktor; ohne Kalibrierung sind sie nur geschätzt.
+Values from our own measurements (noise comparison with the motor powered and standing still, WLAN on, factor
+11.62 counts/g, 3 s each). From 500 to 15000 SPS the noise drops with averaging as for pure random noise (with the
+square root of the count); the differences are within the uncertainty of a 3 s run (about ±13 %).
+For reliable figures run `nv 10 2000 100 2000 100`.
 
 ---
 
-## Kalibrieren
+## Tips
 
-### Faktor bestimmen
+**Static weighing**
+- 2000 SPS, smoothing 0.5–1 s.
+- Place the weight in the centre. Flat-diaphragm cells react to off-centre loads.
+- After placing, wait 2–5 s until the green line is flat.
+- For the last digit: smoothing 2 s and watch "σ smoothed".
 
-Am einfachsten mit dem **Einrichtungs-Assistenten** (Einstellungen › Assistent starten bzw. `/geraet#assistent`): Er führt
-durch Tara, Kalibrieren mit dem bekannten Gewicht, Hub, Rauschcheck und Speichern und zeigt den neuen Faktor. Steht beim Setzen „Waage
-nicht kalibriert“, öffnet der Link dort diesen Dialog. Von Hand bzw. über USB:
+**Force profiles and pressing**
+- 2000–7500 SPS, smoothing off or 0.02–0.05 s, otherwise peaks are flattened.
+- Min/max band on: shows peaks even between two chart points.
+- Window 2–10 s, use Pause to look at a section.
+- Presses: keep the main page open, then the browser gets every single sample (see [Raw data](#raw-data-in-the-browser)).
 
-1. Datenrate 2000 SPS, Gerät warmgelaufen.
-2. Zelle entlasten, warten bis ruhig, **Tara**.
-3. Bekanntes Gewicht mittig auflegen, **möglichst 5 kg oder mehr** (10 % der Nennlast). Etwa 10 s warten.
-4. Befehl `k 5000 10000` eingeben: Gewicht in Gramm, dann Anzahl Werte (10000 = 5 s bei 2000 SPS).
-5. Ergebnis im Protokoll prüfen: Empfindlichkeit 1,0–2,0 mV/V gilt als plausibel, die Unsicherheit des Faktors
-   sollte unter 0,05 % liegen.
-6. Mit `s` speichern.
+**Choosing the smoothing**
+- Delay ≈ half the smoothing time: at 2 s the display reacts about 1 s later.
+- Four times longer smoothing halves random noise.
+- Smoothing does not help against drift and creep, only tare and warm-up do.
+- Statistics and jobs (tare, calibration) always use raw values.
 
-Kleine Gewichte funktionieren, aber Fehler wachsen bis 50 kg mit: Bei 100 g wird jeder Fehler etwa 500-fach vergrößert.
-Ein Faktor von 10,06 Counts/g entspricht 0,94 mV/V, knapp unter der Angabe der Zelle. Mit einem großen, genau
-bekannten Gewicht nachkalibrieren lohnt sich.
+**Stable readings**
+- Let it warm up for 15–30 minutes, then tare.
+- Tare again before every measurement series.
+- After a large load the cell creeps for a few minutes. Wait briefly before taring.
+- Avoid draughts, vibration and temperature changes at the cell.
 
-Ist die Änderung in Counts schon bekannt, geht es auch direkt: `f <Counts / Gramm>`, z. B. `f 10.06`.
+**Measuring noise**
+- Cell unloaded, touch nothing, do not bump the table.
+- Measure data rates alternately, e.g. `nv 10 2000 100 2000 100`, so that drift does not penalise one rate.
+- Check the WLAN influence: over USB `wlan aus`, `nv 5`, then `wlan an`, `nv 5`.
 
----
+**Setup**
+- Supply the ADS1256 from the LT3042 instead of USB 5 V.
+- Star ground at the ADS1256's AGND, separate wires for Pico and cell.
+- Twist green/white (AIN0/AIN1) and keep them away from the Pico.
+- "CLIPPED" with an unloaded cell: check the wiring.
 
-## Antrieb
-
-### Closed-Loop-Schrittmotor mit HB808C
-
-Der Pico gibt Schritt- und Richtungsimpulse aus; Encoder und Regelkreis stecken im Treiber. Während jeder
-Abwärtsfahrt prüft der Pico **jeden einzelnen Messwert** der Wägezelle und hält den Motor innerhalb eines Schritts
-an, sobald Kontakt oder die Maximalkraft erreicht ist. Aufwärts darf der Motor immer fahren.
-
-| Pico | Treiber / Taster | Hinweis |
-|---|---|---|
-| GP2 | PUL | Der HB808C braucht 4,5–28 V an den Eingängen (PUL, DIR, ENA). Über einen 5-V-Pegelwandler (z. B. 74AHCT125) oder gemeinsame Anode an 5 V mit Transistor gegen GND anschließen; dann `mp inv 1`. |
-| GP3 | DIR | wie PUL |
-| GP4 | ENA (empfohlen) | wie PUL. Über den Not-Aus-Kreis führen, damit der Not-Aus den Motor auch ohne Pico stromlos schaltet. |
-| GP5 | ALM (optional) | Alarmausgang des Treibers, z. B. bei Schleppfehler. Mit `mp alm 1` bzw. `2` aktivieren. |
-| GP6 | START-Taster gegen GND | Startet eine Pressung (wenn alles bereit ist). |
-| GP7 | STOPP-Taster gegen GND | Hält sofort an (Software). Ersetzt keinen Not-Aus. |
-| GP10 / GP11 | Encoder EA+ / EB+ (nur zur Fehlersuche) | Je über Spannungsteiler 10 kΩ in Reihe, 20 kΩ nach GND (der Encoder liefert 5 V, der Pico verträgt nur 3,3 V); Pico-GND an EGND. Für den Befehl `enc`, danach wieder abklemmen. |
-
-### Einrichten
-
-1. `mp spmm <Wert>`: Schritte pro mm = Mikroschritte pro Umdrehung × Übersetzung / Spindelsteigung.
-   Beispiel: 1600 Schritte, direkt, 5 mm Steigung → `mp spmm 320`. Vorher bewegt sich der Motor nicht.
-2. Waage kalibrieren und Datenrate auf 2000 SPS. Ohne kalibrierten Faktor und unter 500 SPS fährt der Antrieb nicht.
-3. Richtung prüfen: `mot ab 1` muss nach unten fahren (Rechtslauf). Sonst `mp dir 0` bzw. `mp dir 1`.
-4. Weg prüfen: `mot ab 10` mit dem Messschieber nachmessen, bei Abweichung `spmm` anpassen.
-5. Stopp testen: langsam abwärts fahren und von Hand auf die Zelle drücken. Der Motor muss sofort stehen.
-6. Mit `s` speichern.
-
-### Hub kalibrieren (Endpunkt)
-
-Startet mit dem Knopf **„Hub kalibrieren“** unter Setzen (Checkliste), unter Waage & Antrieb oder `mot kal`. Das Werkzeug liegt auf der Zelle, ohne
-Werkstück. Nach jedem Einschalten nötig, weil die Position des Motors dann unbekannt ist.
-
-1. Langsam abwärts (`vsuch`, Standard 1 mm/s), höchstens über den Hub von 45 mm.
-2. Steigt die Last um mehr als `kontakt` (Standard 100 g) gegenüber dem Wert vor der Fahrt, ist der
-   **Werkzeug-Endpunkt** erreicht. Er wird der neue Nullpunkt.
-3. Weiter bis zum **tatsächlichen Endpunkt**: Kontakt + `ueber` Schritte (Standard 10), oder früher bei `fmax`
-   (Standard und Obergrenze 50 kg).
-4. Zurück zur Startposition oder, mit `mp kalrueck <mm>` (0–45, Standard 0 = Startposition), nur bis so viele mm
-   über den Werkzeug-Endpunkt – auch höher als die Startposition, höchstens aber der nutzbare Hub (`mp hub`).
-   Dort beginnen dann die Pressungen; den Wert
-   größer als „Setzen ab“ (`anfahrt`) wählen, sonst entfällt die Anfahrt. Im Protokoll stehen Kontakttiefe, Endpunkt, Kraft am Endpunkt und die Steifigkeit in kg/mm.
-
-Ohne Lastanstieg im ganzen Hub bricht die Fahrt mit „kein Kontakt“ ab. Bei jedem Abbruch bleibt der Motor an der
-Abbruchstelle stehen; mit `mot auf <mm>` wieder hochfahren.
-
-### Steifigkeit prüfen
-
-Die Steifigkeit aus der Hub-Kalibrierung beruht nur auf den 10 Überlauf-Schritten. Genauer misst der Knopf
-**„Steifigkeit prüfen …“** unter Waage & Antrieb (`/geraet`, Karte Antrieb): Er belastet die Zelle schrittweise bis
-zur Zielkraft (Standard 20 kg) und entlastet sie wieder. Das Werkzeug liegt über der Zelle, ohne Werkstück. Die
-Waage muss kalibriert sein, Datenrate mindestens 500 SPS.
-
-1. Ist der Hub noch nicht kalibriert, fragt der Dialog und führt zuerst „Hub kalibrieren“ aus.
-2. `fmax` wird vorübergehend auf Zielkraft + 10 % gesetzt: Die Firmware stoppt dort jede Abwärtsfahrt, unabhängig
-   vom Browser. Danach gilt wieder der alte Wert (nicht gespeichert).
-3. Fahrt auf „Abstand“ (Standard 0,1 mm) über den Werkzeug-Endpunkt, Nullkraft messen.
-4. Belasten: 0,005-mm-Schritte bis zum Kontakt, danach so große Schritte, dass etwa „Punkte“ Messpunkte bis zur
-   Zielkraft entstehen. An jedem Punkt steht der Antrieb; nach „Beruhigen“ (Standard 0,5 s) wird 0,5 s gemittelt.
-5. Entlasten mit denselben Schritten, zuletzt zurück zur Ausgangsposition.
-
-Ergebnis: Kraft-Weg-Kurve (Be- und Entlastung), **Steifigkeit** in kg/mm (Ausgleichsgerade ab 20 % der
-Spitzenkraft, mit R²), **Linearität** (größte Abweichung von der Geraden), **Hysterese** (Be- gegen Entlastung am
-gleichen Weg) – beide in % der Spitzenkraft – und **Nullpunktrückkehr** in g. „CSV speichern“ lädt die Messpunkte
-herunter, **„Für die Setzseite übernehmen“** speichert die Belastungskurve in diesem Browser für die
-Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)). STOPP (oder Esc) hält an, fährt die Zelle
-frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen. Dasselbe über USB ohne Browser:
-`python tools/steifigkeit_pruefen.py` (siehe README).
-
-**Sensorfehler:** Steht der Messwert am Anschlag des ADC (z. B. Aderbruch, fehlende Brückenspeisung) oder ändert er
-sich 64 Werte lang überhaupt nicht (ADC oder SPI hängt), ist die Kraft unbekannt. Dann hält jede Abwärtsfahrt sofort
-an („Sensorfehler“), und keine neue startet. Hochfahren mit `mot auf <mm>` bleibt möglich. Im Protokoll steht
-„SENSORFEHLER“ und wieder „Sensor wieder plausibel“, sobald die Messwerte 0,5 s lang in Ordnung sind. In der
-Simulation wird nicht geprüft.
-
-> **Kraftreserve:** Ein Nema-23-Motor an einer Spindel kann ein Vielfaches der 50 kg Nennlast drücken.
-> Die Kraftgrenze im Pico ist schnell, aber Software. Einen fest verdrahteten Not-Aus, der die Motorversorgung
-> bzw. ENA trennt, und einen mechanischen Anschlag vorsehen. Die ersten Fahrten mit kleiner Grenze
-> (`mp fmax 2000`) machen.
-
-### Parameter
-
-| Name | Bedeutung | Standard |
-|---|---|---|
-| `spmm` | Schritte pro mm, 0 = gesperrt | 0 |
-| `dir` | DIR-Pegel für „ab“ | 1 |
-| `inv` | Ausgänge invertiert (gemeinsame Anode mit Transistor) | 0 |
-| `ena` | 0 unbenutzt, 1 Opto an = Motor aus, 2 Opto an = Motor ein | 0 |
-| `alm` | 0 aus, 1 Alarm bei LOW, 2 Alarm bei HIGH | 0 |
-| `vsuch` | Geschwindigkeit Kontaktsuche und Überlauf (mm/s) | 1 |
-| `vfahrt` | Geschwindigkeit Tippbetrieb und Rückfahrt beim Kalibrieren (mm/s) | 5 |
-| `acc` | Beschleunigung (mm/s²) | 20 |
-| `hub` | maximaler Suchweg (mm, höchstens 45) | 45 |
-| `ueber` | Schritte nach dem Kontakt | 10 |
-| `kalrueck` | Rückstellweg nach dem Kalibrieren: mm über dem Werkzeug-Endpunkt (höchstens `hub`), 0 = zurück zur Startposition | 0 |
-| `kontakt` | Laständerung, die als Kontakt gilt (g) | 100 |
-| `fmax` | Maximalkraft, Abwärtsfahrt stoppt sofort (g, höchstens 50 000) | 50 000 |
-
-Die Schrittfrequenz liegt zwischen 16 Hz und 20 kHz. Ein Mikroschritt von 1600–3200 pro Umdrehung genügt beim
-Closed-Loop-Treiber.
+> **Overload:** From 50 kg (100 %) a warning appears, from 60 kg (120 %) an alarm, and the LED on the Pico lights up.
+> Unload immediately. The limits use the factor; without calibration they are only estimated.
 
 ---
 
-## Pressen
+## Calibration
 
-### Ablauf (Ansicht Setzen)
+### Determining the factor
 
-Die Setzkurve füllt links den Bildschirm, rechts stehen Ergebnis der letzten Patrone, Bereitschaft und START/STOPP;
-Patronen-Tabelle und Details folgen darunter. Auswertung und Einstellungen sind eigene Ansichten (Navigation oben).
+The easiest way is the **setup assistant** (Settings › Start assistant or `/geraet#assistent`): it guides you through
+tare, calibration with the known weight, stroke, noise check and saving, and shows the new factor. If the Seating view
+says "Scale not calibrated", the link there opens the assistant. Manually or over USB:
 
-1. **Matrize einsetzen und tarieren.** Das Gewicht der Matrize wird abgezogen.
-2. **Hub kalibrieren** (ohne Patrone): Der Motor fährt auf die Matrize, merkt sich den Endpunkt (Weg 0)
-   und den tatsächlichen Endpunkt und fährt zurück.
-3. **Los wählen oder anlegen** (Knopf „Los“ in der Kopfleiste oder „Los wählen …“: neues Los mit dem heutigen Datum als
-   Namen anlegen oder eines der letzten öffnen). Jede Patrone wird sofort im aktiven Los gespeichert.
-4. **Patrone einsetzen und START** (Knopf oder Taster): mit Anfahrgeschwindigkeit bis „Setzen ab“, dann mit
-   Setzgeschwindigkeit bis zum kalibrierten Endpunkt (oder bis zur Maximalkraft), Haltezeit, mit
-   Rückfahrgeschwindigkeit zurück zum Start. Ist eine Hülsennummer eingetragen, steht sie auf dem START-Knopf.
+1. Data rate 2000 SPS, device warmed up.
+2. Unload the cell, wait until steady, **Tare**.
+3. Place a known weight in the centre, **preferably 5 kg or more** (10 % of the rated load). Wait about 10 s.
+4. Enter the command `k 5000 10000`: weight in grams, then number of values (10000 = 5 s at 2000 SPS).
+5. Check the result in the log: a sensitivity of 1.0–2.0 mV/V is plausible, the uncertainty of the factor
+   should be below 0.05 %.
+6. Save with `s`.
 
-Fehlt etwas, ist START gesperrt; der Grund steht unter dem Knopf, die offenen Punkte der Checkliste sind nicht
-abgehakt. Tara, Prüfgewicht und Hub zusammen führt der Einrichtungs-Assistent durch.
+Small weights work, but errors grow up to 50 kg: with 100 g every error is magnified about 500 times.
+A factor of 10.06 counts/g corresponds to 0.94 mV/V, just below the cell's specification. Recalibrating with a large,
+precisely known weight is worthwhile.
 
-### Diagramm und Kennwerte
+If the change in counts is already known, it can also be set directly: `f <counts / gram>`, e.g. `f 10.06`.
 
-Jede Pressung erscheint als Kurve **Kraft über Weg**; alle Pressungen der Sitzung liegen übereinander. Der Weg zählt
-ab dem Werkzeug-Endpunkt: Das Werkstück berührt also bei einem negativen Weg. Ein Klick auf eine Kurve oder eine
-Tabellenzeile zeigt ihre Kennwerte und die Abweichung zum Mittel der Sitzung.
+---
 
-**Achsen …** (über dem Diagramm) stellt für Weg und Kraft getrennt ein:
+## Drive
 
-| Einstellung | Auto | Fest |
+### Closed-loop stepper motor with HB808C
+
+The Pico outputs step and direction pulses; encoder and control loop are inside the driver. During every
+downward move the Pico checks **every single sample** of the load cell and stops the motor within one step
+as soon as contact or the maximum force is reached. The motor may always move upwards.
+
+| Pico | Driver / push-button | Note |
 |---|---|---|
-| Bereich | passt sich an die gezeigten Kurven an (wie bisher) | „von“ und „bis“, Weg in mm, Kraft in der gewählten Krafteinheit |
-| Raster | Abstand der Gitterlinien automatisch (etwa 8 bzw. 5 Teilungen) | fester Abstand, z. B. 0,05 mm (eine Periode der Antriebswelligkeit) oder 5 N |
+| GP2 | PUL | The HB808C needs 4.5–28 V at its inputs (PUL, DIR, ENA). Connect via a 5 V level shifter (e.g. 74AHCT125) or common anode at 5 V with a transistor to GND; then `mp inv 1`. |
+| GP3 | DIR | like PUL |
+| GP4 | ENA (recommended) | like PUL. Route through the emergency stop circuit so that the emergency stop de-energises the motor even without the Pico. |
+| GP5 | ALM (optional) | alarm output of the driver, e.g. on a following error. Activate with `mp alm 1` or `2`. |
+| GP6 | START push-button to GND | starts a press (when everything is ready). |
+| GP7 | STOP push-button to GND | stops immediately (software). Does not replace an emergency stop. |
+| GP10 / GP11 | encoder EA+ / EB+ (troubleshooting only) | each via a voltage divider, 10 kΩ in series, 20 kΩ to GND (the encoder outputs 5 V, the Pico only tolerates 3.3 V); Pico GND to EGND. For the `enc` command, disconnect afterwards. |
 
-Bei festem Raster sind nur runde Werte beschriftet, die übrigen Linien blass; ein Raster, das für die
-Diagrammbreite zu fein ist, wird automatisch vergröbert; der Dialog zeigt darunter, welcher Bereich und welches
-Raster tatsächlich gezeichnet werden. Zahlen dürfen mit Komma oder Punkt eingegeben werden. Der feste Wegbereich gilt je Wegbezug (ab Kontakt /
-ab Werkzeug-Endpunkt), beim Wechsel der Krafteinheit wird der Kraftbereich umgerechnet und das Kraftraster
-springt auf Auto. Mausrad (zoomen) und Ziehen (verschieben) wirken weiterhin, Doppelklick kehrt zur Einstellung
-zurück. Der Knopf ist hervorgehoben, solange etwas nicht auf Auto steht; der Browser merkt sich die Einstellung.
+### Setting up
 
-Status **abgeschlossen** heißt: Die Pressung lief ohne Abbruch bis zum Ende. Das ist **keine** Gut/Schlecht-Aussage
-über das Teil – dafür Kennwerte, Rissverdacht und Trend prüfen.
+1. `mp spmm <value>`: steps per mm = microsteps per revolution × gear ratio / spindle pitch.
+   Example: 1600 steps, direct, 5 mm pitch → `mp spmm 320`. The motor does not move before that.
+2. Calibrate the scale and set the data rate to 2000 SPS. Without a calibrated factor and below 500 SPS the drive
+   does not move.
+3. Check the direction: `mot ab 1` must move down (clockwise). Otherwise `mp dir 0` or `mp dir 1`.
+4. Check the distance: measure `mot ab 10` with a caliper, adjust `spmm` if it deviates.
+5. Test the stop: move down slowly and press on the cell by hand. The motor must stop immediately.
+6. Save with `s`.
 
-- **Spitzenkraft** – Größte Kraft der Pressung und der Weg, bei dem sie auftrat.
-- **Endkraft** – Mittel der letzten ca. 10 ms am Endpunkt; mit Haltezeit zusätzlich die Kraft am Ende der Haltezeit.
-- **Kontakt, Presstiefe** – Kontakt: erster Messwert über der Kontaktschwelle (`mp kontakt`). Presstiefe: Weg vom
-  Kontakt bis zum Endpunkt.
-- **σ, Spannweite** – Standardabweichung und Max − Min aller Kraftwerte vom Kontakt bis zum Endpunkt. Die
-  Sitzungsstatistik zeigt zusätzlich n, Mittel, Median, SD (σ), SD in %, MAD, Min, Max und ES (Spannweite) jedes
-  Kennwerts über alle gültigen Pressungen – das Maß für die Gleichmäßigkeit.
-- **Pressarbeit** – Fläche unter der Kurve ab Kontakt (Kraft × Weg) in Joule.
+### Calibrating the stroke (end point)
 
-### Auflösung der Kurve
+Starts with the **"Calibrate stroke"** button in the Seating checklist, under Scale & drive or `mot kal`. The tool rests on the
+cell, without workpiece. Required after every power-up, because the motor position is unknown then.
 
-Die Kennwerte oben rechnet der Pico immer exakt aus **allen** Messwerten. Für die Kurve gibt es zwei Quellen:
+1. Slowly down (`vsuch`, default 1 mm/s), at most over the 45 mm stroke.
+2. If the load rises by more than `kontakt` (default 100 g) compared with the value before the move, the
+   **tool end point** is reached. It becomes the new zero point.
+3. On to the **actual end point**: contact + `ueber` steps (default 10), or earlier at `fmax`
+   (default and upper limit 50 kg).
+4. Back to the start position or, with `mp kalrueck <mm>` (0–45, default 0 = start position), only to this many
+   mm above the tool end point – even higher than the start position, but at most the usable stroke (`mp hub`).
+   The presses then start there; choose the value
+   larger than "Seat from" (`anfahrt`), otherwise the approach is skipped. The log shows contact depth, end point, force at the end point and the stiffness in kg/mm.
 
-| Quelle | Auflösung | Wo gespeichert |
+Without a load rise over the whole stroke, the move aborts with "no contact". On every abort the motor stays at the
+abort position; move it up again with `mot auf <mm>`.
+
+### Checking the stiffness
+
+The stiffness from the stroke calibration is based on the 10 overtravel steps only. The **"Check stiffness …"**
+button under Scale & drive (`/geraet`, drive card) measures it more accurately: it loads the cell step by step up
+to the target force (default 20 kg) and unloads it again. The tool is above the cell, without workpiece. The scale
+must be calibrated, data rate at least 500 SPS.
+
+1. If the stroke is not calibrated yet, the dialog asks and runs "Calibrate stroke" first.
+2. `fmax` is temporarily set to target force + 10 %: the firmware stops every downward move there, independently of
+   the browser. Afterwards the old value applies again (not saved).
+3. Move to "Distance" (default 0.1 mm) above the tool end point, measure the zero force.
+4. Loading: 0.005 mm steps until contact, then steps large enough to give about "Points" measuring points up to the
+   target force. The drive stands still at every point; after "Settle" (default 0.5 s), 0.5 s are averaged.
+5. Unloading with the same steps, finally back to the start position.
+
+Result: force-path curve (loading and unloading), **stiffness** in kg/mm (fitted line from 20 % of the peak force,
+with R²), **linearity** (largest deviation from the line), **hysteresis** (loading vs. unloading at the same path) –
+both in % of the peak force – and **zero return** in g. "Save CSV" downloads the measuring points, **"Use for the
+seating page"** stores the loading curve in this browser for the compliance correction (see
+[Analysis](#analysis-analysis-card)). STOP (or Esc) halts, unloads the cell and restores `fmax`. Do not close the page during the check. The same over USB without a
+browser: `python tools/steifigkeit_pruefen.py` (see README).
+
+**Sensor fault:** If the reading is at the ADC's limit (e.g. broken wire, missing bridge excitation) or does not
+change at all for 64 values (ADC or SPI hangs), the force is unknown. Then every downward move stops immediately
+("sensor fault"), and no new one starts. Moving up with `mot auf <mm>` remains possible. The log shows
+"SENSORFEHLER" (sensor fault) and "Sensor wieder plausibel" (sensor plausible again) as soon as the readings have been
+fine for 0.5 s. Not checked in simulation.
+
+> **Force reserve:** A Nema 23 motor on a spindle can push many times the 50 kg rated load.
+> The force limit in the Pico is fast, but it is software. Provide a hard-wired emergency stop that disconnects the
+> motor supply or ENA, and a mechanical end stop. Make the first moves with a small limit
+> (`mp fmax 2000`).
+
+### Parameters
+
+| Name | Meaning | Default |
 |---|---|---|
-| Pico-Kurve | höchstens 1984 Wegabschnitte über den Pressweg (Anfahrpunkt bis Endpunkt, höchstens 45 mm, Standard 5 mm), Kraft je Abschnitt gemittelt, 0,02 N Stufen. Beispiel: 5 mm Pressweg bei 320 Schritten/mm → 1 Schritt = 3,125 µm je Punkt. | Flash des Pico (immer) |
-| Rohdaten | **jeder einzelne Messwert** mit Zeit (4 µs), Position (1 Motorschritt) und Kraft (1 Count ≈ 0,001 N), inklusive Haltezeit. Die Kurve hat einen Punkt je Motorschritt (z. B. 1/320 mm = 3,1 µm). | im Browser (IndexedDB) |
+| `spmm` | steps per mm, 0 = locked | 0 |
+| `dir` | DIR level for "down" | 1 |
+| `inv` | outputs inverted (common anode with transistor) | 0 |
+| `ena` | 0 unused, 1 opto on = motor off, 2 opto on = motor on | 0 |
+| `alm` | 0 off, 1 alarm on LOW, 2 alarm on HIGH | 0 |
+| `vsuch` | speed of contact search and overtravel (mm/s) | 1 |
+| `vfahrt` | speed of jog mode and of the return during calibration (mm/s) | 5 |
+| `acc` | acceleration (mm/s²) | 20 |
+| `hub` | maximum search path (mm, at most 45) | 45 |
+| `ueber` | steps after contact (overtravel) | 10 |
+| `kalrueck` | retract after calibration: mm above the tool end point (at most `hub`), 0 = back to the start position | 0 |
+| `kontakt` | load change that counts as contact (g) | 100 |
+| `fmax` | maximum force, downward move stops immediately (g, at most 50 000) | 50 000 |
 
-Feiner als ein Motorschritt geht es nicht, weil der Pico nur die ausgegebenen Schritte kennt (der Encoder bleibt im
-Treiber). Die Kraft ist durch das Rauschen begrenzt (σ ≈ 0,066 N je Einzelwert bei 2000 SPS, 0,12 N bei 7500 SPS), nicht durch die
-24 Bit des ADC.
+The step frequency is between 16 Hz and 20 kHz. Microstepping of 1600–3200 per revolution is sufficient with the
+closed-loop driver.
 
-#### Rohdaten im Browser
+---
 
-Solange die Hauptseite offen ist, holt der Browser während der Pressung alle 100 ms die neuen Messwerte vom Pico
-(Puffer im Pico: 16384 Werte, also etwa 8 s bei 2000 SPS). Nach dem Speichern legt er sie unter Sitzung und
-Pressnummer in der IndexedDB ab. Der Pico rechnet dafür nichts zusätzlich, die Kurve aus jedem Motorschritt, die
-Auswertung und der Export laufen im Browser.
+## Pressing
 
-- Pressungen mit Rohdaten sind in der Tabelle mit **R** markiert. In den Details steht „Rohdaten CSV“: Zeit, Weg,
-  Kraft und Phase jedes Messwerts.
-- Rohdaten gibt es nur in dem Browser, der während der Pressung offen war. Fehlen sie (Seite zu, WLAN-Lücke länger
-  als der Puffer), nutzt die Seite automatisch die Pico-Kurve.
-- Die Hauptseite glättet beide Quellen für Anzeige und Auswertung mit einem gleitenden Mittel über **0,05 mm**
-  Weg. Das ist genau eine Periode der Kraftwelligkeit des Antriebs (40 Schritte bei 800 Schritten/mm =
-  1/100 Umdrehung der 5-mm-Spindel), die sich so herausmittelt. Sitzungsstatistik und Trend bleiben so
-  vergleichbar, die Positionen (z. B. Weg der Fügekraft) werden mit Rohdaten genauer. Die Kennwerte des Pico
-  (Fmax, Fmittel, …) und die Rohdaten-CSV bleiben ungeglättet.
-- Browserdaten löschen entfernt auch die Rohdaten. Wichtige Pressungen als „Rohdaten CSV“ sichern.
+### Procedure (Seating view)
 
-### Auswertung (Karte „Auswertung“)
+The seating curve fills the screen on the left; on the right are the result of the last cartridge, readiness and
+START/STOP; the cartridge table and details follow below. Evaluation and Settings are separate views (navigation at
+the top).
 
-Berechnet im Browser aus den gespeicherten Kurven; Fenster und Schwellen sind einstellbar und gelten für alle
-Pressungen. **Fügetiefe** = Weg vom Kontakt bis zum Endpunkt minus „Anschlag ausschließen“.
+1. **Insert the die and tare.** The weight of the die is subtracted.
+2. **Calibrate stroke** (without cartridge): the motor moves onto the die, stores the end point (path 0)
+   and the actual end point, and returns.
+3. **Select or create a batch** ("Batch" button in the header or "Choose batch …": create a new batch named with
+   today's date or open one of the last ones). Every cartridge is saved immediately in the active batch.
+4. **Insert the cartridge and START** (button or push-button): at approach speed to "Seat from", then at seating
+   speed to the calibrated end point (or to the maximum force), hold time, back to the start at return speed. If a
+   case number is entered, it is shown on the START button.
 
-- **Weg ab Kontakt** – Kurven am Kontaktpunkt ausgerichtet: Unterschiede in Rohrlänge und Einlegehöhe verschwinden,
-  man vergleicht das Material.
-- **Fügekraft** – Größte Kraft bis vor den Anschlag – die Kraft der Verbindung, nicht des Werkzeugs.
-- **Einführspitze** – Erstes lokales Maximum in den ersten 40 % der Fügetiefe (Fase, Aufweiten beginnt). Hinweis auf
-  Fase, Grat und Durchmesser.
-- **Plateau-Gerade** – Lineare Regression im Plateaufenster. **Steigung** (Kraft je mm) ≈ Reibwert ×
-  Flächenpressung × Umfang; **Achsenabschnitt** = Grundkraft des Aufweitens; **Laufruhe** = Streuung um die Gerade
-  (Ruckgleiten, beginnendes Kaltverschweißen). Dazu die Arbeit im Plateaufenster.
-- **Kraftabfall, Rissverdacht** – Größter Kraftrückgang innerhalb der eingestellten Strecke im Fügebereich. Ab der
-  Schwelle (Standard 5 % in 0,05 mm) wird die Pressung als Rissverdacht markiert – typisch für ein aufplatzendes
-  dünnwandiges Rohr.
-- **Wegfenster** – Kraft an festen Wegen ab Kontakt (Standard 1, 2, 3, 4 mm), Grundlage für spätere OK/NOK-Fenster.
-- **Trend** – Ein Kennwert über die Pressnummer mit Mittel und ±3σ. Ein langsamer Anstieg der Plateaukraft oder der
-  Laufruhe deutet auf Verschleiß oder nachlassende Schmierung.
-- **Nachgiebigkeit abziehen** – Unter Last federn Rahmen, Spindel, Werkzeug und Wägezelle ein; der gemessene Weg
-  enthält diese Durchbiegung (z. B. 0,9 mm bei 20 kg). Mit dem Haken zieht die Seite von jedem Kurvenpunkt die
-  Durchbiegung bei seiner Kraft ab (Weg − d(F)), Kurven, Wege, Fügetiefe, Steigung und Plateauarbeit zeigen dann nur das
-  Werkstück. d(F) kommt aus der Belastungskurve der [Steifigkeitsprüfung](#steifigkeit-prüfen) („Für die Setzseite
-  übernehmen“ oder „Steifigkeits-CSV laden …“), ist also auch bei nicht linearer Steifigkeit richtig; über die
-  gemessene Höchstkraft hinaus wird mit der Steigung des oberen Drittels verlängert – dafür besser bis zur höchsten
-  Presskraft prüfen. Die Kurve bleibt im Browser (localStorage), Pico-Werte (Arbeit, `/sitzung/export`) bleiben
-  unkorrigiert. Nach Umbauten an Rahmen oder Werkzeug neu messen.
+If something is missing, START is locked; the reason is shown below the button and the open items of the checklist
+are not ticked. The setup assistant walks through tare, test weight and stroke in one go.
 
-„Auswertung als CSV“ exportiert alle Kennwerte und die Statistik in der gewählten Krafteinheit.
-Die Krafteinheit (N, kg oder lbs) ist über dem Diagramm und unter Einstellungen › Darstellung wählbar; sie gilt auch für den CSV-Export.
-Gespeichert wird immer in N.
+### Chart and indicators
 
-### Wiederladen: Geschosse setzen
+Each press appears as a **force over path** curve; all presses of the session are overlaid. The path counts
+from the tool end point: the workpiece is therefore touched at a negative path. Clicking a curve or a
+table row shows its indicators and the deviation from the session mean.
 
-Beim Geschosssetzen ist die Kraft ein Maß für den **Halsdruck** (neck tension). Streut er, streut die
-Mündungsgeschwindigkeit (v0) und damit die Höhenlage auf große Entfernung. Die Auswertung bietet dafür:
+**Axes …** (above the chart) sets path and force separately:
 
-- **Mittlere Kraft im Plateau** – Mittelwert der Kraft im Plateaufenster (Standard 20–80 % der Fügetiefe): die Kraft
-  im Hals ohne Einführen und ohne Kompression. Standard-Kennwert der Sortierung.
-- **Einführspitze** – beim Setzen die Losbrechkraft. Sie steigt, wenn kalibrierte Hülsen lange liegen (Kohle,
-  „Kaltverschweißen“ im Hals); ein Trend über die Sitzung zeigt das.
-- **Kompression** – Steigt die Kraft nach dem Plateaufenster bis zum Ende um mehr als „Kompression ab“ (Standard 5 %)
-  über die verlängerte Plateau-Gerade, gilt das als Kompression (gepresstes Pulver). Gezeigt werden **Beginn der
-  Kompression** (Weg ab Kontakt) und **Kompressionskraft** (Kraft über der Geraden am Ende, 0 = keine). Das
-  Plateaufenster muss vor der Kompression enden; sonst „Plateau bis“ verkleinern.
-- **Kraftabbau beim Halten** – mit Haltezeit: wie viel Prozent der Endkraft während des Haltens nachlassen.
-- **Nachgiebigkeit Rahmen** (Karte „Auswertung“, µm/N, 0 = aus) – Rahmen, Matrize und Wägezelle geben unter Last
-  nach; der Antrieb fährt auf eine Position, das Werkzeug steht also um Nachgiebigkeit × Endkraft weniger tief.
-  Messen: ohne Werkstück gegen einen starren Block pressen, Nachgiebigkeit = 1000 / Plateau-Steigung [N/mm]. Mit
-  einem Wert ≠ 0 erscheinen **Durchbiegung am Ende** und **Presstiefe korrigiert**.
+| Setting | Auto | Fixed |
+|---|---|---|
+| Range | fits the curves shown (as before) | "from" and "to", path in mm, force in the selected force unit |
+| Grid | spacing of the grid lines chosen automatically (about 8 or 5 divisions) | fixed spacing, e.g. 0.05 mm (one period of the drive ripple) or 5 N |
 
-**Sortierung** (Karte neben der Verteilung): Kennwert wählen, Bezug **Median der Sitzung** (ab 3 gültigen
-Pressungen) oder **fester Sollwert**, dazu die Grenzen für Klasse A und B in ± % vom Bezug. Jede gültige Pressung
-bekommt **A**, **B** oder **Ausschuss** (außerhalb von B oder Rissverdacht). Das Ergebnis der letzten Pressung steht groß
-im Ablauf unter der Live-Kraft, mit Abweichung in %, Losfortschritt („Los: 37 von 50“, Losgröße aus den Ladedaten) und
-den Klassen-Zählern. Bei Ausschuss oder Abbruch piept der Browser (abschaltbar; erst nach einem Klick auf die Seite
-erlaubt). Tabelle, Trend (gepunktete Grenzlinien, Farbe = Klasse) und das Histogramm **Verteilung** zeigen die
-Klassen. Die Sitzungsstatistik nennt **Cpk** des Kennwerts gegen die Grenzen von Klasse B (ab 1,33 fällt kaum eine
-Patrone aus Klasse B). Die Grenzen gelten für die ganze Sitzung und werden auf dem Pico gespeichert.
+With a fixed grid only round values are labelled and the other lines are faint; a grid that is too fine for the
+chart width is coarsened automatically; below the fields the dialog shows which range and grid are actually
+drawn. Numbers may be entered with a comma or a point. The fixed path range applies per path reference (from contact / from tool
+end point); when the force unit changes, the force range is converted and the force grid switches to Auto. Mouse
+wheel (zoom) and dragging (pan) still work, a double click returns to the setting. The button is highlighted while
+anything is not on Auto; the browser remembers the setting.
 
-**Hülsennummern:** Unter START steht „Nächste Hülse Nr.“. Ist das Feld gefüllt, bekommt die nächste gültige Pressung
-diese Nummer, danach wird hochgezählt (07 → 08, A12 → A13); Abbrüche verbrauchen keine Nummer. Leer = aus. Die
-Nummer lässt sich in den Details der Pressung ändern. Die Zuordnung macht der Browser, der beim Pressen offen ist.
+Status **completed** means: the press ran to the end without an abort. This is **not** a good/bad statement
+about the part – check indicators, suspected crack and trend for that.
 
-**Angaben je Patrone** (Details der Pressung, Gruppe „Patrone“): Hülse Nr., **v0**, **CBTO gemessen**, **Flieger**
-(im Ziel abseits der Gruppe) und eine Bemerkung. v0 und CBTO stehen danach als Kennwerte in Statistik, Trend und
-Vergleich.
+- **Peak force** – largest force of the press and the path at which it occurred.
+- **Final force** – mean of the last approx. 10 ms at the end point; with a hold time also the force at the end of
+  the hold time.
+- **Contact, press depth** – contact: first sample above the contact threshold (`mp kontakt`). Press depth: path from
+  contact to the end point.
+- **σ, range** – standard deviation and max − min of all force values from contact to the end point. The
+  session statistics additionally show n, mean, median, SD (σ), SD in %, MAD, min, max and ES (range) of every
+  indicator over all valid presses – the measure of uniformity.
+- **Press work** – area under the curve from contact (force × path) in joules.
 
-**Ladedaten** (Karte unter „Verwaltung“): Kaliber, Geschoss und Los, Hülse und Los, Anzahl Brennungen, geglüht seit
-dem letzten Schuss, Halsbuchse/Expanderdorn, Setzmatrize, CBTO Soll, Pulver, Ladung, Zündhütchen, Datum des
-Kalibrierens, Losgröße, Bemerkung. Sie gehören zur aktiven Sitzung.
+### Curve resolution
 
-**Serien:** Kennwert der Sortierung (und v0) je N gültige Pressungen (Standard 10, z. B. 20 für einen Durchgang):
-Mittel, SD, ES und Klassen je Serie.
+The Pico always calculates the indicators above exactly from **all** samples. There are two sources for the curve:
 
-**Chronograph importieren …** (Karte „Kennwert und Mündungsgeschwindigkeit“): CSV-Datei wählen oder Text einfügen
-(Garmin Xero, LabRadar oder eine eigene Liste mit Komma, Semikolon oder Tabulator). Die Seite erkennt die Spalte mit
-der Geschwindigkeit und die Einheit (m/s oder fps, änderbar) und ordnet die Schüsse **der Reihe nach** den gültigen
-Pressungen ab der gewählten Nummer zu – also in der Reihenfolge schießen, in der gepresst wurde. Eine Zeile ohne
-Geschwindigkeit überspringt eine Pressung. Gespeichert wird in m/s, angezeigt in der gewählten Einheit.
+| Source | Resolution | Where stored |
+|---|---|---|
+| Pico curve | at most 1984 path segments over the press path (approach point to end point, at most 45 mm, default 5 mm), force averaged per segment, 0.02 N steps. Example: 5 mm press path at 320 steps/mm → 1 step = 3.125 µm per point. | Pico flash (always) |
+| Raw data | **every single sample** with time (4 µs), position (1 motor step) and force (1 count ≈ 0.001 N), including the hold time. The curve has one point per motor step (e.g. 1/320 mm = 3.1 µm). | in the browser (IndexedDB) |
 
-**Kennwert und Mündungsgeschwindigkeit:** Streudiagramm Kennwert ↔ v0 mit Ausgleichsgerade, **r**, **R²** und
-Steigung (v0-Änderung je Krafteinheit), dazu die SD von v0 über alle Patronen, nur Klasse A und A+B. Wird die SD von
-Klasse A deutlich kleiner als die von allen, lohnt das Sortieren; ist r nahe 0, hängt v0 bei diesem Los kaum von der
-Setzkraft ab. Flieger sind rot umrandet.
+Finer than one motor step is not possible, because the Pico only knows the steps it outputs (the encoder stays in the
+driver). The force is limited by noise (σ ≈ 0.066 N per single value at 2000 SPS, 0.12 N at 7500 SPS), not by the
+24 bits of the ADC.
 
-**Sitzungen vergleichen** (Karte unter „Sitzungen“): eine zweite Sitzung laden, z. B. geglüht gegen nicht geglüht oder
-zwei Halsbuchsen. Die Karte zeigt die mittleren Kurven beider Sitzungen (Band ±1 SD), je Kennwert Mittel ± SD, ES und n,
-den Unterschied der Mittel, **p** des Welch-t-Tests (Mittelwerte), das SD-Verhältnis und **p** des F-Tests
-(Streuung); p unter 0,05 ist hervorgehoben. Darunter die Ladedaten nebeneinander mit markierten Unterschieden.
+#### Raw data in the browser
 
-**Speicherort:** Ladedaten, Sortierung, nächste Hülsennummer und die Angaben je Patrone liegen auf dem Pico in
-`/s/<id>/zusatz.json` (höchstens 16 KB, reicht für einige Hundert Patronen mit allen Angaben). Der Browser speichert
-Änderungen nach einer knappen Sekunde, nur im Stillstand; bis dahin steht „noch nicht gespeichert …“ im Kartenkopf.
-Sie stehen im JSON-Export der Sitzung (`sitzung.zusatz`) und in „Auswertung als CSV“. Ändern zwei Browser gleichzeitig,
-gilt der zuletzt gespeicherte Stand; ein anderer Browser sieht Änderungen nach dem Neuladen der Seite.
+As long as the main page is open, the browser fetches the new samples from the Pico every 100 ms during the press
+(buffer in the Pico: 16384 values, i.e. about 8 s at 2000 SPS). After saving it stores them under session and
+press number in the IndexedDB. The Pico does no extra calculation for this; the curve from each motor step, the
+analysis and the export run in the browser.
 
-### Einstellungen
+- Presses with raw data are marked **R** in the table. The details show "Raw data CSV": time, path,
+  force and phase of every sample.
+- Raw data only exists in the browser that was open during the press. If it is missing (page closed, WLAN gap longer
+  than the buffer), the page automatically uses the Pico curve.
+- The main page smooths both sources for display and analysis with a moving average over **0.05 mm** of path.
+  That is exactly one period of the drive's force ripple (40 steps at 800 steps/mm = 1/100 revolution of the 5 mm
+  screw), which averages out this way. Session statistics and trend stay comparable, and the positions (e.g. path
+  of the joining force) become more precise with raw data. The Pico's indicators (Fmax, Fmean, …) and the raw data
+  CSV stay unsmoothed.
+- Clearing browser data also removes the raw data. Save important presses as "Raw data CSV".
 
-Gepresst und aufgezeichnet wird ab „Setzen ab“ über dem kalibrierten Werkzeug-Endpunkt, höchstens **45 mm**
-(größter Hub, `PRESSWEG_MAX_MM` in `src/konfig.h`); darüber fährt der Antrieb mit der Anfahrgeschwindigkeit.
+### Analysis ("Analysis" card)
 
-`mp anfahrt <mm>` (0–45, Standard 5): ab so vielen mm über dem Werkzeug-Endpunkt wird mit Pressgeschwindigkeit
-gepresst; etwas höher als die Oberkante des Werkstücks wählen. Die 1984 Punkte der Pico-Kurve verteilen sich auf
-diesen Weg: bei 5 mm etwa 2,5 µm, bei 10 mm 5,0 µm, bei 20 mm 10,1 µm, bei 45 mm 22,7 µm Abstand (aufgerundet auf
-ganze Motorschritte) – so knapp wie möglich einstellen. Die Rohdaten im Browser haben unabhängig davon einen Punkt je Motorschritt; ein langer
-Pressweg dauert aber entsprechend länger (bei 1 mm/s eine Sekunde je mm).
-`mp vpress <mm/s>`: Pressgeschwindigkeit. `mp halt <ms>`: Haltezeit am Endpunkt.
-`mp vanfahrt <mm/s>` (0,1–50, Standard 3): Anfahrt von der Startposition bis zum Anfahrpunkt.
-`mp vrueck <mm/s>` (0,1–50, Standard 3): Rückfahrt nach dem Pressen. Danach `s`.
+Calculated in the browser from the stored curves; windows and thresholds are adjustable and apply to all
+presses. **Joining depth** = path from contact to the end point minus "Exclude end stop".
 
-Unter Einstellungen stehen diese Werte in der Karte **Setzablauf**, in drei Gruppen:
+- **Path from contact** – curves aligned at the contact point: differences in tube length and insertion height
+  disappear, you compare the material.
+- **Joining force** – largest force up to the end stop – the force of the joint, not of the tool.
+- **Insertion peak** – first local maximum in the first 40 % of the joining depth (chamfer, expansion begins).
+  Indicates chamfer, burr and diameter.
+- **Plateau line** – linear regression in the plateau window. **Slope** (force per mm) ≈ coefficient of friction ×
+  surface pressure × circumference; **intercept** = base force of the expansion; **smoothness** = scatter around the
+  line (stick-slip, beginning cold welding). Plus the work in the plateau window.
+- **Force drop, suspected crack** – largest force decrease within the set distance in the joining range. From the
+  threshold (default 5 % within 0.05 mm) the press is marked as suspected crack – typical for a thin-walled tube
+  bursting open.
+- **Path windows** – force at fixed paths from contact (default 1, 2, 3, 4 mm), basis for later OK/NOK windows.
+- **Trend** – an indicator over the press number with mean and ±3σ. A slow rise of the plateau force or the
+  smoothness value points to wear or decreasing lubrication.
+- **Subtract compliance** – under load the frame, screw, tool and load cell deflect; the measured path contains this
+  deflection (e.g. 0.9 mm at 20 kg). With the checkbox the page subtracts the deflection at each curve point's force
+  from its path (path − d(F)); curves, paths, joining depth, slope and plateau work then show the workpiece only.
+  d(F) comes from the loading curve of the [stiffness check](#checking-the-stiffness) ("Use for the seating page" or
+  "Load stiffness CSV …"), so it is correct for a non-linear stiffness too; beyond the measured peak force it is
+  extrapolated with the slope of the upper third – better check up to the highest press force. The curve stays in
+  the browser (localStorage); Pico values (work, `/sitzung/export`) stay uncorrected. Measure again after changes to
+  the frame or tool.
 
-| Gruppe | Felder (Befehl) |
+"Analysis as CSV" exports all indicators and the statistics in the selected force unit.
+The force unit (N, kg or lbs) can be selected above the chart and under Settings › Appearance; it also applies to the CSV export.
+Data is always stored in N.
+
+### Reloading: seating bullets
+
+When seating bullets, the force is a measure of **neck tension**. If it varies, the muzzle velocity (MV) varies and
+with it the vertical position of the shots at long range. The evaluation offers:
+
+- **Mean plateau force** – mean force in the plateau window (default 20–80 % of the joining depth): the force in the
+  neck without entry and without compression. Default sorting value.
+- **Insertion peak** – for seating, the breakaway force. It rises when sized cases sit for a long time (carbon,
+  "cold welding" in the neck); a trend over the session shows it.
+- **Compression** – if the force after the plateau window rises above the extended plateau line by more than
+  "Compression from" (default 5 %) until the end, this counts as compression (compressed powder). Shown are
+  **compression onset** (path from contact) and **compression force** (force above the line at the end, 0 = none).
+  The plateau window has to end before the compression; otherwise reduce "Plateau to".
+- **Force relaxation during hold** – with a hold time: what percentage of the end force is lost while holding.
+- **Frame compliance** ("Analysis" card, µm/N, 0 = off) – frame, die and load cell yield under load; the drive moves
+  to a position, so the tool ends up compliance × end force less deep. To measure: press against a rigid block
+  without a workpiece, compliance = 1000 / plateau slope [N/mm]. With a value ≠ 0, **deflection at end** and
+  **pressing depth corrected** appear.
+
+**Sorting** (card next to the distribution): choose the value, reference **session median** (from 3 valid presses) or
+**fixed target value**, plus the limits for class A and B in ± % of the reference. Every valid press gets **A**, **B**
+or **reject** (outside B or suspected crack). The result of the latest press is shown large in the procedure below
+the live force, with the deviation in %, lot progress ("Lot: 37 of 50", lot size from the load data) and the class
+counters. On a reject or abort the browser beeps (can be switched off; only allowed after a click on the page).
+Table, trend (dotted limit lines, colour = class) and the **distribution** histogram show the classes. The session
+statistics show **Cpk** of the value against the class B limits (from 1.33 hardly any round falls outside class B).
+The limits apply to the whole session and are stored on the Pico.
+
+**Case numbers:** below START there is "Next case no.". If it is filled in, the next valid press gets this number,
+then it is incremented (07 → 08, A12 → A13); aborts don't use up a number. Empty = off. The number can be changed in
+the press details. The browser that is open while pressing does the assignment.
+
+**Per-round data** (press details, group "Round"): case no., **MV**, **CBTO measured**, **flyer** (off the group on
+target) and a remark. MV and CBTO then appear as values in statistics, trend and comparison.
+
+**Load data** (card under "Management"): cartridge, bullet and lot, case and lot, number of firings, annealed since
+last firing, neck bushing/expander mandrel, seating die, CBTO target, powder, charge, primer, date the cases were
+sized, lot size, remark. They belong to the active session.
+
+**Strings:** sorting value (and MV) per N valid presses (default 10, e.g. 20 for a relay): mean, SD, ES and classes
+per string.
+
+**Import chronograph …** ("Value and muzzle velocity" card): choose a CSV file or paste text (Garmin Xero, LabRadar or
+your own list with comma, semicolon or tab). The page detects the velocity column and the unit (m/s or fps, can be
+changed) and assigns the shots **in order** to the valid presses from the chosen number – so fire the rounds in the
+order they were pressed. A row without a velocity skips one press. Stored in m/s, shown in the selected unit.
+
+**Value and muzzle velocity:** scatter plot value ↔ MV with regression line, **r**, **R²** and slope (MV change per
+force unit), plus the SD of MV over all rounds, class A only and A+B. If the SD of class A is clearly smaller than
+that of all rounds, sorting pays off; if r is close to 0, MV hardly depends on the seating force for this lot.
+Flyers have a red ring.
+
+**Compare sessions** (card below "Sessions"): load a second session, e.g. annealed vs. not annealed or two neck
+bushings. The card shows the mean curves of both sessions (band ±1 SD), per value mean ± SD, ES and n, the difference
+of the means, **p** of the Welch t-test (means), the SD ratio and **p** of the F-test (spread); p below 0.05 is
+highlighted. Below that the load data side by side with differences marked.
+
+**Storage:** load data, sorting, next case number and the per-round data are stored on the Pico in
+`/s/<id>/zusatz.json` (at most 16 KB, enough for a few hundred rounds with all data). The browser saves changes after
+about a second, only while the drive is stopped; until then the card header shows "not saved yet …". They are part of
+the session's JSON export (`sitzung.zusatz`) and of "Analysis as CSV". If two browsers change data at the same time,
+the last saved state wins; another browser sees changes after reloading the page.
+
+### Settings
+
+Pressing and recording start at "Seat from" above the calibrated tool end point, at most **45 mm** (largest
+stroke, `PRESSWEG_MAX_MM` in `src/konfig.h`); above that the drive moves at approach speed.
+
+`mp anfahrt <mm>` (0–45, default 5): from this many mm above the tool end point, pressing happens at press speed;
+choose slightly higher than the top edge of the workpiece. The 1984 points of the Pico curve are spread over this
+path: about 2.5 µm apart at 5 mm, 5.0 µm at 10 mm, 10.1 µm at 20 mm, 22.7 µm at 45 mm (rounded up to whole motor
+steps) – set it as tightly as possible. The raw data in the browser has one point per motor step regardless; a long press path takes
+correspondingly longer (one second per mm at 1 mm/s).
+`mp vpress <mm/s>`: press speed. `mp halt <ms>`: hold time at the end point.
+`mp vanfahrt <mm/s>` (0.1–50, default 3): approach from the start position to the approach point.
+`mp vrueck <mm/s>` (0.1–50, default 3): return after pressing. Then `s`.
+
+Under Settings these values are in the **Seating sequence** card, in three groups:
+
+| Group | Fields (command) |
 |---|---|
-| Weg | Setzen ab (`mp anfahrt`), Rückstellweg nach Kalibrieren (`mp kalrueck`) – beide in mm über dem Endpunkt |
-| Geschwindigkeit | Eilgang zur Patrone (`mp vanfahrt`), Setzgeschwindigkeit (`mp vpress`), Rückfahrt (`mp vrueck`) in mm/s |
-| Kraft und Zeit | Kontakt ab (`mp kontakt`), Maximalkraft (`mp fmax`) in der gewählten Krafteinheit (der Pico rechnet in Gramm), Haltezeit (`mp halt`) in ms |
+| Path | Seat from (`mp anfahrt`), Retract after calibration (`mp kalrueck`) – both in mm above the end point |
+| Speed | Rapid to the cartridge (`mp vanfahrt`), Seating speed (`mp vpress`), Return (`mp vrueck`) in mm/s |
+| Force and time | Contact at (`mp kontakt`), Max. force (`mp fmax`) in the selected force unit (the Pico calculates in grams), Hold time (`mp halt`) in ms |
 
-Geänderte Felder sind gelb markiert, Werte außerhalb des erlaubten Bereichs rot (dann ist „Übernehmen“ gesperrt).
-„Übernehmen“ (oder Enter im Feld) sendet nur die geänderten Werte, „Verwerfen“ setzt sie auf die Werte des Pico
-zurück. „Im Flash speichern“ übernimmt offene Änderungen und speichert dauerhaft (`s`). Liegt der Rückstellweg unter
-„Setzen ab“, weist die Karte darauf hin.
+Changed fields are marked yellow, values outside the allowed range red ("Apply" is then disabled). "Apply" (or
+Enter in the field) sends only the changed values, "Discard" resets them to the Pico's values. "Save to flash"
+applies pending changes and saves permanently (`s`). If the retract position is below "Seat from", the card points
+this out.
 
-### Simulation ohne Motor
+### Simulation without motor
 
-`sim an` oder der Schalter unter Einstellungen › Simulation: Die Kraft wird aus der Position berechnet – virtuelles Werkzeug
-unter der aktuellen Position, je Pressung ein Werkstück mit zufälliger Spitzenkraft. ADC und Zelle müssen
-angeschlossen sein, `mp spmm` gesetzt. Danach Hub kalibrieren und pressen. Simulierte Pressungen sind markiert;
-nach einem Neustart ist die Simulation aus. Solange sie läuft, steht oben auf der Hauptseite ein orangefarbener
-Balken mit „Simulation beenden“ – in beiden Modi.
+`sim an` or the switch under Settings › Simulation: the force is calculated from the position – virtual tool
+below the current position, per press a workpiece with a random peak force. ADC and cell must be
+connected, `mp spmm` set. Then calibrate the stroke and press. Simulated presses are marked;
+after a restart the simulation is off. While it runs, an orange bar with "End simulation" appears at the top
+of the main page.
 
-Der Knopf **„Parameter …“** neben dem Schalter öffnet das Simulationsfenster (oder `sim par` / `sim <name> <wert>`):
+The **"Parameters …"** button next to the switch opens the simulation window (or `sim par` / `sim <name> <value>`):
 
-| Feld | Befehl | Standard | Bedeutung |
+| Field | Command | Default | Meaning |
 |---|---|---|---|
-| Pressgeschwindigkeit | `mp vpress <mm/s>` | 1 | wie in den Pressparametern |
-| Werkzeugabstand | `sim werkzeug <mm>` | 15 | virtuelles Werkzeug so weit unter der Position beim Einschalten (= Hub bis zum Werkzeug); ändern setzt das Werkzeug neu, danach Hub kalibrieren |
-| Fügeweg | `sim weg <mm>` | 3 | Höhe des Werkstücks über dem Werkzeug (höchstens 45 mm, höchstens 98 % des Anfahrpunkts) |
-| Spitzenkraft von / bis | `sim fmin <g>` / `sim fmax <g>` | 25 / 35 kg | zufällige Spitzenkraft je Pressung (im Fenster in kg) |
-| Rauschen | `sim rauschen <g>` | 30 | Rauschen ± in Gramm |
-| Rissquote | `sim riss <%>` | 8,3 | Anteil der Pressungen mit simuliertem Riss (Kraftabfall 15 %) |
-| Einführspitze | `sim spitze <%>` | 12 | Buckel an der Fase in % der Spitzenkraft, 0 = keine |
+| Press speed | `mp vpress <mm/s>` | 1 | as in the press parameters |
+| Tool distance | `sim werkzeug <mm>` | 15 | virtual tool this far below the position when switching on (= stroke to the tool); changing it resets the tool, then calibrate the stroke |
+| Joining path | `sim weg <mm>` | 3 | height of the workpiece above the tool (at most 45 mm, at most 98 % of the approach point) |
+| Peak force from / to | `sim fmin <g>` / `sim fmax <g>` | 25 / 35 kg | random peak force per press (in kg in the window) |
+| Noise | `sim rauschen <g>` | 30 | noise ± in grams |
+| Crack rate | `sim riss <%>` | 8.3 | share of presses with a simulated crack (force drop 15 %) |
+| Insertion peak | `sim spitze <%>` | 12 | bump at the chamfer in % of the peak force, 0 = none |
 
-Der Pico hält die Werte nur bis zum Neustart. Der Browser merkt sich die zuletzt übernommenen Werte und schickt sie
-beim Einschalten der Simulation wieder. Das Fenster zeigt auch, wie lange eine Pressung dauert und wie viele
-Messwerte sie liefert.
+The Pico only keeps the values until restart. The browser remembers the last applied values and sends them again
+when the simulation is switched on. The window also shows how long a press takes and how many
+samples it delivers.
 
-### Sitzungen
+### Sessions
 
-Im Flash des Pico ist Platz für etwa 200 Pressungen. Sitzungen lassen sich als CSV (für Excel: Semikolon,
-Dezimalkomma) oder JSON herunterladen. Danach alte Sitzungen löschen.
+The Pico's flash has room for about 200 presses. Sessions can be downloaded as CSV (for Excel: semicolon,
+decimal comma, German headers) or JSON. Then delete old sessions.
 
-**Los sichern und zurückholen:** „Archiv“ in der Los-Liste lädt das Los als `los_NNNN.wza` herunter – verlustfrei,
-mit allen Kurven, Kennwerten, Ladedaten, Hülsen/v0/CBTO-Angaben und gelöschten Nummern. Danach das Los löschen, um
-Platz zu schaffen. **Los-Archiv importieren …** spielt die Datei wieder ein (auch auf einem anderen Pico); das Los
-bekommt seine alte Nummer, wenn sie frei ist, sonst die nächste freie, und das aktive Los bleibt aktiv. Der Import
-geht nur im Stillstand und prüft vorher den freien Speicher; ist die Datei beschädigt oder bricht die Verbindung ab,
-wird nichts Halbes gespeichert. Die Rohdaten je Motorschritt liegen nur im Browser (IndexedDB) und sind nicht im
-Archiv – nach dem Import zeigt die Auswertung die Pico-Kurve.
+**Saving and restoring a batch:** "Archive" in the batch list downloads the batch as `los_NNNN.wza` – lossless,
+with all curves, indicators, load data, case/MV/CBTO entries and deleted numbers. Then delete the batch to free
+space. **Import batch archive …** loads the file back (also onto another Pico); the batch gets its old number if it
+is free, otherwise the next free one, and the active batch stays active. Import works only at standstill and checks
+the free storage first; if the file is damaged or the connection drops, nothing half-finished is stored. The raw
+per-step data lives only in the browser (IndexedDB) and is not part of the archive – after an import the analysis
+shows the Pico curve.
 
-**Einzelne Pressung löschen:** Pressung auswählen, in den Details unter „Verwaltung“ auf
-„Pressung löschen“ klicken und bestätigen (oder `sit pl <Nr> ja` für die aktive Sitzung). Die Pressung fehlt danach
-in Diagramm, Tabelle, Statistik, Trend und Export, ihre Rohdaten im Browser werden entfernt und ihr Flash-Block
-wird frei. Die Nummer bleibt belegt (die nächste Pressung bekommt nicht dieselbe Nummer), damit Nummern in
-exportierten Dateien eindeutig bleiben. Löschen geht nur im Stillstand und lässt sich nicht rückgängig machen.
+**Delete a single press:** select the press, click "Delete press" under "Management" in the details and
+confirm (or `sit pl <no> ja` for the active session). The press then no longer appears in the chart, table,
+statistics, trend and export, its raw data in the browser is removed and its flash block is freed. The number stays
+taken (the next press does not get the same number), so numbers in exported files remain unique. Deleting only
+works at standstill and cannot be undone.
 
-> Die Kraftgrenze stoppt den Motor schnell, ersetzt aber keine Schutzeinrichtung (Not-Aus, Schutzhaube,
-> Zweihandbedienung).
+> The force limit stops the motor quickly, but does not replace a protective device (emergency stop, guard,
+> two-hand control).
 
 ---
 
-## Befehle
+## Commands
 
-Eingabe im Feld unter dem Protokoll oder im seriellen Monitor (Zeilenende „Neue Zeile“). Dezimalkomma geht auch.
+Enter in the field below the log or in the serial monitor (line ending "New Line"). A decimal comma also works.
+Commands and the firmware's answers are German; the English meaning of the German words is given in brackets.
 
-| Befehl | Funktion |
+| Command | Function |
 |---|---|
-| `t [n]` | Tara aus n Werten (Standard etwa 2 s) |
-| `k <g> [n]` | Kalibrieren mit bekanntem Gewicht in Gramm |
-| `f <c/g>` | Faktor direkt setzen (Counts pro Gramm) |
-| `r <sps>` | Datenrate: 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
-| `fl <s>` | Glättung in Sekunden (0–60, `fl 0` bzw. `fl aus` = keine) |
-| `ws <s>` | Dauer der Live-Statistik (0,5–60 s) |
-| `n [n]` | Rauschanalyse über n Werte (Standard etwa 5 s) |
-| `nv [s] [sps …]` | Rauschvergleich mehrerer Datenraten, je s Sekunden |
-| `s` | Einstellungen dauerhaft speichern |
-| `i` | Status anzeigen |
-| `m <0..4>` | USB-Ausgabe: 0 aus, 1 lesbar, 2 CSV, 3 Plotter, 4 binär |
-| `mot` | Antrieb: Status, Position, letzte Kalibrierung |
-| `mot kal` | Hub kalibrieren (Endpunkt-Kalibrierung, nach jedem Einschalten) |
-| `mot ab\|auf <mm>` | Tippbetrieb; `mot s <n>` = n Schritte (+ ab) |
-| `mot null\|ein\|aus` | Position 0 setzen, Motorstrom ein bzw. aus |
-| `mot stop` | Anhalten (auch `x`, Esc im Browser, STOPP-Taster) |
-| `mp [name wert]` | Antrieb- und Press-Parameter anzeigen bzw. setzen (u. a. `anfahrt`, `vpress`, `halt`) |
-| `pr` / `pr x` | Pressung starten (wie START-Taster) / abbrechen |
-| `sim [an\|aus]` | Simulation ohne Motor (Kraft aus der Position berechnet) |
-| `sim par` / `sim <name> <wert>` | Simulationsparameter anzeigen / setzen: `werkzeug weg fmin fmax rauschen riss spitze` |
-| `sit` | Sitzungen anzeigen; `sit neu <Name>`, `sit wahl <Nr>`, `sit zu`, `sit loeschen <Nr> ja` |
-| `sit pl <Nr> ja` | Pressung `<Nr>` der aktiven Sitzung löschen (Nummer wird nicht neu vergeben) |
-| `enc` | Encoder-Test: zählt EA/EB an GP10/GP11 mit. Welle von Hand genau 1 Umdrehung drehen: Zählschritte = 4 × Strichzahl. Bei `mot s <n>` zeigt „Zählschritte/Motorschritt“, ob Encoder und Treibereinstellung zusammenpassen. `enc 0` = Zähler null, `enc aus` = beenden |
-| `wlan [an\|aus]` | WLAN-Status bzw. ein-/ausschalten (wieder an nur über USB) |
-| `wlan netz <SSID>`, `wlan pw <Passwort>`, `wlan name <name>`, `wlan ok` | WLAN-Zugangsdaten über USB setzen: vorbereiten, dann mit `wlan ok` speichern und verbinden (Groß-/Kleinschreibung zählt) |
-| `wlan hotspot [aus]` | Einrichtungs-Hotspot öffnen bzw. schließen |
-| `wlan vergessen ja` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
-| `wd` | Watchdog-Status, Grund des letzten Neustarts und höchste Stapelbelegung beider Kerne (`wd test 0\|1` hängt einen Kern zum Test auf und löst einen Neustart aus) |
-| `c` | Selbstkalibrierung des ADC (Offset und Verstärkung) |
-| `d` | Register des ADS1256 anzeigen |
-| `init` | ADS1256 neu starten |
-| `x` | Antrieb anhalten bzw. laufenden Auftrag abbrechen |
-| `w ja` | Werkseinstellungen (löscht Tara und Kalibrierung) |
-| `h` | Hilfe im Protokoll |
+| `t [n]` | tare from n values (default about 2 s) |
+| `k <g> [n]` | calibrate with a known weight in grams |
+| `f <c/g>` | set the factor directly (counts per gram) |
+| `r <sps>` | data rate: 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
+| `fl <s>` | smoothing in seconds (0–60, `fl 0` or `fl aus` = none) |
+| `ws <s>` | duration of the live statistics (0.5–60 s) |
+| `n [n]` | noise analysis over n values (default about 5 s) |
+| `nv [s] [sps …]` | noise comparison of several data rates, s seconds each |
+| `s` | save settings permanently |
+| `i` | show status |
+| `m <0..4>` | USB output: 0 off, 1 readable, 2 CSV, 3 plotter, 4 binary |
+| `mot` | drive: status, position, last calibration |
+| `mot kal` | calibrate stroke (end point calibration, after every power-up) |
+| `mot ab\|auf <mm>` | jog mode (down / up); `mot s <n>` = n steps (+ down) |
+| `mot null\|ein\|aus` | set position 0 (zero), motor current on / off |
+| `mot stop` | stop (also `x`, Esc in the browser, STOP push-button) |
+| `mp [name value]` | show or set drive and press parameters (e.g. `anfahrt`, `vpress`, `halt`) |
+| `pr` / `pr x` | start a press (like the START push-button) / abort |
+| `sim [an\|aus]` | simulation without motor (on / off; force calculated from the position) |
+| `sim par` / `sim <name> <value>` | show / set simulation parameters: `werkzeug weg fmin fmax rauschen riss spitze` (tool, path, min/max force, noise, crack, peak) |
+| `sit` | show sessions; `sit neu <name>` (new), `sit wahl <no>` (select), `sit zu` (close), `sit loeschen <no> ja` (delete) |
+| `sit pl <no> ja` | delete press `<no>` of the active session (the number is not reused) |
+| `enc` | encoder test: counts EA/EB on GP10/GP11. Turn the shaft by hand exactly 1 revolution: counts = 4 × line count. During `mot s <n>`, "Zaehlschritte/Motorschritt" (counts per motor step) shows whether encoder and driver setting match. `enc 0` = zero the counter, `enc aus` = stop |
+| `wlan [an\|aus]` | WLAN status or switch on/off (on again only over USB) |
+| `wlan netz <SSID>`, `wlan pw <password>`, `wlan name <name>`, `wlan ok` | set WLAN credentials over USB (`netz` = network): prepare, then save and connect with `wlan ok` (case-sensitive) |
+| `wlan hotspot [aus]` | open or close (`aus`) the setup hotspot |
+| `wlan vergessen ja` | delete ("forget") the WLAN credentials, open the hotspot |
+| `wd` | watchdog status, reason for the last restart and highest stack usage of both cores (`wd test 0\|1` hangs a core for a test and triggers a restart) |
+| `c` | ADC self-calibration (offset and gain) |
+| `d` | show ADS1256 registers |
+| `init` | restart the ADS1256 |
+| `x` | stop the drive or cancel the running job |
+| `w ja` | factory settings (deletes tare and calibration) |
+| `h` | help in the log |

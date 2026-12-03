@@ -135,9 +135,9 @@ static void webDaten() {
   server.send(200, "application/json", "");
   jsonLen = 0;
 
-  jsonf("{\"t\":%lu,\"cfg\":{\"rate\":%g,\"uv\":%.9g,\"tara\":%.3f,\"faktor\":%.6f,\"kal\":%u,"
+  jsonf("{\"t\":%lu,\"cfg\":{\"rate\":%g,\"stufe\":%g,\"uv\":%.9g,\"tara\":%.3f,\"faktor\":%.6f,\"kal\":%u,"
         "\"filter\":%g,\"filter_ist\":%.4f,\"modus\":%u,\"pga\":%u,\"nennlast\":%.0f,\"gl\":%lu},",
-        (unsigned long)millis(), ads.sampleRate(), ads.microvoltsPerCount(), cfg.tara, cfg.faktor,
+        (unsigned long)millis(), ads.sampleRate(), ads.stufe(), ads.microvoltsPerCount(), cfg.tara, cfg.faktor,
         cfg.kalibriert, cfg.filterMs / 1000.0, cfg.filterMs ? filterSekunden() : 0.0, cfg.modus, ads.gain(),
         NENNLAST_G, (unsigned long)graphLaenge);
   jsonf("\"ok\":%u,\"kont\":%u,\"w\":%.2f,\"auftrag\":%u,\"verl\":%lu,\"ringmax\":%lu,\"rssi\":%ld,\"ws\":%g,",

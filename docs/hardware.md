@@ -1,182 +1,182 @@
-# Hardware – Datenblätter und Kennwerte
+# Hardware – datasheets and specifications
 
-[English](hardware.en.md) · **Deutsch**
+**English** · [Deutsch](hardware.md)
 
-Inhalt: Mikrocontroller (Pico 2 W), Wägezelle, Antrieb (Treiber HB808C), Linearmodul mit Kugelumlaufspindel.
+Contents: microcontroller (Pico 2 W), load cell, drive (HB808C driver), linear module with ball screw.
 
-Technische Daten der verbauten Teile als Referenz (auch als Kontext für KI-Assistenten). Verdrahtung, Pins und
-Bedienung stehen in `README.md`, die Grenzwerte im Code in `src/konfig.h`.
+Technical data of the installed parts for reference (also as context for AI assistants). Wiring, pins and
+operation are in `README.en.md`, the limits in the code in `src/konfig.h`.
 
-## Mikrocontroller: Raspberry Pi Pico 2 W (RP2350)
+## Microcontroller: Raspberry Pi Pico 2 W (RP2350)
 
-| Kenngröße | Wert |
+| Parameter | Value |
 |---|---|
-| Prozessor | RP2350A, 2 × Arm Cortex-M33, 150 MHz (Firmware nur mit ARM, nicht RISC-V) |
-| Rechenwerk | Divisionsbefehl in Hardware, FPU für `float` (einfache Genauigkeit); `double` und 64-Bit-Division in Software |
+| Processor | RP2350A, 2 × Arm Cortex-M33, 150 MHz (firmware only with ARM, not RISC-V) |
+| Arithmetic | hardware divide instruction, FPU for `float` (single precision); `double` and 64-bit division in software |
 | RAM | 520 KB SRAM |
-| Flash | 4 MB QSPI; aufgeteilt in 2 MB Programm und 2 MB Dateisystem (Sitzungen, Einstellungen) |
-| WLAN | Infineon CYW43439, nur 2,4 GHz (wie Pico W) |
-| GPIO | 3,3-V-Logik, Treiberstärke Standard 4 mA, einstellbar bis 12 mA |
-| Watchdog | max. ca. 16,7 s (Firmware: 8 s) |
-| Pinbelegung | gleich wie Pico W (GP23/24/25/29 intern für den WLAN-Chip) |
+| Flash | 4 MB QSPI; split into 2 MB program and 2 MB file system (sessions, settings) |
+| WLAN | Infineon CYW43439, 2.4 GHz only (same as Pico W) |
+| GPIO | 3.3 V logic, default drive strength 4 mA, adjustable up to 12 mA |
+| Watchdog | max. approx. 16.7 s (firmware: 8 s) |
+| Pinout | same as Pico W (GP23/24/25/29 used internally for the WLAN chip) |
 
-Folgen für die Firmware:
+Consequences for the firmware:
 
-- **Erratum RP2350-E9 (Stepping A2):** Ein GPIO-Eingang mit eingeschaltetem internem Pull-down kann nach einem
-  HIGH-Pegel bei etwa 2 V hängen bleiben (Leckstrom des Eingangs ist größer als der Pull-down-Strom). Abhilfe laut
-  Datenblatt: externer Pull-down ≤ 8,2 kΩ oder den Eingang nicht mit Pull-down betreiben. Die Firmware benutzt
-  daher keine internen Pull-downs: die Encoder-Eingänge (`enc`, GP10/GP11) ziehen über den 20-kΩ-Widerstand des
-  Teilers nach GND (zusammen mit dem 10-kΩ-Widerstand an einem LOW treibenden Encoder ≈ 6,7 kΩ). Taster und ALM
-  benutzen Pull-ups (nicht betroffen), DRDY und MISO werden vom ADS1256 getrieben. Das Stepping zeigt `i`
-  („Prozessor: RP2350 A2“); ob neuere Steppings betroffen sind, steht in der Errata-Liste des Datenblatts.
-- Code, der aus Interrupts läuft, muss im RAM liegen. `gpio_get()` verzweigt auf dem RP2350 (48 GPIOs) und wird
-  nicht mehr eingebettet; im DRDY-Interrupt wird der Pin deshalb direkt aus `sio_hw->gpio_in` gelesen.
-  `tools/ram_pruefen.py` prüft das nach jedem Übersetzen (auch in der CI).
-- Taktteiler: PWM-Takt 150 MHz / 150 = 1 MHz (ganzzahlig), SPI-Takt für den ADS1256 1,875 MHz (≤ 1,92 MHz).
+- **Erratum RP2350-E9 (stepping A2):** a GPIO input with the internal pull-down enabled can get stuck at about 2 V
+  after a HIGH level (the input's leakage current is larger than the pull-down current). Fix according to the
+  datasheet: an external pull-down ≤ 8.2 kΩ, or don't use the input with a pull-down. The firmware therefore uses no
+  internal pull-downs: the encoder inputs (`enc`, GP10/GP11) are pulled to GND by the divider's 20 kΩ resistor
+  (together with the 10 kΩ resistor on an encoder driving LOW ≈ 6.7 kΩ). Push-buttons and ALM use pull-ups (not
+  affected), DRDY and MISO are driven by the ADS1256. `i` shows the stepping ("Prozessor: RP2350 A2"); whether newer
+  steppings are affected is listed in the datasheet's errata.
+- Code that runs from interrupts must be in RAM. On the RP2350 (48 GPIOs) `gpio_get()` branches and is no longer
+  inlined; the DRDY interrupt therefore reads the pin directly from `sio_hw->gpio_in`. `tools/ram_pruefen.py` checks
+  this after every build (also in CI).
+- Clock dividers: PWM clock 150 MHz / 150 = 1 MHz (integer), SPI clock for the ADS1256 1.875 MHz (≤ 1.92 MHz).
 
-## Wägezelle
+## Load cell
 
-Vollbrücke 350 Ω, legierter Stahl. Angaben laut Datenblatt des Händlers (Baureihe, „Messbereich 0–2 T“ steht dort für
-die ganze Baureihe; verbaut ist die **50-kg-Variante**, `NENNLAST_G = 50000` in `src/konfig.h`).
+350 Ω full bridge, alloy steel. Values according to the dealer's datasheet (product series; "measuring range 0–2 t"
+there applies to the whole series; the installed one is the **50 kg variant**, `NENNLAST_G = 50000` in `src/konfig.h`).
 
-| Parameter | Wert |
+| Parameter | Value |
 |---|---|
-| Messbereich (Baureihe) | 0–2 t, verbaut: 50 kg |
-| Ausgangsempfindlichkeit (Kennwert) | 1,0–2,0 ± 0,05 mV/V |
-| Nullpunkt (Ausgang ohne Last) | ± 1 % F.S. |
-| Nichtlinearität | 0,5 % F.S. |
-| Hysterese | 0,3 % F.S. |
-| Wiederholbarkeit | 0,3 % F.S. |
-| Kriechen (30 min) | 0,1 % F.S. |
-| Temperatureinfluss auf Ausgang (Spanne) | 0,1 % F.S. / 10 °C |
-| Temperatureinfluss auf Nullpunkt | 0,1 % F.S. / 10 °C |
-| Antwortfrequenz | 10 kHz |
-| Material | legierter Stahl |
-| Impedanz | 350 Ω |
-| Isolationswiderstand | ≥ 5000 MΩ / 100 V DC |
-| Speisespannung | 5–10 V (im Datenblatt fälschlich „Betriebstemperaturbereich“) |
-| Betriebstemperatur | −20 … 80 °C |
-| Sichere Überlast | 120 % F.S. |
-| Maximale (Bruch-)Überlast | 150 % F.S. |
-| Kabel | Ø 3 mm, 2 m |
-| Zugfestigkeit des Kabels | 10 kg |
+| Measuring range (series) | 0–2 t, installed: 50 kg |
+| Output sensitivity (rated output) | 1.0–2.0 ± 0.05 mV/V |
+| Zero balance (output without load) | ± 1 % F.S. |
+| Non-linearity | 0.5 % F.S. |
+| Hysteresis | 0.3 % F.S. |
+| Repeatability | 0.3 % F.S. |
+| Creep (30 min) | 0.1 % F.S. |
+| Temperature effect on output (span) | 0.1 % F.S. / 10 °C |
+| Temperature effect on zero | 0.1 % F.S. / 10 °C |
+| Response frequency | 10 kHz |
+| Material | alloy steel |
+| Impedance | 350 Ω |
+| Insulation resistance | ≥ 5000 MΩ / 100 V DC |
+| Excitation voltage | 5–10 V (mislabelled as "operating temperature range" in the datasheet) |
+| Operating temperature | −20 … 80 °C |
+| Safe overload | 120 % F.S. |
+| Maximum (ultimate) overload | 150 % F.S. |
+| Cable | Ø 3 mm, 2 m |
+| Cable tensile strength | 10 kg |
 
-Adernfarben: Rot = +Speisung, Schwarz = GND, Grün = Signal + (AIN0), Weiß = Signal − (AIN1).
+Wire colours: red = +excitation, black = GND, green = signal + (AIN0), white = signal − (AIN1).
 
-### Was daraus für diesen Aufbau folgt (50 kg, 5,00 V Speisung)
+### What this means for this setup (50 kg, 5.00 V excitation)
 
-| Größe | Wert bei 50 kg F.S. |
+| Quantity | Value at 50 kg F.S. |
 |---|---|
-| Signal bei Nennlast | 5–10 mV (1,0–2,0 mV/V × 5 V), typisch ~7,5 mV → Startfaktor `STANDARD_FAKTOR` ≈ 16,1 Counts/g |
-| Nullpunkt ohne Last | bis ± 500 g bzw. ± 50–100 µV → wird per Tara entfernt, weit innerhalb ± 78 mV (PGA 64) |
-| Nichtlinearität | ± 250 g – mit einem Faktor (Einpunkt-Kalibrierung) nicht korrigierbar; Kalibriergewicht nahe am Arbeitsbereich wählen |
-| Hysterese / Wiederholbarkeit | je ± 150 g – Untergrenze für die Aussagekraft einzelner Pressungen, unabhängig vom ADC-Rauschen |
-| Kriechen | ± 50 g in 30 min unter konstanter Last |
-| Temperatur | ± 50 g / 10 °C auf Nullpunkt und Spanne – nach Temperaturwechsel neu tarieren |
-| Sichere Überlast | 60 kg = `ALARMGRENZE_G` (120 %) |
-| Bruchlast | 75 kg (150 %) – mechanische Grenze, die Motorkraft muss sicher darunter bleiben |
+| Signal at rated load | 5–10 mV (1.0–2.0 mV/V × 5 V), typically ~7.5 mV → start factor `STANDARD_FAKTOR` ≈ 16.1 counts/g |
+| Zero point without load | up to ± 500 g or ± 50–100 µV → removed by tare, well within ± 78 mV (PGA 64) |
+| Non-linearity | ± 250 g – cannot be corrected with a single factor (one-point calibration); choose a calibration weight close to the working range |
+| Hysteresis / repeatability | ± 150 g each – lower limit for the significance of individual presses, independent of the ADC noise |
+| Creep | ± 50 g in 30 min under constant load |
+| Temperature | ± 50 g / 10 °C on zero and span – tare again after a temperature change |
+| Safe overload | 60 kg = `ALARMGRENZE_G` (120 %) |
+| Ultimate load | 75 kg (150 %) – mechanical limit, the motor force must stay safely below it |
 
-Hinweise:
+Notes:
 
-- Die Datenblattgenauigkeit (0,3–0,5 % F.S.) ist deutlich gröber als die ADC-Auflösung (≈ 0,06 g/Count).
-  Rauschwerte im Bereich weniger Gramm sind erreichbar, absolute Kraftwerte sind aber nur auf ca. ± 0,5 % F.S.
-  genau – Kraftgrenzen und Statistiken entsprechend bewerten.
-- Speisung 5 V liegt am unteren Ende des zulässigen Bereichs (5–10 V); höhere Speisung gäbe mehr Signal, ist aber
-  durch den LT3042-Aufbau und den ADS1256-Eingangsbereich (5-V-Versorgung, Puffer an) festgelegt.
-- Die Antwortfrequenz (10 kHz) begrenzt die Messdynamik nicht: Die Datenrate des ADS1256 bei den verwendeten
-  Raten liegt im selben Bereich bzw. darunter, die mechanische Anordnung (Werkzeug, Spindel) ist langsamer.
-- Kabel nicht als Zugentlastung belasten (max. 10 kg).
+- The datasheet accuracy (0.3–0.5 % F.S.) is much coarser than the ADC resolution (≈ 0.06 g/count).
+  Noise values of a few grams are achievable, but absolute force values are only accurate to about ± 0.5 % F.S.
+  – judge force limits and statistics accordingly.
+- 5 V excitation is at the lower end of the permitted range (5–10 V); a higher excitation would give more signal, but
+  is fixed by the LT3042 design and the ADS1256 input range (5 V supply, buffer on).
+- The response frequency (10 kHz) does not limit the measurement dynamics: the ADS1256 data rate at the rates used
+  is in the same range or below, and the mechanical arrangement (tool, spindle) is slower.
+- Do not use the cable as strain relief (max. 10 kg).
 
-## Antrieb: Treiber HB808C (Nema 23, Closed Loop)
+## Drive: HB808C driver (Nema 23, closed loop)
 
-Angaben laut Händlerbeschreibung.
+Values according to the dealer's description.
 
-| Parameter | Wert |
+| Parameter | Value |
 |---|---|
-| Typ | DSP-Schrittmotortreiber mit geschlossenem Regelkreis (Encoder-Rückführung) |
-| Max. Spitzenstrom | 13 A |
-| Impulsantwortfrequenz | 200 kHz (max. Schrittfrequenz an PUL) |
-| Mikroschritt | 200–25 600 Impulse/Umdrehung (ppr) |
-| Eingangsspannung | 24–80 V DC |
-| Schutzfunktionen | Überspannung, Überstrom, Verfolgungsfehler (Positionsabweichung), Überlast → Alarmausgang ALM |
-| Signaleingang | PUL/DIR oder CW/CCW (umschaltbar), differenziell |
-| Signalpegel | 4,5–28 V, kein Vorwiderstand nötig – 3,3 V vom Pico reichen **nicht**, daher Pegelwandler (siehe `README.md`) |
+| Type | DSP stepper motor driver with closed control loop (encoder feedback) |
+| Max. peak current | 13 A |
+| Pulse response frequency | 200 kHz (max. step frequency at PUL) |
+| Microstepping | 200–25 600 pulses/revolution (ppr) |
+| Input voltage | 24–80 V DC |
+| Protection functions | overvoltage, overcurrent, tracking error (position deviation), overload → alarm output ALM |
+| Signal input | PUL/DIR or CW/CCW (switchable), differential |
+| Signal level | 4.5–28 V, no series resistor needed – 3.3 V from the Pico is **not** enough, hence a level shifter (see `README.en.md`) |
 
-Folgen für die Firmware:
+Consequences for the firmware:
 
-- Beim MOSFET-Pegelwandler fließt der Strom der Optokoppler-LED (ca. 7–16 mA, bei 5 V eher unten) durch den MOSFET
-  in den Pico-Pin. Die Firmware stellt GP2/GP3/GP4 deshalb in `antrieb::init()` auf 12 mA Treiberstärke
-  (Standard des RP2350: 4 mA).
-- `schritteProMm` (`mp spmm`) = am Treiber eingestellte ppr / Spindelsteigung, z. B. 1600 ppr / 5 mm = 320 Schritte/mm
-  (eingestellt sind 4000 ppr → 800 Schritte/mm, siehe unten).
-- Schrittfrequenz = Geschwindigkeit × `schritteProMm`; muss unter 200 kHz bleiben (bei 320 Schritte/mm und
+- With the MOSFET level shifter the current of the optocoupler LED (approx. 7–16 mA, at 5 V rather at the low end)
+  flows through the MOSFET into the Pico pin. The firmware therefore sets GP2/GP3/GP4 to 12 mA drive strength in
+  `antrieb::init()` (RP2350 default: 4 mA).
+- `schritteProMm` (`mp spmm`) = ppr set on the driver / spindle pitch, e.g. 1600 ppr / 5 mm = 320 steps/mm
+  (set: 4000 ppr → 800 steps/mm, see below).
+- Step frequency = speed × `schritteProMm`; must stay below 200 kHz (at 320 steps/mm and
   100 mm/s: 32 kHz).
-- Bei Verfolgungsfehler/Überlast (z. B. Werkzeug blockiert, Kraft zu groß) geht der Treiber auf Alarm und der Motor
-  wird stromlos → ALM an GP5 auswerten (`mp alm`), danach ist die Position nicht mehr gesichert (neu kalibrieren).
-- Das Datenblatt nennt kein Drehmoment des Motors; die Presskraft wird deshalb nur über die Wägezelle begrenzt.
+- On a tracking error/overload (e.g. tool blocked, force too high) the driver goes into alarm and the motor
+  is de-energised → evaluate ALM on GP5 (`mp alm`); afterwards the position is no longer reliable (recalibrate).
+- The datasheet gives no motor torque; the press force is therefore only limited via the load cell.
 
-### Anschluss und Einstellung (am Aufbau geprüft)
+### Connection and settings (verified on the setup)
 
-**Encoder-Kabel des Motors** an der 6-poligen Encoder-Klemme des HB808C. Die Farben weichen von den üblichen Tabellen
-ab (dort ist z. B. Orange bzw. Weiß = GND) – bei diesem Motor ist **Schwarz = GND**:
+**Motor encoder cable** on the HB808C's 6-pin encoder terminal. The colours differ from the usual tables (where e.g.
+orange or white = GND) – on this motor **black = GND**:
 
-| Klemme | Signal | Ader |
+| Terminal | Signal | Wire |
 |---|---|---|
-| 1 | EB+ | gelb |
+| 1 | EB+ | yellow |
 | 2 | EB− | orange |
-| 3 | EA+ | grün |
-| 4 | EA− | blau |
-| 5 | VCC (+5 V vom Treiber) | rot |
-| 6 | EGND | schwarz |
+| 3 | EA+ | green |
+| 4 | EA− | blue |
+| 5 | VCC (+5 V from the driver) | red |
+| 6 | EGND | black |
 
-Fehlerbild bei falschem GND/vertauschten Paaren: Der Motor hält im Stillstand und federt zurück, brummt aber laut,
-sobald er fahren soll, und der Treiber geht auf Schleppfehler (rote LED). Prüfen lässt sich die Belegung ohne Strom
-mit der Diodenprüfung (rote Spitze auf GND → jede Signalader ca. 0,6 V, umgekehrt OL) und mit Strom an den Pegeln
-(LOW < 0,5 V, HIGH ca. 4–5 V, die beiden Adern eines Paars immer entgegengesetzt). Der Prüfbefehl `enc` und der
-Sketch `tools/motortest/` zählen den Encoder zusätzlich am Pico mit.
+Symptom of a wrong GND/swapped pairs: the motor holds at standstill and springs back, but hums loudly as soon as it
+should move, and the driver trips on a tracking error (red LED). The assignment can be checked without power using
+the diode test (red probe on GND → every signal wire approx. 0.6 V, reverse OL) and with power on the levels (LOW
+< 0.5 V, HIGH approx. 4–5 V, the two wires of a pair always opposite). The test command `enc` and the sketch
+`tools/motortest/` additionally count the encoder on the Pico.
 
-**DIP-Schalter** (Handbuch: SW1–4 Mikroschritt, SW5 Drehrichtung, SW6 Regelmodus, SW7/8 Motortyp; die Tabelle des
-Händlers beschriftet die Mikroschritt-Spalten fälschlich mit SW5–SW8): SW1–4 = ON OFF ON OFF → **4000 Impulse/U**,
-also `mp spmm 800` bei 5 mm Steigung; SW5 OFF (CCW), SW6 OFF (FOC), SW7/8 = OFF/ON (57er-Closed-Loop-Motor).
+**DIP switches** (manual: SW1–4 microstepping, SW5 direction, SW6 control mode, SW7/8 motor type; the dealer's table
+wrongly labels the microstep columns SW5–SW8): SW1–4 = ON OFF ON OFF → **4000 pulses/rev**, i.e. `mp spmm 800` at
+5 mm pitch; SW5 OFF (CCW), SW6 OFF (FOC), SW7/8 = OFF/ON (57 mm closed-loop motor).
 
-**Fehlercodes** der roten LED (blinkt im 5-s-Zyklus; Rücksetzen nur durch Aus-/Einschalten): 1× Überstrom,
-2× Überspannung (> 90 V), 5× Schleppfehler außerhalb der Toleranz. Unterspannungsabschaltung unter 15 V.
+**Fault codes** of the red LED (blinks in a 5 s cycle; reset only by power cycling): 1× overcurrent,
+2× overvoltage (> 90 V), 5× tracking error out of tolerance. Undervoltage shutdown below 15 V.
 
-**Steuereingänge:** gemeinsame Anode (PUL+/DIR+/ENA+ an 5 V, Pegelwandler zieht PUL−/DIR−/ENA− nach GND) mit
-`mp inv 1`; ENA offen = freigegeben. Impuls ≥ 1,5 µs, DIR ≥ 1 µs vor der Flanke (Firmware: 5 µs bzw. 20 µs).
-Eingangsstrom 6–16 mA. Versorgung 24–80 V, empfohlen 36/48 V.
+**Control inputs:** common anode (PUL+/DIR+/ENA+ at 5 V, the level shifter pulls PUL−/DIR−/ENA− to GND) with
+`mp inv 1`; ENA open = enabled. Pulse ≥ 1.5 µs, DIR ≥ 1 µs before the edge (firmware: 5 µs and 20 µs).
+Input current 6–16 mA. Supply 24–80 V, recommended 36/48 V.
 
-Im selben Angebot gibt es eine Open-Loop-Variante mit Treiber **DM556** (20–50 V DC, 400–25 600 Schritte/U) – sie ist
-**nicht** verbaut.
+The same offer includes an open-loop variant with a **DM556** driver (20–50 V DC, 400–25 600 steps/rev) – it is
+**not** installed.
 
-## Linearmodul mit Kugelumlaufspindel
+## Linear module with ball screw
 
-Angaben laut Händlerbeschreibung (Modell GGP5080, Baureihe mit Nema-17/23-Halterung).
+Values according to the dealer's description (model GGP5080, series with Nema 17/23 mount).
 
-| Parameter | Wert |
+| Parameter | Value |
 |---|---|
-| Spindel | SFU1605 (Ø 16 mm, Steigung 5 mm); Baureihe auch mit SFU1204 / SFU1610 – **verbaute Variante prüfen** (Annahme: SFU1605) |
-| Genauigkeitsklasse | C7 |
-| Wiederholgenauigkeit | 0,02–0,05 mm |
-| Wirkhub | 50–300 mm wählbar (Firmware: `hubMm` ≤ 45 mm) |
-| Gesamtlänge | Wirkhub + 120 mm |
-| Schlitten | 50 × 80 mm |
-| Führung | 2 × Rundstange Ø 12 mm |
-| Max. Last horizontal | 40 kg |
-| Max. Last vertikal | 20 kg |
-| Max. Geschwindigkeit | 100 mm/s |
-| Material | Aluminium („Flugzeugaluminium“) |
+| Spindle | SFU1605 (Ø 16 mm, pitch 5 mm); the series also comes with SFU1204 / SFU1610 – **check the installed variant** (assumption: SFU1605) |
+| Accuracy class | C7 |
+| Repeatability | 0.02–0.05 mm |
+| Effective stroke | 50–300 mm selectable (firmware: `hubMm` ≤ 45 mm) |
+| Total length | effective stroke + 120 mm |
+| Carriage | 50 × 80 mm |
+| Guide | 2 × round rod Ø 12 mm |
+| Max. load horizontal | 40 kg |
+| Max. load vertical | 20 kg |
+| Max. speed | 100 mm/s |
+| Material | aluminium ("aircraft aluminium") |
 
-Folgen für diesen Aufbau:
+Consequences for this setup:
 
-- **Kraftbegrenzung:** Das Modul ist vertikal nur für 20 kg Nutzlast angegeben, die Wägezelle und die Firmware
-  erlauben bis 50 kg (`NENNLAST_G`, `maxKraftG`). Die Angabe bezieht sich auf die bewegte Last (Führung/Lager); die
-  Spindel selbst (SFU1605, dyn. Tragzahl im kN-Bereich) hält deutlich mehr, aber Führung, Halterung und
-  Motorkupplung sind die Schwachstellen. Bei Pressungen über ~20 kg Verformung und Spiel beobachten; `mp fmax`
-  nicht unnötig hoch setzen.
-- **Weg-Auflösung:** Bei 5 mm Steigung und 1600 ppr ist ein Schritt 3,1 µm, weit feiner als die
-  Wiederholgenauigkeit (20–50 µm) – Wegangaben in den Presskurven sind auf etwa ± 0,05 mm genau, dazu kommt die
-  elastische Verformung von Rahmen und Wägezelle unter Last.
-- **Geschwindigkeit:** Eilgang (`vanfahrt`, `vrueck`, `vfahrt`) und `vpress` höchstens 100 mm/s.
-- Kugelgewindespindeln sind nicht selbsthemmend: Ohne Motorstrom (ENA aus, Not-Aus, Treiberalarm) kann der
-  Schlitten bei vertikalem Einbau durch Eigengewicht oder Restkraft nach unten laufen.
+- **Force limit:** Vertically the module is only specified for a 20 kg payload, the load cell and the firmware
+  allow up to 50 kg (`NENNLAST_G`, `maxKraftG`). The specification refers to the moving load (guide/bearings); the
+  spindle itself (SFU1605, dynamic load rating in the kN range) holds considerably more, but guide, mount and
+  motor coupling are the weak points. For presses above ~20 kg watch for deformation and play; do not set `mp fmax`
+  unnecessarily high.
+- **Path resolution:** At 5 mm pitch and 1600 ppr one step is 3.1 µm, much finer than the
+  repeatability (20–50 µm) – path values in the press curves are accurate to about ± 0.05 mm, plus the
+  elastic deformation of frame and load cell under load.
+- **Speed:** rapid traverse (`vanfahrt`, `vrueck`, `vfahrt`) and `vpress` at most 100 mm/s.
+- Ball screws are not self-locking: without motor current (ENA off, emergency stop, driver alarm) the
+  carriage can run down under its own weight or residual force when mounted vertically.

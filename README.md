@@ -1,557 +1,561 @@
 # OpenSmartPress
 
-[English](README.en.md) · **Deutsch**
+**English** · [Deutsch](README.md)
 
-Präzise Kraft- und Gewichtsmessung mit einer 50-kg-Wägezelle, einem 24-Bit-ADC **ADS1256** und einem
-**Raspberry Pi Pico 2 W**. Die Messwerte erscheinen live im Browser über WLAN und über USB auf dem PC.
-Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umschalten.
+Precise force and weight measurement with a 50 kg load cell, a 24-bit **ADS1256** ADC and a
+**Raspberry Pi Pico 2 W**. Readings appear live in the browser over WLAN and on the PC over USB.
+Data rates from 2.5 to 30 000 samples per second can be switched during operation.
 
-> Die Firmware läuft nur auf dem **Raspberry Pi Pico 2 W (RP2350)**.
+> The firmware only runs on the **Raspberry Pi Pico 2 W (RP2350)**.
 
-> Status: Testaufbau. Firmware und Weboberfläche laufen, Einstellungen und Grenzwerte sind auf den
-> unten beschriebenen Aufbau zugeschnitten.
+> Status: test setup. Firmware and web interface work; settings and limits are tailored to the setup
+> described below.
 
-**Video:** OpenSmartPress im Einsatz (Klick auf das Bild öffnet YouTube)
+**Video:** OpenSmartPress in action (click the image to open YouTube)
 
-[![OpenSmartPress auf YouTube](https://img.youtube.com/vi/wHO0QPex5B8/hqdefault.jpg)](https://www.youtube.com/watch?v=wHO0QPex5B8)
+[![OpenSmartPress on YouTube](https://img.youtube.com/vi/wHO0QPex5B8/hqdefault.jpg)](https://www.youtube.com/watch?v=wHO0QPex5B8)
 
-## Funktionen
+## Features
 
-- **Dauerbetrieb des ADS1256** (RDATAC) mit DRDY-Interrupt auf einem eigenen Prozessorkern, SPI mit 1,9 MHz,
-  Ringpuffer für 4096 Messwerte. Verlorene Werte werden gezählt und angezeigt.
-- **Weboberfläche** direkt vom Pico: Gewichtsanzeige, Live-Diagramm Zeit/Gewicht mit Min/Max-Band,
-  Live-Statistik, Protokoll und Befehlszeile, auf **Deutsch oder Englisch** (Umschalter DE/EN). Erklärungen und
-  Einstelltipps stehen in [help.md](help.md) (englisch: [help.en.md](help.en.md)).
-- **Glättung** als gleitender Mittelwert über eine frei wählbare Zeit (0–60 s), unabhängig von der Datenrate.
-- **Tara und Kalibrierung** mit Plausibilitätsprüfung (Empfindlichkeit in mV/V, Unsicherheit des Faktors).
-- **Rauschanalyse**: Standardabweichung in Counts, µV und Gramm, effektive und rauschfreie Auflösung,
-  Streuung nach Mittelung auf 10 SPS. Mit `nv` werden mehrere Datenraten automatisch verglichen.
-- **Überwachung**: Warnung ab 100 % Nennlast, Alarm ab 120 % (LED), Erkennung eines übersteuerten ADC.
-  Ein Sensorfehler (Messwert am Anschlag oder eingefroren) stoppt und sperrt jede Abwärtsfahrt.
-- **PC-Programm** `tools/waegezelle_plot.py` für die Aufzeichnung jedes einzelnen Messwerts über USB.
-- Einstellungen (Tara, Faktor, Glättung, Datenrate, Antrieb) bleiben im Flash gespeichert, stromausfallsicher
-  in der Datei `/einst.bin` (LittleFS).
+- **Continuous ADS1256 operation** (RDATAC) with a DRDY interrupt on a dedicated processor core, SPI at 1.9 MHz,
+  ring buffer for 4096 samples. Lost samples are counted and displayed.
+- **Web interface** served directly by the Pico: weight display, live time/weight chart with min/max band,
+  live statistics, log and command line, in **German or English** (switch DE/EN). Explanations and tuning tips are
+  in [help.en.md](help.en.md).
+- **Smoothing** as a moving average over a freely selectable time (0–60 s), independent of the data rate.
+- **Tare and calibration** with plausibility check (sensitivity in mV/V, uncertainty of the factor).
+- **Noise analysis**: standard deviation in counts, µV and grams, effective and noise-free resolution,
+  scatter after averaging to 10 SPS. `nv` compares several data rates automatically.
+- **Monitoring**: warning from 100 % rated load, alarm from 120 % (LED), detection of a clipped ADC.
+  A sensor fault (reading at the limit or frozen) stops and blocks every downward move.
+- **PC program** `tools/waegezelle_plot.py` for recording every single sample over USB.
+- Settings (tare, factor, smoothing, data rate, drive) are stored in flash, safe against power loss,
+  in the file `/einst.bin` (LittleFS).
 
 ## Hardware
 
-| Teil | Typ / Wert |
+| Part | Type / value |
 |---|---|
-| Mikrocontroller | Raspberry Pi Pico 2 W bzw. 2 WH (RP2350, ARM-Kerne, 4 MB Flash) |
-| ADC | ADS1256-Modul, 7,68-MHz-Quarz, Referenz ADR03 (2,5 V), 5 V Versorgung, 3,3-V-Logik |
-| Wägezelle | 50 kg, Flachmembran, 350-Ω-Vollbrücke, 1,0–2,0 mV/V |
-| Brückenspeisung | 5,00 V aus einem LT3042 (rauscharmer Linearregler) |
+| Microcontroller | Raspberry Pi Pico 2 W or 2 WH (RP2350, ARM cores, 4 MB flash) |
+| ADC | ADS1256 module, 7.68 MHz crystal, ADR03 reference (2.5 V), 5 V supply, 3.3 V logic |
+| Load cell | 50 kg, flat diaphragm, 350 Ω full bridge, 1.0–2.0 mV/V |
+| Bridge excitation | 5.00 V from an LT3042 (low-noise linear regulator) |
 
-Datenblattwerte der Teile und was sie für diesen Aufbau bedeuten: [docs/hardware.md](docs/hardware.md).
+Datasheet values of the parts and what they mean for this setup: [docs/hardware.en.md](docs/hardware.en.md).
 
-### Verdrahtung
+### Wiring
 
-Plan als Grafik: [docs/Verdrahtung_PicoWH_ADS1256.svg](docs/Verdrahtung_PicoWH_ADS1256.svg)
+Diagram: [docs/Verdrahtung_PicoWH_ADS1256.svg](docs/Verdrahtung_PicoWH_ADS1256.svg)
 
-| Pico | ADS1256 | Funktion |
+| Pico | ADS1256 | Function |
 |---|---|---|
-| GP18 | SCLK | SPI0 Takt |
+| GP18 | SCLK | SPI0 clock |
 | GP19 | DIN | SPI0 TX |
 | GP16 | DOUT | SPI0 RX |
-| GP17 | CS | Chip Select (als GPIO) |
-| GP20 | DRDY | Daten bereit |
-| GP21 | PDWN | Power-Down (optional) |
-| VBUS / GND | 5V / GND | Versorgung |
+| GP17 | CS | chip select (as GPIO) |
+| GP20 | DRDY | data ready |
+| GP21 | PDWN | power-down (optional) |
+| VBUS / GND | 5V / GND | supply |
 
-| Wägezelle | Anschluss |
+| Load cell | Connection |
 |---|---|
-| Rot | +5,00 V (LT3042) |
-| Schwarz | GND |
-| Grün | AIN0 |
-| Weiß | AIN1 |
+| Red | +5.00 V (LT3042) |
+| Black | GND |
+| Green | AIN0 |
+| White | AIN1 |
 
-Messung differenziell AIN0–AIN1, Eingangspuffer an, PGA 64: Messbereich ±78,125 mV, 1 Count = 9,313 nV.
+Differential measurement AIN0–AIN1, input buffer on, PGA 64: range ±78.125 mV, 1 count = 9.313 nV.
 
-### Antrieb
+### Drive
 
-Nema-23-Closed-Loop-Schrittmotor mit Treiber **HB808C** (PUL/DIR, 24–80 V, Signaleingänge 4,5–28 V), Hub 45 mm,
-„ab“ = Rechtslauf.
+Nema 23 closed-loop stepper motor with **HB808C** driver (PUL/DIR, 24–80 V, signal inputs 4.5–28 V), stroke 45 mm,
+"down" (`ab`) = clockwise.
 
-| Pico | Anschluss | Hinweis |
+| Pico | Connection | Note |
 |---|---|---|
-| GP2 | PUL | über 5-V-Pegelwandler (z. B. 74AHCT125) oder Transistor, 3,3 V reichen nicht |
-| GP3 | DIR | wie PUL |
-| GP4 | ENA | empfohlen (`mp ena`), über den Not-Aus-Kreis führen |
-| GP5 | ALM | optional, Alarmausgang des Treibers (`mp alm`) |
-| GP6 | START-Taster gegen GND | startet eine Pressung (wenn alles bereit ist) |
-| GP7 | STOPP-Taster gegen GND | hält sofort an (Software, kein Not-Aus) |
-| GP10 / GP11 | Encoder EA+ / EB+ (nur Prüfbefehl `enc`) | je über Spannungsteiler 10 kΩ / 20 kΩ nach GND (5 V → 3,3 V), GND an EGND; nach dem Test wieder abklemmen |
+| GP2 | PUL | via a 5 V level shifter (e.g. 74AHCT125) or transistor, 3.3 V is not enough |
+| GP3 | DIR | like PUL |
+| GP4 | ENA | recommended (`mp ena`), route through the emergency stop circuit |
+| GP5 | ALM | optional, alarm output of the driver (`mp alm`) |
+| GP6 | START push-button to GND | starts a press (when everything is ready) |
+| GP7 | STOP push-button to GND | stops immediately (software, not an emergency stop) |
+| GP10 / GP11 | encoder EA+ / EB+ (test command `enc` only) | each via a 10 kΩ / 20 kΩ voltage divider to GND (5 V → 3.3 V), GND to EGND; disconnect after the test |
 
-Ein Nema 23 an einer Spindel kann ein Vielfaches der 50 kg Nennlast drücken. Die Kraftgrenze im Pico ist schnell,
-ersetzt aber keinen **Not-Aus** und keinen mechanischen Anschlag.
+A Nema 23 on a spindle can push many times the 50 kg rated load. The force limit in the Pico is fast, but it does
+not replace an **emergency stop** or a mechanical end stop.
 
-**Not-Aus (Pflicht für den Betrieb):** Der STOPP-Taster an GP7 wird von der Firmware abgefragt. Hängt die Firmware
-oder ist Kern 1 gerade mit dem ADC beschäftigt (Selbstkalibrierung, bis ca. 3 s), wirkt er nicht. Ein Not-Aus muss
-deshalb **fest verdrahtet** und unabhängig vom Pico sein (EN ISO 13850, Auslegung nach EN ISO 13849-1):
+**Emergency stop (mandatory for operation):** The STOP push-button on GP7 is polled by the firmware. If the firmware
+hangs, or core 1 is busy with the ADC (self-calibration, up to about 3 s), it has no effect. An emergency stop must
+therefore be **hard-wired** and independent of the Pico (EN ISO 13850, design according to EN ISO 13849-1):
 
-- Not-Aus-Taster (rastend, Öffner, zwangsöffnend) in Reihe mit der Spule eines Sicherheitsrelais bzw. Schützes.
-- Das Schütz trennt die Versorgung des HB808C (24–80 V). Zusätzlich ENA über einen zweiten Öffnerkontakt führen,
-  damit der Treiber auch bei klebendem Schütz gesperrt ist; in der Firmware dann `mp ena 1` bzw. `2`.
-- Nach dem Entriegeln darf der Motor nicht von selbst anlaufen: Das Schütz zieht erst über einen separaten
-  Freigabe-Taster wieder an (Selbsthaltung). Danach Hub neu kalibrieren, die Position ist unbekannt.
-- Ohne ENA erinnert die Firmware bei der ersten Fahrt nach dem Einschalten daran.
+- Emergency stop button (latching, normally closed, positive opening) in series with the coil of a safety relay or
+  contactor.
+- The contactor disconnects the supply of the HB808C (24–80 V). Additionally route ENA through a second normally closed
+  contact so that the driver is disabled even if the contactor welds; then set `mp ena 1` or `2` in the firmware.
+- After unlatching, the motor must not start by itself: the contactor only picks up again via a separate
+  enable button (self-holding). Then recalibrate the stroke, the position is unknown.
+- Without ENA, the firmware reminds you of this on the first move after power-up.
 
-**Für wenig Rauschen:** ADS1256-Modul ebenfalls aus dem LT3042 versorgen, Sternmasse am AGND des ADS1256,
-Signalleitungen Grün/Weiß verdrillen und vom Pico fernhalten. Den Einfluss des WLAN-Funks kannst du mit
-`wlan aus` / `wlan an` und einem Rauschvergleich messen.
+**For low noise:** supply the ADS1256 module from the LT3042 as well, star ground at the ADS1256's AGND,
+twist the green/white signal wires and keep them away from the Pico. You can measure the influence of the WLAN radio
+with `wlan aus` / `wlan an` and a noise comparison.
 
-## Software einrichten
+## Software setup
 
-1. **Arduino IDE** installieren und den Core **„Raspberry Pi Pico/RP2040/RP2350“ von Earle Philhower**
-   über den Boardverwalter hinzufügen (entwickelt mit Version 6.3.2). Weitere Bibliotheken sind nicht nötig.
-2. Repository klonen. Der Ordner muss `Waegezelle_Test` heißen, damit die Arduino IDE
-   den Sketch öffnet.
+1. Install the **Arduino IDE** and add the core **"Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower**
+   via the boards manager (developed with version 6.3.2). No other libraries are needed.
+2. Clone the repository. The folder must be named `Waegezelle_Test` so that the
+   Arduino IDE opens the sketch.
    ```
    git clone https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
    ```
-3. *Optional (Entwicklung):* `wlan_zugang.beispiel.h` nach **`wlan_zugang.h`** kopieren und SSID und Passwort
-   eintragen (nur 2,4-GHz-Netze). Diese Datei wird nicht ins Repository übernommen; sie gilt nur, solange keine
-   Zugangsdaten über die Seite `/wlan` gespeichert sind. Ohne sie startet die Waage im Einrichtungs-Hotspot
-   (siehe [WLAN einrichten](#wlan-einrichten)).
-4. `Waegezelle_Test.ino` öffnen, Board **„Raspberry Pi Pico 2W“**, unter *Werkzeuge → CPU Architecture*
-   **„ARM“** und unter *Werkzeuge → Flash Size* **„4MB (Sketch: 2MB, FS: 2MB)“** wählen, dann hochladen
-   (ein anderes Board oder RISC-V bricht das Übersetzen mit einer Meldung ab). Im Dateisystem liegen die
-   Sitzungen. Mit arduino-cli:
+3. *Optional (development):* copy `wlan_zugang.beispiel.h` to **`wlan_zugang.h`** and enter SSID and password
+   (2.4 GHz networks only). This file is not committed to the repository; it only applies as long as no
+   credentials have been saved via the `/wlan` page. Without it the scale starts in the setup hotspot
+   (see [WLAN setup](#wlan-setup)).
+4. Open `Waegezelle_Test.ino`, select board **"Raspberry Pi Pico 2W"**, under *Tools → CPU Architecture*
+   **"ARM"** and under *Tools → Flash Size* **"4MB (Sketch: 2MB, FS: 2MB)"**, then upload (any other board or
+   RISC-V stops the build with a message). The file system holds the sessions. With arduino-cli:
    ```
    arduino-cli compile --upload -p COM5 --fqbn rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152 .
    ```
-5. Seriellen Monitor öffnen (Zeilenende „Neue Zeile“). Nach dem Start erscheint die Adresse der Weboberfläche:
+5. Open the serial monitor (line ending "New Line"). After start-up the address of the web interface appears:
    ```
    # WLAN verbunden: http://192.168.x.x  bzw. http://waegezelle.local
    ```
-   Ohne Zugangsdaten erscheint stattdessen der Name des Einrichtungs-Hotspots.
+   Without credentials the name of the setup hotspot appears instead.
 
-## Bedienung
+Serial monitor messages and commands are German (e.g. `wlan aus` = WLAN off, `sit neu` = new session); the tables
+below explain each command in English.
 
-### Weboberfläche
+## Operation
 
-| Adresse | Inhalt |
+### Web interface
+
+| Address | Content |
 |---|---|
-| `http://waegezelle.local/` | **Hauptseite** mit drei Ansichten: **Setzen** (Setzkurve, Ergebnis der letzten Patrone, Bereitschaft, START/STOPP, Patronen), **Auswertung** (Sortierung, Verteilung, v0, Serien, Trend, Statistik, Ladedaten, Lose vergleichen und verwalten), **Einstellungen** (Setzablauf, Auswertung, Darstellung, Simulation, Protokoll). `/presse` zeigt dieselbe Seite. |
-| `http://waegezelle.local/geraet` | **Waage & Antrieb** (Service, über Einstellungen): Live-Waage mit Verlauf, Datenrate, Glättung, Rauschtests, Tippbetrieb, Hub kalibrieren, Steifigkeitsprüfung, Protokoll und der **Einrichtungs-Assistent** (`/geraet#assistent`) |
-| `http://waegezelle.local/wlan` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Einstellungen › WLAN) |
+| `http://waegezelle.local/` | **Main page** with three views: **Seating** (seating curve, result of the last cartridge, readiness, START/STOP, cartridges), **Evaluation** (sorting, distribution, MV, strings, trend, statistics, load data, compare and manage batches), **Settings** (seating sequence, evaluation, appearance, simulation, log). `/presse` shows the same page. |
+| `http://waegezelle.local/geraet` | **Scale & drive** (service, via Settings): live scale with history, data rate, smoothing, noise tests, jog mode, stroke calibration, stiffness test, log and the **setup assistant** (`/geraet#assistent`) |
+| `http://waegezelle.local/wlan` | WLAN setup: search networks, credentials, device name, hotspot (Settings › WLAN) |
 
-Funktioniert `waegezelle.local` nicht, die IP-Adresse aus dem seriellen Monitor verwenden. Die Seiten liegen
-im Flash des Pico und brauchen kein Internet. Der Knopf „Hilfe“ öffnet [help.md](help.md) (englisch
-[help.en.md](help.en.md)) auf GitHub (dafür ist Internet nötig): alle Regler und Kennzahlen erklärt, Einstelltipps,
-Kalibrierablauf.
+If `waegezelle.local` does not work, use the IP address from the serial monitor. The pages are stored in the
+Pico's flash and need no internet. The "Help" button opens [help.en.md](help.en.md) (or the German
+[help.md](help.md)) on GitHub (this needs internet): every control and figure explained, tuning tips, calibration.
 
-Die Oberfläche spricht die Sprache des Wiederladens: eine Pressung heißt **Patrone**, eine Sitzung **Los**, das
-Werkzeug **Matrize**, die mittlere Plateaukraft **Halsdruck**, die Einführspitze **Losbrechkraft**; Hersteller-Lose von
-Geschoss und Hülse heißen **Charge**. Befehle, Protokoll und Dateiformate behalten die technischen Namen
-(`sit`, `pr`, Sitzung, Pressung).
+The interface speaks the reloader's language: a press is called a **cartridge**, a session a **batch** (German
+"Los"), the tool the **die**, the mean plateau force **neck tension**, the insertion peak **breakaway force**;
+manufacturer lots of bullets and cases are called **lot** (German "Charge"). Commands, log and file formats keep the
+technical names (`sit`, `pr`, session, press).
 
-**Sprache und Farbschema:** Oben rechts schalten **DE / EN** die Sprache und Sonne/Mond zwischen **hell** und
-**dunkel** um; unter Einstellungen › Darstellung gibt es zusätzlich „System“ (folgt Laptop/Tablet, Standard). Beides
-wird im Browser gespeichert und gilt für alle Seiten; ohne Sprachwahl entscheidet die Browsersprache. Umgeschaltet
-wird sofort ohne Neuladen, also auch während der Antrieb fährt. Zahlen- und Datumsformat folgen der Sprache, ebenso
-die CSV-Exporte des Browsers (Deutsch: `;` und Dezimalkomma, Englisch: `,` und Dezimalpunkt). Protokoll,
-Rückmeldungen des Pico und der Los-Export des Pico (`/sitzung/export`) bleiben deutsch.
+**Language and colour scheme:** at the top right **DE / EN** switches the language and sun/moon switches between
+**light** and **dark**; Settings › Appearance additionally offers "System" (follows the laptop/tablet, default). Both
+are stored in the browser and apply to all pages; without a language choice the browser language decides. Switching
+is instant and does not reload the page, so it also works while the drive is moving. Number and date formats follow
+the language, and so do the browser's CSV exports (German: `;` and decimal comma, English: `,` and decimal point).
+The log, the Pico's feedback messages and the server-side batch export (`/sitzung/export`) stay German.
 
-Gedacht für Laptop oder Tablet am Ladetisch (ab etwa 1180 px Breite passt die Ansicht Setzen ohne Scrollen auf einen
-Bildschirm, auf Touch-Geräten sind alle Bedienflächen mindestens 48 px hoch); auf dem Handy stapeln sich die Karten.
-Kein Zugriffsschutz. Solange der Antrieb fährt, steht unten eine STOPP-Leiste; Antworten und Fehler des Pico
-erscheinen kurz unten rechts; ohne Verbindung sperrt ein roter Balken die Befehlsknöpfe (außer STOPP).
+Designed for a laptop or tablet at the loading bench (from about 1180 px width the Seating view fits on one screen
+without scrolling; on touch devices every control is at least 48 px high); on a phone the cards stack. No access
+protection. While the drive is moving, a STOP bar appears at the bottom; responses and errors of the Pico briefly
+appear at the bottom right; without a connection a red bar locks the command buttons (except STOP).
 
-**Setzen – Setzkurve, Ergebnis, Bereitschaft und START** (Beispieldaten, ausgerichtet ab Kontakt, mit
-Halsdruck-Fenster, Plateau-Gerade und einer Patrone mit zu niedrigem Halsdruck):
+**Seating – seating curve, result, readiness and START** (sample data, aligned from contact, with neck tension
+window, plateau line and one cartridge with too little neck tension):
 
-![Setzen: Setzkurve, Ergebnis und START](docs/press-view.png)
+![Seating: seating curve, result and START](docs/press-view.png)
 
-**Einstellungen – Setzablauf, Auswertung, Darstellung und Simulation** (heller Modus):
+**Settings – seating sequence, evaluation, appearance and simulation** (light mode):
 
-![Einstellungen im hellen Modus](docs/stats-view.png)
+![Settings in light mode](docs/stats-view.png)
 
-**Auswertung – Sortierung, Verteilung, „Lohnt das Sortieren?“ (Halsdruck ↔ v0), Serien, Trend und Statistik:**
+**Evaluation – sorting, distribution, "Is sorting worth it?" (neck tension ↔ MV), strings, trend and statistics:**
 
-![Auswertung](docs/trend-view.png)
+![Evaluation](docs/trend-view.png)
 
-**Waage & Antrieb – Live-Waage, Verlauf, Antrieb und Einrichtungs-Assistent:**
+**Scale & drive – live scale, history, drive and setup assistant:**
 
-![Waage & Antrieb](docs/weight-view.png)
+![Scale & drive](docs/weight-view.png)
 
-**Empfohlene Grundeinstellung zum Wiegen:** 2000 SPS, Glättung 0,5 s, Statistik 2–5 s.
+(The screenshots show the German interface.)
 
-### WLAN einrichten
+**Recommended basic settings for weighing:** 2000 SPS, smoothing 0.5 s, statistics 2–5 s.
 
-Die Zugangsdaten werden ohne neue Firmware eingestellt und liegen in `/wlan.bin` im Flash (bleiben bei
-Firmware-Updates erhalten).
+### WLAN setup
 
-1. Hat die Waage keine Zugangsdaten, öffnet sie beim Einschalten das **offene WLAN `Waegezelle-XXXX`**
-   (XXXX = Ende der MAC-Adresse). Dasselbe passiert, wenn das eingestellte Netz seit dem Einschalten 2 Minuten
-   lang nicht erreichbar war, wenn beim Einschalten **START und STOPP gleichzeitig gedrückt** sind, oder mit
-   `wlan hotspot` bzw. dem Knopf „Hotspot öffnen“ auf der Seite `/wlan`.
-2. Handy oder Laptop mit `Waegezelle-XXXX` verbinden. Die Einrichtungsseite öffnet sich von selbst
-   (Anmeldeseite); sonst `http://192.168.42.1/wlan` aufrufen (die Adresse steht auch im seriellen Monitor).
-3. **Netze suchen**, Netz antippen, Passwort eingeben, optional einen Gerätenamen (z. B. `presse-2`, dann
-   `http://presse-2.local`; nötig, wenn mehrere Waagen im selben Netz sind), **Speichern und verbinden**.
-4. Steht die Verbindung, zeigt die Seite die neue Adresse und der Hotspot schließt nach 60 s. Danach das Handy
-   wieder mit dem eigenen WLAN verbinden. Klappt es nicht (Passwort falsch, Netz nicht gefunden), bleibt der
-   Hotspot offen und die Seite zeigt den Grund. Von Hand geöffnet (Tasten, `wlan hotspot`, Knopf) bleibt er
-   offen, bis neue Zugangsdaten gespeichert sind oder er geschlossen wird; bei bestehender Verbindung schließt
-   er spätestens nach 10 min ohne Gerät im Hotspot.
+The credentials are set without new firmware and are stored in `/wlan.bin` in flash (kept across firmware
+updates).
 
-Über den Hotspot ist **nur die WLAN-Seite** erreichbar, die übrigen Seiten nicht (jede andere Adresse wird auf
-`/wlan` umgeleitet). Der Hotspot ist offen, also ohne Passwort: Solange er offen ist, kann jeder in Funkreichweite
-die Zugangsdaten ändern. Er läuft deshalb nur zur Einrichtung. Ändern lässt sich das Netz auch später im
-eingestellten Netz über `/wlan`; ist das neue Netz 2 Minuten lang nicht erreichbar, öffnet sich wieder der
-Hotspot. Über USB geht es ohne Hotspot: `wlan netz <SSID>`, `wlan pw <Passwort>`, `wlan ok`.
+1. If the scale has no credentials, it opens the **open WLAN `Waegezelle-XXXX`** at power-on (XXXX = end of the
+   MAC address). The same happens if the configured network has not been reachable for 2 minutes since power-on,
+   if **START and STOPP are pressed together** at power-on, or with `wlan hotspot` or the button "Open hotspot"
+   on the `/wlan` page.
+2. Connect a phone or laptop to `Waegezelle-XXXX`. The setup page opens by itself (sign-in page); otherwise open
+   `http://192.168.42.1/wlan` (the address is also shown in the serial monitor).
+3. **Search networks**, tap a network, enter the password, optionally a device name (e.g. `presse-2`, then
+   `http://presse-2.local`; needed when several scales share a network), **Save and connect**.
+4. Once connected, the page shows the new address and the hotspot closes after 60 s. Then reconnect the phone to
+   your own WLAN. If it fails (wrong password, network not found), the hotspot stays open and the page shows why.
+   Opened by hand (buttons, `wlan hotspot`, button), it stays open until new credentials are saved or it is
+   closed; while the scale is connected it closes at the latest after 10 min without a device in the hotspot.
 
-Ein Verbindungsversuch hält Kern 0 bis zu einige Sekunden an. Er läuft daher nie, während der Antrieb fährt, und
-bei offenem Hotspot nur, solange kein Gerät mit dem Hotspot verbunden ist.
+Through the hotspot **only the WLAN page** is reachable, not the other pages (every other address
+is redirected to `/wlan`). The hotspot is open, i.e. without a password: while it is open, anyone within radio
+range can change the credentials. That is why it only runs for setup. The network can also be changed later from
+the configured network via `/wlan`; if the new network is not reachable for 2 minutes, the hotspot opens again.
+Over USB it works without the hotspot: `wlan netz <SSID>`, `wlan pw <password>`, `wlan ok`.
 
-### Erste Schritte
+A connection attempt stalls core 0 for up to a few seconds. It therefore never runs while the drive is moving,
+and with the hotspot open only while no device is connected to the hotspot.
 
-1. Gerät 15–30 Minuten warmlaufen lassen.
-2. Zelle entlasten, **Tara** drücken (oder `t`).
-3. Bekanntes Gewicht mittig auflegen, möglichst 5 kg oder mehr, dann kalibrieren: `k 5000 10000`
-   (Gewicht in Gramm, Anzahl Messwerte).
-4. Mit `s` speichern.
+### First steps
 
-### Befehle
+1. Let the device warm up for 15–30 minutes.
+2. Unload the cell, press **Tare** (or `t`).
+3. Place a known weight in the centre, preferably 5 kg or more, then calibrate: `k 5000 10000`
+   (weight in grams, number of samples).
+4. Save with `s`.
 
-Im Eingabefeld der Weboberfläche oder im seriellen Monitor. `h` zeigt alle Befehle.
+### Commands
 
-| Befehl | Funktion |
+In the input field of the web interface or in the serial monitor. `h` shows all commands.
+
+| Command | Function |
 |---|---|
-| `t [n]` | Tara aus n Messwerten |
-| `k <g> [n]` | Kalibrieren mit bekanntem Gewicht in Gramm |
-| `f <c/g>` | Kalibrierfaktor direkt setzen (Counts pro Gramm) |
-| `r <sps>` | Datenrate: 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
-| `fl <s>` | Glättung in Sekunden (0 = aus) |
-| `ws <s>` | Dauer der Live-Statistik im Web |
-| `n [n]` | Rauschanalyse |
-| `nv [s] [sps …]` | Rauschvergleich mehrerer Datenraten |
-| `m <0..4>` | USB-Ausgabe: 0 aus, 1 lesbar, 2 CSV, 3 Arduino-Plotter, 4 binär |
-| `wlan [an\|aus]` | WLAN-Status bzw. ein-/ausschalten |
-| `wlan netz <SSID>` / `wlan pw <Passwort>` / `wlan name <name>` / `wlan ok` | WLAN-Zugangsdaten vorbereiten (Groß-/Kleinschreibung zählt, Leerzeichen erlaubt; `wlan pw` ohne Wert = offenes Netz) und mit `wlan ok` speichern und verbinden |
-| `wlan hotspot [aus]` | Einrichtungs-Hotspot öffnen bzw. schließen |
-| `wlan vergessen ja` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
-| `wd` / `wd test 0\|1` | Watchdog-Status / Kern 0 bzw. 1 zum Test aufhängen (löst Neustart aus) |
-| `enc` / `enc 0` / `enc aus` | Encoder-Test: Quadratur an GP10/GP11 mitzählen (1 Umdrehung = 4 × Strichzahl) / Zähler null / beenden |
-| `i` / `d` / `c` | Status / Register des ADS1256 / Selbstkalibrierung des ADC |
-| `s` | Einstellungen im Flash speichern |
-| `x` | Laufenden Auftrag abbrechen |
-| `init` | ADS1256 neu initialisieren |
-| `w ja` | Werkseinstellungen (löscht Tara und Kalibrierung) |
+| `t [n]` | tare from n samples |
+| `k <g> [n]` | calibrate with a known weight in grams |
+| `f <c/g>` | set the calibration factor directly (counts per gram) |
+| `r <sps>` | data rate: 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
+| `fl <s>` | smoothing in seconds (0 = off) |
+| `ws <s>` | duration of the live statistics on the web |
+| `n [n]` | noise analysis |
+| `nv [s] [sps …]` | noise comparison of several data rates |
+| `m <0..4>` | USB output: 0 off, 1 readable, 2 CSV, 3 Arduino plotter, 4 binary |
+| `wlan [an\|aus]` | WLAN status or switch on/off (`an` = on, `aus` = off) |
+| `wlan netz <SSID>` / `wlan pw <password>` / `wlan name <name>` / `wlan ok` | prepare WLAN credentials (case-sensitive, spaces allowed; `wlan pw` without a value = open network) and save and connect with `wlan ok` |
+| `wlan hotspot [aus]` | open or close (`aus`) the setup hotspot |
+| `wlan vergessen ja` | delete the WLAN credentials ("forget"), open the hotspot |
+| `wd` / `wd test 0\|1` | watchdog status / hang core 0 or 1 for a test (triggers a restart) |
+| `enc` / `enc 0` / `enc aus` | encoder test: count the quadrature on GP10/GP11 (1 revolution = 4 × line count) / zero the counter / stop (`aus` = off) |
+| `i` / `d` / `c` | status / ADS1256 registers / ADC self-calibration |
+| `s` | save settings to flash |
+| `x` | cancel the running job |
+| `init` | re-initialise the ADS1256 |
+| `w ja` | factory settings (deletes tare and calibration; `ja` = yes) |
 
-### Antrieb einrichten und Endpunkt kalibrieren
+### Setting up the drive and calibrating the end point
 
-1. `mp spmm <Schritte pro mm>` setzen (Mikroschritte pro Umdrehung × Übersetzung / Spindelsteigung, z. B. 320).
-   Vorher bewegt sich der Motor nicht.
-2. Waage kalibriert, Datenrate 2000 SPS. Unter 500 SPS oder ohne kalibrierten Faktor fährt der Antrieb nicht.
-3. Richtung prüfen: `mot ab 1` muss nach unten fahren, sonst `mp dir 0`/`1`. Weg mit `mot ab 10` nachmessen.
-4. Erste Fahrten mit kleiner Kraftgrenze: `mp fmax 2000`. Mit `s` speichern.
-5. **Endpunkt-Kalibrierung** (Hub kalibrieren) mit dem Webknopf oder `mot kal`, Werkzeug liegt auf der Zelle:
-   - langsam abwärts, bis die Last um mehr als 100 g steigt: **Werkzeug-Endpunkt** = neuer Nullpunkt,
-   - weiter bis Kontakt + 10 Schritte oder bis 50 kg (was zuerst kommt): **tatsächlicher Endpunkt**,
-   - zurück zur Startposition bzw. mit `mp kalrueck <mm>` auf so viele mm über den Werkzeug-Endpunkt
-     (0 = Startposition, höchstens der nutzbare Hub `mp hub`, auch über der Startposition); Kontakttiefe, Endpunkt, Kraft und Steifigkeit stehen im Protokoll.
+1. Set `mp spmm <steps per mm>` (microsteps per revolution × gear ratio / spindle pitch, e.g. 320).
+   The motor does not move before that.
+2. Scale calibrated, data rate 2000 SPS. Below 500 SPS or without a calibrated factor the drive does not move.
+3. Check the direction: `mot ab 1` must move down, otherwise `mp dir 0`/`1`. Verify the distance with `mot ab 10`.
+4. First moves with a small force limit: `mp fmax 2000`. Save with `s`.
+5. **End point calibration** (calibrate stroke) with the web button or `mot kal`, tool resting on the cell:
+   - slowly down until the load rises by more than 100 g: **tool end point** = new zero point,
+   - on to contact + 10 steps or 50 kg (whichever comes first): **actual end point**,
+   - back to the start position, or with `mp kalrueck <mm>` to this many mm above the tool end point
+     (0 = start position, at most the usable stroke `mp hub`, even above the start position); contact depth, end point, force and stiffness are written to the log.
 
-Während jeder Abwärtsfahrt prüft Kern 1 jeden Messwert im ADC-Interrupt und stoppt innerhalb eines Schritts.
-Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOPP-Taster.
+During every downward move, core 1 checks every sample in the ADC interrupt and stops within one step.
+Stop at any time with `x`, the Esc key in the browser, the STOP button or the STOP push-button.
 
-| Befehl | Funktion |
+| Command | Function |
 |---|---|
-| `mot` | Status, Position, letzte Kalibrierung |
-| `mot kal` | Endpunkt-Kalibrierung (Hub kalibrieren) |
-| `mot ab <mm>` / `mot auf <mm>` / `mot s <n>` | Tippbetrieb |
-| `mot null` / `mot ein` / `mot aus` | Position 0 setzen, Motorstrom ein/aus |
-| `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt` |
+| `mot` | status, position, last calibration |
+| `mot kal` | end point calibration (calibrate stroke) |
+| `mot ab <mm>` / `mot auf <mm>` / `mot s <n>` | jog mode (`ab` = down, `auf` = up, `s` = steps) |
+| `mot null` / `mot ein` / `mot aus` | set position 0, motor current on/off |
+| `mp` / `mp <name> <value>` | show/set parameters: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt` |
 
-### Pressen (Produktion)
+### Pressing (production)
 
-Auf der Hauptseite `http://waegezelle.local/` (Ansicht Setzen):
+On the main page `http://waegezelle.local/` (Seating view):
 
-Die Bereitschaft steht rechts als Checkliste; ist etwas offen, ist START gesperrt und der Grund steht darunter.
-Tara, Prüfgewicht und Hub zusammen führt der Einrichtungs-Assistent durch (Einstellungen › Assistent starten).
+Readiness is shown on the right as a checklist; while something is open, START is locked and the reason is shown
+below it. The setup assistant (Settings › Start assistant) walks through tare, test weight and stroke in one go.
 
-1. **Matrize einsetzen und tarieren** – das Gewicht der Matrize wird abgezogen.
-2. **Hub kalibrieren** (ohne Patrone, nach jedem Einschalten nötig): Matrizen-Endpunkt = Weg 0, dazu der
-   tatsächliche Endpunkt (Kontakt + `ueber` Schritte bzw. `fmax`).
-3. **Los wählen oder anlegen** (Knopf „Los“ oben in der Kopfleiste; intern eine Sitzung).
-4. **Patrone einsetzen, START** (Knopf auf der Seite, START-Taster oder `pr`): mit `vanfahrt` (Standard 3 mm/s) bis `anfahrt` mm (Standard 5,
-   höchstens 45 mm, so knapp über dem Werkstück wie möglich) über dem
-   Werkzeug-Endpunkt, mit `vpress` bis zum **kalibrierten Endpunkt** (früher bei `fmax`), `halt` ms halten, mit `vrueck` (Standard 3 mm/s) zurück.
+1. **Insert the die and tare** – the weight of the die is subtracted.
+2. **Calibrate stroke** (without cartridge, required after every power-up): die end point = path 0, plus the
+   actual end point (contact + `ueber` steps or `fmax`).
+3. **Select or create a batch** ("Batch" button in the header; internally a session).
+4. **Insert the cartridge, START** (button on the page, START push-button or `pr`): with `vanfahrt` (default 3 mm/s) to `anfahrt` mm
+   (default 5, at most 45 mm, as close above the workpiece as possible) above the
+   tool end point, with `vpress` to the **calibrated end point** (earlier at `fmax`), hold for `halt` ms, return with `vrueck` (default 3 mm/s).
 
-Jede Pressung wird als Kurve **Kraft über Weg** gezeichnet und sofort im Flash gespeichert (ca. 200 Pressungen).
-Alle Pressungen einer Sitzung liegen übereinander; ein Klick auf eine Kurve oder Tabellenzeile zeigt Spitzenkraft,
-Endkraft, Kontakt, Presstiefe, mittlere Kraft, Standardabweichung, Spannweite, Pressarbeit und Zeiten, jeweils mit
-Abweichung zum Mittel der Sitzung. Die Sitzungsstatistik fasst Mittel, σ und Spannweite aller Kennwerte zusammen.
-Sitzungen lassen sich anlegen, öffnen, umbenennen, löschen und als **CSV** (Excel: Semikolon, Dezimalkomma) oder
-**JSON** exportieren. Abgebrochene Pressungen werden markiert gespeichert und zählen nicht zur Statistik.
-Wird der Speicher knapp, sichert **Archiv** ein Los verlustfrei als `.wza`-Datei auf dem PC; danach kann es gelöscht
-und später mit **Los-Archiv importieren …** (auch auf einem anderen Pico) wieder eingespielt werden.
-**Auswertung** (im Browser aus den gespeicherten Kurven, Einstellungen auf der Seite):
-Kurven wahlweise **ab Kontakt** ausgerichtet; **Fügekraft** ohne den Anschlag am Endpunkt; **Einführspitze**;
-**Plateau-Gerade** im einstellbaren Fenster (Steigung, Achsenabschnitt, **Laufruhe** = Streuung um die Gerade, Arbeit);
-**größter Kraftabfall** mit Markierung **Rissverdacht** (Standard ab 5 % in 0,05 mm); **Kraft in Wegfenstern** ab
-Kontakt; **Trenddiagramm** eines Kennwerts über die Pressungen mit ±3σ. „Auswertung als CSV“ exportiert alles.
-Für das **Geschosssetzen** (Wiederladen): mittlere Kraft im Plateau, Kompression (gepresstes Pulver), Kraftabbau beim
-Halten, Durchbiegung des Rahmens; **Sortierung** in Klasse A / B / Ausschuss um den Median oder einen Sollwert mit
-großer Anzeige der letzten Pressung und Ton bei Ausschuss; Verteilung, Serien, Median/MAD/ES/Cpk; Hülsennummern,
-v0, CBTO und Flieger je Patrone, Ladedaten je Sitzung; **Chronograph-Import** (CSV) mit Korrelation Kennwert ↔ v0;
-**Vergleich zweier Sitzungen** (mittlere Kurven, Welch-t- und F-Test). Details in
-[help.md](help.md#wiederladen-geschosse-setzen).
-In der Simulation haben die Kurven eine Einführspitze, und etwa jede zwölfte Pressung bekommt einen Riss.
+Each press is drawn as a **force over path** curve and saved to flash immediately (about 200 presses).
+All presses of a session are overlaid; clicking a curve or table row shows peak force, final force, contact,
+press depth, mean force, standard deviation, range, press work and times, each with the deviation from the session
+mean. The session statistics summarise mean, σ and range of all indicators.
+Sessions can be created, opened, renamed, deleted and exported as **CSV** (Excel: semicolon, decimal comma) or
+**JSON**. Aborted presses are saved with a mark and do not count towards the statistics.
+When storage runs low, **Archive** saves a batch losslessly as a `.wza` file on the PC; it can then be deleted and
+loaded back later (also onto another Pico) with **Import batch archive …**.
+**Analysis** (in the browser from the stored curves, settings on the page):
+curves optionally aligned **from contact**; **joining force** without the end stop at the end point; **insertion peak**;
+**plateau line** in an adjustable window (slope, intercept, **smoothness** = scatter around the line, work);
+**largest force drop** marked as **suspected crack** (default from 5 % within 0.05 mm); **force in path windows** from
+contact; **trend chart** of an indicator over the presses with ±3σ. "Analysis as CSV" exports everything.
+For **bullet seating** (reloading): mean plateau force, compression (compressed powder), force relaxation during hold,
+frame deflection; **sorting** into class A / B / reject around the median or a target value, with a large display of
+the latest press and a sound on rejects; distribution, strings, median/MAD/ES/Cpk; case numbers, MV, CBTO and flyers
+per round, load data per session; **chronograph import** (CSV) with correlation value ↔ MV; **comparison of two
+sessions** (mean curves, Welch t-test and F-test). Details in [help.en.md](help.en.md#reloading-seating-bullets).
+In the simulation the curves have an insertion peak, and roughly every twelfth press gets a crack.
 
-Die **Krafteinheit** ist über dem Diagramm und unter Einstellungen › Darstellung wählbar (**N, kg, lbs**) und gilt für Diagramm, Kennwerte, Statistik und
-den CSV-Export; der Browser merkt sich die Wahl. Gespeichert wird immer in N, der JSON-Export bleibt in N.
-Mit **Achsen …** lassen sich Bereich (Auto oder fest von/bis) und Raster (Abstand der Gitterlinien) für Weg und
-Kraft getrennt einstellen.
+The **force unit** can be selected above the chart and under Settings › Appearance (**N, kg, lbs**) and applies to the chart, indicators, statistics
+and CSV export; the browser remembers the choice. Data is always stored in N, the JSON export stays in N.
+With **Axes …** the range (auto or fixed from/to) and the grid (spacing of the grid lines) can be set separately for
+path and force.
 
-**Auflösung der Kurve:** Der Pico speichert höchstens 1984 Wegabschnitte über den Pressweg (Kraft je Abschnitt
-gemittelt). Ist die Hauptseite während der Pressung offen, holt der Browser zusätzlich **jeden einzelnen Messwert**
-(`GET /presse/roh`, alle 100 ms; Puffer im Pico 16384 Werte ≈ 8 s bei 2000 SPS) und speichert ihn in seiner
-IndexedDB. Daraus entsteht eine Kurve mit einem Punkt je Motorschritt (z. B. 3,1 µm bei 320 Schritten/mm), die für
-die ausgewählte Kurve, die Auswertung und den Download „Rohdaten CSV“ (Zeit, Weg, Kraft, Phase inkl. Haltezeit)
-benutzt wird. Pressungen mit Rohdaten sind in der Tabelle mit **R** markiert. Ohne Rohdaten (Seite war zu,
-WLAN-Lücke länger als der Puffer, anderer Browser) gilt die Pico-Kurve. Details in [help.md](help.md#auflösung-der-kurve).
+**Curve resolution:** The Pico stores at most 1984 path segments over the press path (force averaged per segment).
+If the main page is open during the press, the browser additionally fetches **every single sample**
+(`GET /presse/roh`, every 100 ms; buffer in the Pico 16384 samples ≈ 8 s at 2000 SPS) and stores it in its
+IndexedDB. From this it builds a curve with one point per motor step (e.g. 3.1 µm at 320 steps/mm), which is used
+for the selected curve, the analysis and the "Raw data CSV" download (time, path, force, phase incl. hold time).
+Presses with raw data are marked **R** in the table. Without raw data (page was closed,
+WLAN gap longer than the buffer, other browser) the Pico curve applies. Details in
+[help.en.md](help.en.md#curve-resolution).
 
-**Simulation ohne Motor:** `sim an` (oder Schalter unter Einstellungen › Simulation). Die Schrittimpulse laufen ins Leere, die
-Position zählt trotzdem; die Kraft wird aus der Position berechnet: ein virtuelles Werkzeug (Standard 15 mm unter
-der aktuellen Position) und je Pressung ein virtuelles Werkstück (Standard 3 mm hoch) mit zufälliger Spitzenkraft
-(Standard **25–35 kg**) plus Rauschen. Alle Werte (Pressgeschwindigkeit, Werkzeugabstand, Fügeweg, Kraftbereich,
-Rauschen, Rissquote, Einführspitze) lassen sich im Fenster **„Parameter …“** neben dem Schalter einstellen oder mit
-`sim par` / `sim <name> <wert>`; der Browser merkt sie sich, der Pico nur bis zum Neustart. ADC und Wägezelle müssen angeschlossen sein (sie geben den Takt vor),
-`mp spmm` muss gesetzt sein, eine Kalibrierung der Waage ist nicht nötig. Danach wie gewohnt Hub kalibrieren und
-pressen. Simulierte Pressungen sind in Tabelle und Export markiert. Die
-Simulation ist nach jedem Neustart aus.
+**Simulation without motor:** `sim an` (or the switch under Settings › Simulation). The step pulses go nowhere, the
+position still counts; the force is calculated from the position: a virtual tool (default 15 mm below
+the current position) and per press a virtual workpiece (default 3 mm high) with a random peak force
+(default **25–35 kg**) plus noise. All values (press speed, tool distance, joining path, force range,
+noise, crack rate, insertion peak) can be set in the **"Parameters …"** window next to the switch or with
+`sim par` / `sim <name> <value>`; the browser remembers them, the Pico only until restart. ADC and load cell must be
+connected (they provide the clock), `mp spmm` must be set, a calibration of the scale is not needed. Then calibrate
+the stroke and press as usual. Simulated presses are marked in the table and export. The
+simulation is off after every restart.
 
-Voraussetzungen für START: ADC misst mit mindestens 500 SPS, Waage kalibriert, Hub seit dem Einschalten kalibriert,
-Sitzung aktiv, genug Speicher, Antrieb steht über dem Endpunkt. Fehlt etwas, nennt die Seite den Grund.
+Requirements for START: ADC measuring at at least 500 SPS, scale calibrated, stroke calibrated since power-up,
+session active, enough storage, drive above the end point. If something is missing, the page states the reason.
 
-| Befehl | Funktion |
+| Command | Function |
 |---|---|
-| `pr` / `pr x` | Pressung starten / abbrechen |
-| `sim an` / `sim aus` | Simulation ohne Motor (siehe unten) |
-| `sim par` / `sim <name> <wert>` | Simulationsparameter: `werkzeug weg fmin fmax rauschen riss spitze` |
-| `sit` | Sitzungen und Speicherbelegung anzeigen |
-| `sit neu <Name>` / `sit wahl <Nr>` / `sit zu` | Sitzung anlegen / öffnen / schließen |
-| `sit loeschen <Nr> ja` | Sitzung löschen |
-| `sit pl <Nr> ja` | einzelne Pressung der aktiven Sitzung löschen (auch per Knopf in den Details der Patrone) |
-| `mp anfahrt <mm>` / `mp vpress <mm/s>` / `mp halt <ms>` | Anfahrpunkt (0–45 mm, Standard 5), Pressgeschwindigkeit, Haltezeit (danach `s`) |
-| `mp vanfahrt <mm/s>` / `mp vrueck <mm/s>` | Pressen: Anfahrt bis zum Anfahrpunkt und Rückfahrt (0,1–50 mm/s, Standard je 3) |
+| `pr` / `pr x` | start / abort a press |
+| `sim an` / `sim aus` | simulation without motor on/off (see above) |
+| `sim par` / `sim <name> <value>` | simulation parameters: `werkzeug weg fmin fmax rauschen riss spitze` |
+| `sit` | show sessions and storage usage |
+| `sit neu <name>` / `sit wahl <no>` / `sit zu` | create / open / close a session |
+| `sit loeschen <no> ja` | delete a session |
+| `sit pl <no> ja` | delete a single press of the active session (also via a button in the cartridge details) |
+| `mp anfahrt <mm>` / `mp vpress <mm/s>` / `mp halt <ms>` | approach point (0–45 mm, default 5), press speed, hold time (then `s`) |
+| `mp vanfahrt <mm/s>` / `mp vrueck <mm/s>` | pressing: approach to the approach point and return (0.1–50 mm/s, default 3 each) |
 
-### Aufzeichnung am PC über USB
+### Recording on the PC over USB
 
-Die Weboberfläche zeigt 50 zusammengefasste Punkte pro Sekunde. Für jeden einzelnen Messwert das PC-Programm
-verwenden. Es schaltet die Firmware in den Binärmodus und zeichnet auf Wunsch in eine CSV-Datei auf.
+The web interface shows 50 aggregated points per second. For every single sample use the PC program.
+It switches the firmware to binary mode and optionally records to a CSV file.
 
 ```
 pip install pyserial numpy pyqtgraph PyQt5
-python tools/waegezelle_plot.py                 # Port wird automatisch gesucht
+python tools/waegezelle_plot.py                 # port is searched automatically
 python tools/waegezelle_plot.py --port COM5 --rate 2000 --fenster 10
 ```
 
-Der serielle Monitor muss dabei geschlossen sein. Weboberfläche und PC-Programm können gleichzeitig laufen.
+The serial monitor must be closed. Web interface and PC program can run at the same time.
 
-### Steifigkeitsprüfung bis 20 kg
+### Stiffness check up to 20 kg
 
-Im Browser: Knopf **„Steifigkeit prüfen …“** unter Waage & Antrieb (`/geraet`, Karte Antrieb), siehe
-[help.md](help.md#steifigkeit-prüfen). Über USB ohne Browser: `tools/steifigkeit_pruefen.py` belastet die Zelle über den Antrieb schrittweise bis zur Zielkraft (Standard 20 kg)
-und wieder zurück. An jedem Punkt steht der Antrieb, die Kraft wird gemittelt. Ausgabe: Steifigkeit in kg/mm
-(Ausgleichsgerade ab 20 % der Spitzenkraft), Linearität, Hysterese (Be- gegen Entlastung) und Nullpunktrückkehr.
-Werkzeug auf der Zelle, **ohne Werkstück**; ist der Hub noch nicht kalibriert, fragt das Skript und führt `mot kal`
-aus. Während der Prüfung steht `mp fmax` auf Ziel + 10 %, die Firmware stoppt jede Abwärtsfahrt dort. Danach
-werden `fmax` und der Ausgabemodus zurückgesetzt (nicht gespeichert). Strg+C sendet `x` und entlastet.
-Die Belastungskurve (aus dem Browser übernommen oder als CSV geladen) nutzt die Hauptseite, um die Nachgiebigkeit der
-Maschine vom Weg abzuziehen (Karte Auswertung, „Nachgiebigkeit abziehen“).
+In the browser: button **"Test stiffness …"** under Scale & drive (`/geraet`, drive card), see
+[help.en.md](help.en.md#checking-the-stiffness). Over USB without a browser: `tools/steifigkeit_pruefen.py` loads the cell step by step via the drive up to the target force (default 20 kg)
+and back. The drive stands still at every point and the force is averaged. Output: stiffness in kg/mm
+(fitted line from 20 % of the peak force), linearity, hysteresis (loading vs. unloading) and zero return.
+Tool resting on the cell, **without workpiece**; if the stroke is not calibrated yet, the script asks and runs
+`mot kal`. During the check `mp fmax` is set to target + 10 %, the firmware stops every downward move there.
+Afterwards `fmax` and the output mode are restored (not saved). Ctrl+C sends `x` and unloads.
+The main page uses the loading curve (taken over in the browser or loaded as CSV) to subtract the machine's
+compliance from the path (Analysis card, "Subtract compliance").
 
 ```
 pip install pyserial numpy matplotlib
-python tools/steifigkeit_pruefen.py                       # 20 kg, Port automatisch
+python tools/steifigkeit_pruefen.py                       # 20 kg, port searched automatically
 python tools/steifigkeit_pruefen.py --ziel 20000 --punkte 20 --csv steif.csv --plot
-python tools/steifigkeit_pruefen.py --k-min 100 --hyst-max 2 --null-max 50   # mit Grenzwerten, Exit-Code 0/1
+python tools/steifigkeit_pruefen.py --k-min 100 --hyst-max 2 --null-max 50   # with limits, exit code 0/1
 ```
 
-`--help` zeigt alle Optionen (Schrittweiten, Beruhigungs- und Messzeit, `--max-weg`, `--kal` erzwingt `mot kal`).
-Der serielle Monitor muss geschlossen sein.
+`--help` lists all options (step sizes, settling and averaging time, `--max-weg`, `--kal` forces `mot kal`).
+The serial monitor must be closed.
 
-## Beispielmessung: Rauschen nach Datenrate
+## Example measurement: noise by data rate
 
-Unbelastete Zelle in der Presse, Motor eingeschaltet (stehend), WLAN an, PGA 64, Faktor 11,62 Counts/g, je 3 s
-(Rauschvergleich der Weboberfläche bzw. `nv`):
+Unloaded cell in the press, motor powered (standing still), WLAN on, PGA 64, factor 11.62 counts/g, 3 s each
+(noise comparison in the web UI or `nv`):
 
-| SPS | σ Einzelwert | σ nach Mittelung auf 10 SPS | effektive Auflösung |
+| SPS | σ single value | σ after averaging to 10 SPS | effective resolution |
 |---:|---:|---:|---:|
-| 100 | 33,0 Counts (2,84 g) | 0,75 g | 19,0 Bit |
-| 500 | 48,8 Counts (4,20 g) | 0,58 g | 18,4 Bit |
-| 1000 | 63,0 Counts (5,42 g) | 0,49 g | 18,0 Bit |
-| 2000 | 78,2 Counts (6,73 g) | 0,52 g | 17,7 Bit |
-| 3750 | 106,8 Counts (9,19 g) | 0,42 g | 17,3 Bit |
-| 7500 | 143,5 Counts (12,35 g) | 0,47 g | 16,8 Bit |
-| 15000 | 181,7 Counts (15,64 g) | 0,40 g | 16,5 Bit |
-| 30000 | 210,3 Counts (18,10 g) | 0,62 g | 16,3 Bit |
+| 100 | 33.0 counts (2.84 g) | 0.75 g | 19.0 bit |
+| 500 | 48.8 counts (4.20 g) | 0.58 g | 18.4 bit |
+| 1000 | 63.0 counts (5.42 g) | 0.49 g | 18.0 bit |
+| 2000 | 78.2 counts (6.73 g) | 0.52 g | 17.7 bit |
+| 3750 | 106.8 counts (9.19 g) | 0.42 g | 17.3 bit |
+| 7500 | 143.5 counts (12.35 g) | 0.47 g | 16.8 bit |
+| 15000 | 181.7 counts (15.64 g) | 0.40 g | 16.5 bit |
+| 30000 | 210.3 counts (18.10 g) | 0.62 g | 16.3 bit |
 
-Bei hoher Datenrate ist jeder einzelne Wert unruhiger, nach dem Mitteln sind 500–15000 SPS aber gleich genau
-(0,4–0,5 g, Unterschiede innerhalb der Unsicherheit eines 3-s-Laufs). Gegenüber einer früheren Messung ohne Motor
-(Faktor 10,06) ist das Rauschen ab 1000 SPS in Counts nur 3–6 % höher: der eingeschaltete Treiber stört kaum.
-Die Werte hängen stark von Aufbau, Versorgung und Umgebung ab.
+At a high data rate every single value is noisier, but after averaging 500–15000 SPS are equally accurate
+(0.4–0.5 g, differences within the uncertainty of a 3 s run). Compared with an earlier measurement without the motor
+(factor 10.06), the noise from 1000 SPS up is only 3–6 % higher in counts: the powered driver hardly interferes.
+The values depend strongly on the setup, supply and environment.
 
-## Aufbau der Software
+## Software structure
 
-Die beiden Kerne (Cortex-M33) des RP2350 teilen sich die Arbeit:
+The two cores (Cortex-M33) of the RP2350 share the work:
 
-| Kern | Aufgaben |
+| Core | Tasks |
 |---|---|
-| Kern 1 | Alle Zugriffe auf den ADS1256: Initialisierung, Datenrate, Kalibrierung, DRDY-Interrupt. Jeder Messwert kommt mit laufender Nummer und Zeitstempel in einen Ringpuffer. Außerdem der Antrieb: Schritterzeugung per PWM, Rampen, Ablauf der Endpunkt-Kalibrierung, Kraftüberwachung im ADC-Interrupt, Taster und Alarmeingang. |
-| Kern 0 | Verarbeitung (Glättung, Statistik, Überwachung, Tara/Kalibrierung), USB, WLAN und Webserver. Aufträge an den ADC gehen über ein Postfach an Kern 1. |
+| Core 1 | All access to the ADS1256: initialisation, data rate, calibration, DRDY interrupt. Every sample goes into a ring buffer with a sequence number and time stamp. Also the drive: step generation via PWM, ramps, the end point calibration sequence, force monitoring in the ADC interrupt, push-buttons and alarm input. |
+| Core 0 | Processing (smoothing, statistics, monitoring, tare/calibration), USB, WLAN and web server. Jobs for the ADC go to core 1 via a mailbox. |
 
-WLAN-Code darf im arduino-pico-Core ohne FreeRTOS nur auf Kern 0 laufen, daher diese Aufteilung.
+In the arduino-pico core without FreeRTOS, WLAN code may only run on core 0, hence this split.
 
-Der Programmcode liegt in `src/`; die Arduino IDE übersetzt diesen Ordner automatisch mit.
+The program code is in `src/`; the Arduino IDE compiles this folder automatically. Identifiers and comments in the
+code are German.
 
 ```
 Waegezelle_Test/
-├── Waegezelle_Test.ino        setup/loop (Kern 0) und setup1/loop1 (Kern 1)
-├── wlan_zugang.beispiel.h     Vorlage für wlan_zugang.h (optionale WLAN-Vorgabe für die Entwicklung)
-├── LICENSE                    GPL-3.0-or-later (Software, Doku)
-├── LICENSE-HARDWARE           CERN-OHL-S-2.0 (Platine, 3D-Druckteile)
+├── Waegezelle_Test.ino        setup/loop (core 0) and setup1/loop1 (core 1)
+├── wlan_zugang.beispiel.h     template for wlan_zugang.h (optional WLAN default for development)
+├── LICENSE                    GPL-3.0-or-later (software, docs)
+├── LICENSE-HARDWARE           CERN-OHL-S-2.0 (board, 3D-printed parts)
 ├── src/
-│   ├── konfig.h               Pins, Referenz, Nennlast, Grenzwerte
-│   ├── adc.*                  ADS1256-Objekt, Postfach Kern 0 → Kern 1, Init, Datenrate
-│   ├── verarbeitung.*         Messwerte abholen, Überlast-/Übersteuerungswarnung, DRDY-Timeout
-│   ├── filter.*               Glättung (gleitender Mittelwert über eine Zeit)
-│   ├── statistik.h            Welford-Statistik, Ergebnis einer Rauschmessung
-│   ├── auftraege.*            Tara, Kalibrierung, Rauschanalyse, Rauschvergleich
-│   ├── usb_ausgabe.*          Ausgabemodi lesbar/CSV/Plotter/binär, #CFG-Zeile
-│   ├── befehle.*              Befehle aus seriellem Monitor und Weboberfläche
-│   ├── motor.*                Antrieb auf Kern 0: Parameter, Sicherheitsprüfungen, Meldungen
-│   ├── einstellungen.*        Einstellungen im Flash (/einst.bin, Rückfall EEPROM): Tara, Faktor, Antrieb;
-│   │                          WLAN-Zugangsdaten (/wlan.bin)
-│   ├── meldung.*              Meldungen an USB und Web-Protokoll
-│   ├── archiv.h               Los-Archiv (.wza): Aufbau, stückweiser Leser (Export/Import)
-│   ├── pruefsumme.*           CRC-32 (Flash) und CRC-8 (Binärrahmen)
-│   ├── rahmen.h               USB-Binärrahmen (Modus 4)
-│   ├── welford.h              Welford-Statistik (Mittelwert, Streuung)
-│   ├── watchdog.*             Hardware-Watchdog für Kern 0, Herzschlag-Überwachung von Kern 1, Stapelbelegung
-│   ├── presse.*               Pressvorgang: Startprüfung, Kraft-Weg-Kurve, Kennwerte
-│   ├── sitzungen.*            Sitzungen und Pressungen im Flash (LittleFS)
+│   ├── konfig.h               pins, reference, rated load, limits
+│   ├── adc.*                  ADS1256 object, mailbox core 0 → core 1, init, data rate
+│   ├── verarbeitung.*         fetch samples, overload/clipping warning, DRDY timeout
+│   ├── filter.*               smoothing (moving average over a time)
+│   ├── statistik.h            Welford statistics, result of a noise measurement
+│   ├── auftraege.*            tare, calibration, noise analysis, noise comparison
+│   ├── usb_ausgabe.*          output modes readable/CSV/plotter/binary, #CFG line
+│   ├── befehle.*              commands from serial monitor and web interface
+│   ├── motor.*                drive on core 0: parameters, safety checks, messages
+│   ├── einstellungen.*        settings in flash (/einst.bin, fallback EEPROM): tare, factor, drive;
+│   │                          WLAN credentials (/wlan.bin)
+│   ├── meldung.*              messages to USB and web log
+│   ├── archiv.h               batch archive (.wza): layout, chunked reader (export/import)
+│   ├── pruefsumme.*           CRC-32 (flash) and CRC-8 (binary frame)
+│   ├── rahmen.h               USB binary frame (mode 4)
+│   ├── welford.h              Welford statistics (mean, variance)
+│   ├── watchdog.*             hardware watchdog for core 0, heartbeat monitoring of core 1, stack usage
+│   ├── presse.*               press process: start check, force-path curve, indicators
+│   ├── sitzungen.*            sessions and presses in flash (LittleFS)
 │   ├── treiber/
-│   │   ├── ADS1256.*          RDATAC-Dauerbetrieb, Interrupt (im RAM), Ringpuffer, Lückenerkennung
-│   │   ├── Antrieb.*          HB808C: PWM-Schritte, Rampen, Endpunkt-Kalibrierung, Kraftüberwachung
-│   │   └── SensorWaechter.h   Sensorfehler: Messwert übersteuert oder eingefroren
+│   │   ├── ADS1256.*          RDATAC continuous mode, interrupt (in RAM), ring buffer, gap detection
+│   │   ├── Antrieb.*          HB808C: PWM steps, ramps, end point calibration, force monitoring
+│   │   └── SensorWaechter.h   sensor fault: reading clipped or frozen
 │   └── web/
-│       ├── wlan.*             WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wlan'
-│       ├── wlan_web.cpp       Routen der WLAN-Seite, Umleitung der Hotspot-Anfragen
-│       ├── webserver.*        HTTP-Routen, JSON für /daten
-│       ├── presse_web.cpp     Routen der Hauptseite (/, /presse), Sitzungen, Export
-│       ├── livedaten.*        Diagrammpunkte und Live-Statistik
-│       └── seiten/            webui.h (Waage & Antrieb), presse.h (Hauptseite: Setzen, Auswertung, Einstellungen), wlan_seite.h (WLAN), webstil.h,
-│                              sprache.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
-├── tools/waegezelle_plot.py   PC-Programm für Live-Anzeige und Aufzeichnung über USB
-├── tools/steifigkeit_pruefen.py  Steifigkeitsprüfung bis 20 kg (Kraft-Weg, Linearität, Hysterese) über USB
-├── tools/motortest/          eigener Sketch nur für den Antrieb (Fehlersuche, OHNE Kraftüberwachung;
-│                             Befehle über seriellen Monitor/Plotter, 'h' = Hilfe)
-├── tools/sprache_pruefen.py   prüft, ob jeder Text der Weboberfläche eine englische Übersetzung hat
-├── tools/ram_pruefen.py       prüft nach dem Übersetzen, dass die Interrupt-Routinen nichts im Flash aufrufen
-├── tools/seiten_packen.py     erzeugt src/web/seiten/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
-├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
-├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
-├── docs/                      Verdrahtungsplan, Hardwaredaten (hardware.md / hardware.en.md)
-└── pcb/                       Steuerplatine (KiCad 10, Entwurf): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
+│       ├── wlan.*             WLAN connection, mDNS, setup hotspot, command 'wlan'
+│       ├── wlan_web.cpp       routes of the WLAN page, redirect of hotspot requests
+│       ├── webserver.*        HTTP routes, JSON for /daten
+│       ├── presse_web.cpp     main page routes (/, /presse), sessions, export
+│       ├── livedaten.*        chart points and live statistics
+│       └── seiten/            webui.h (scale & drive), presse.h (main page: seating, evaluation, settings), wlan_seite.h (WLAN), webstil.h,
+│                              sprache.h (DE/EN); gz/ = gzip versions served by the firmware
+├── tools/waegezelle_plot.py   PC program for live display and recording over USB
+├── tools/steifigkeit_pruefen.py  stiffness check up to 20 kg (force-path, linearity, hysteresis) over USB
+├── tools/motortest/          separate sketch for the drive only (troubleshooting, WITHOUT force monitoring;
+│                             commands via serial monitor/plotter, 'h' = help)
+├── tools/sprache_pruefen.py   checks that every web UI text has an English translation
+├── tools/ram_pruefen.py       checks after compiling that the interrupt routines call nothing in flash
+├── tools/seiten_packen.py     generates src/web/seiten/gz/ from the pages (run after every page change)
+├── tests/host/                tests of the hardware-independent logic on the PC (sh tests/host/run.sh)
+├── .github/workflows/         CI: tests, translations, compile without warnings, RAM limit, interrupt code in RAM
+├── docs/                      wiring diagram, hardware data (hardware.md / hardware.en.md)
+└── pcb/                       control board (KiCad 10, draft): steuerplatine/ is generated by werkzeug/platine_erzeugen.py
 ```
 
-### Datenformate
+### Data formats
 
-**USB, Binärmodus (`m 4`):** 8 Byte je Messwert
+**USB, binary mode (`m 4`):** 8 bytes per sample
 
-| Byte | Inhalt |
+| Byte | Content |
 |---|---|
-| 0–1 | Synchronwort `A5 5A` |
-| 2–3 | laufende Nummer, uint16 little-endian (Lücke = verlorene Werte) |
-| 4–6 | Messwert in Counts, int24 little-endian, Zweierkomplement |
-| 7 | CRC-8 (Polynom 0x07, Startwert 0x00) über Byte 2–6 |
+| 0–1 | sync word `A5 5A` |
+| 2–3 | sequence number, uint16 little-endian (gap = lost samples) |
+| 4–6 | sample in counts, int24 little-endian, two's complement |
+| 7 | CRC-8 (polynomial 0x07, initial value 0x00) over bytes 2–6 |
 
-Textmeldungen beginnen immer mit `#` und können zwischen den Rahmen stehen. Die Zeile `#CFG …` enthält alle
-Umrechnungsgrößen (Datenrate, µV pro Count, Tara, Faktor) und wird nach jeder Änderung gesendet:
+Text messages always start with `#` and can appear between the frames. The `#CFG …` line contains all
+conversion values (data rate, µV per count, tare, factor) and is sent after every change:
 
 ```
-Gramm = (Counts − tara) / faktor
-µV    = Counts × uv_count
+grams = (counts − tara) / faktor
+µV    = counts × uv_count
 ```
 
-**USB, CSV-Modus (`m 2`):** `seq,t_us,roh` mit Ganzzahlen.
+**USB, CSV mode (`m 2`):** `seq,t_us,roh` (sequence, time in µs, raw counts) as integers.
 
 **HTTP:**
 
-| Adresse | Inhalt |
+| Address | Content |
 |---|---|
-| `GET /` (auch `/presse`) / `GET /geraet` | Hauptseite / Waage & Antrieb, gzip-komprimiert (`Content-Encoding: gzip`). Auch während der Antrieb fährt: der Pico sendet in Stücken von 2 KB und leert dazwischen die Puffer für Messwerte und Pressaufzeichnung. Die Hauptseite fragt vor dem Verlassen nach, solange der Antrieb fährt (die Rohdaten der laufenden Pressung im Browser wären sonst unvollständig). |
-| `GET /stil.css` / `GET /sprache.js` | gemeinsames Stylesheet / Sprachwahl mit den englischen Texten beider Seiten (gzip, 5 min zwischengespeichert) |
-| `GET /daten?p=<punkt>&l=<log>` | JSON: Konfiguration, Diagrammpunkte (Zeit, Mittel, Min, Max, geglättet), Statistik, neue Protokollzeilen |
-| `POST /cmd` mit `c=<befehl>` | führt einen Befehl aus (Kopfzeile `X-Waegezelle: 1` nötig, siehe unten) |
-| `GET /presse/status` | JSON: Bereitschaft, Antrieb, aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
-| `GET /presse/roh?id=&ab=` | binär: jede Probe der laufenden/letzten Pressung ab Probe `ab` (Kopf 48 Byte + 8 Byte je Probe, Format in `src/web/presse_web.cpp` und `src/presse.h`) |
-| `GET /sitzungen` | JSON: alle Sitzungen und Speicherbelegung |
-| `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/sitzungen.h`) |
-| `GET /sitzung/export?id=&f=csv\|json` | Export zum Herunterladen (JSON enthält unter `sitzung.zusatz` die Zusatzdaten) |
-| `GET /sitzung/archiv?id=` | Los-Archiv `los_NNNN.wza`: alle Dateien des Los-Ordners unverändert (Aufbau siehe unten); 409, solange der Antrieb fährt |
-| `POST /sitzung/import` | Rumpf = Los-Archiv (`application/octet-stream`), Kopfzeile `X-Waegezelle: 1` → `{"ok":1,"id":<Nr>}` bzw. 422 (Grund im Protokoll). Die alte Nummer wird übernommen, wenn sie frei ist, sonst die nächste freie; das aktive Los bleibt |
-| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | Zusatzdaten der Hauptseite (`/s/<id>/zusatz.json`: Ladedaten, Sortierung, nächste Hülsennummer, je Pressung Hülse/v0/CBTO/Flieger/Bemerkung) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 16 KB, Kopfzeile `X-Waegezelle: 1`; 409, solange der Antrieb fährt |
-| `POST /sitzung` mit `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | Sitzungen verwalten, `presse_loeschen` mit `id` und `nr` löscht eine Pressung (Kopfzeile `X-Waegezelle: 1`) |
-| `POST /zeit` mit `t=<unix>&tz=<min>` | Uhrzeit vom Browser (Kopfzeile `X-Waegezelle: 1`) |
-| `GET /wlan` | WLAN-Seite; über den Einrichtungs-Hotspot die einzige Seite (alles andere: Umleitung 302 dorthin) |
-| `GET /wlan/status` | JSON: Hotspot (`hs`, `hsssid`, `hsip`, `aus` = s bis zum Schließen), Verbindung (`verb`, `ssid`, `ip`, `name`, `rssi`), `fehler` (1 Netz nicht gefunden, 2 Passwort falsch, 3 fehlgeschlagen). Das Passwort wird nie gesendet. |
-| `GET /wlan/netze` | JSON: Ergebnis der Netzsuche, `[ssid, rssi, offen]` je Netz (`{"such":1}`, solange sie läuft) |
-| `POST /wlan` mit `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | Netzsuche starten, Zugangsdaten speichern (`ssid`, `pw` – fehlt es, bleibt das bisherige –, `name`), Hotspot öffnen/schließen, Zugangsdaten löschen (Kopfzeile `X-Waegezelle: 1`) |
+| `GET /` (also `/presse`) / `GET /geraet` | main page / scale & drive, gzip-compressed (`Content-Encoding: gzip`). Also while the drive is moving: the Pico sends in 2 KB pieces and drains the buffers for samples and the press recording in between. The main page asks before leaving while the drive is moving (otherwise the browser's raw data of the running press would be incomplete). |
+| `GET /stil.css` / `GET /sprache.js` | shared stylesheet / language switch with the English texts of both pages (gzip, cached for 5 min) |
+| `GET /daten?p=<point>&l=<log>` | JSON: configuration, chart points (time, mean, min, max, smoothed), statistics, new log lines |
+| `POST /cmd` with `c=<command>` | executes a command (header `X-Waegezelle: 1` required, see below) |
+| `GET /presse/status` | JSON: readiness, drive, active session, live curve, raw data status, new log lines |
+| `GET /presse/roh?id=&ab=` | binary: every sample of the running/last press from sample `ab` (header 48 bytes + 8 bytes per sample, format in `src/web/presse_web.cpp` and `src/presse.h`) |
+| `GET /sitzungen` | JSON: all sessions and storage usage |
+| `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binary: headers of all presses / one press (format in `src/sitzungen.h`) |
+| `GET /sitzung/export?id=&f=csv\|json` | export for download (the JSON contains the additional data under `sitzung.zusatz`) |
+| `GET /sitzung/archiv?id=` | batch archive `los_NNNN.wza`: all files of the batch folder unchanged (layout see below); 409 while the drive is moving |
+| `POST /sitzung/import` | body = batch archive (`application/octet-stream`), header `X-Waegezelle: 1` → `{"ok":1,"id":<no>}` or 422 (reason in the log). The old number is kept if it is free, otherwise the next free one is used; the active batch stays active |
+| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | additional data of the main page (`/s/<id>/zusatz.json`: load data, sorting, next case number, per press case/MV/CBTO/flyer/remark) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 16 KB, header `X-Waegezelle: 1`; 409 while the drive is moving |
+| `POST /sitzung` with `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | manage sessions (new/select/close/rename/delete; `presse_loeschen` with `id` and `nr` deletes one press; header `X-Waegezelle: 1`) |
+| `POST /zeit` with `t=<unix>&tz=<min>` | time from the browser (header `X-Waegezelle: 1`) |
+| `GET /wlan` | WLAN page; the only page through the setup hotspot (everything else: 302 redirect to it) |
+| `GET /wlan/status` | JSON: hotspot (`hs`, `hsssid`, `hsip`, `aus` = s until it closes), connection (`verb`, `ssid`, `ip`, `name`, `rssi`), `fehler` (1 network not found, 2 wrong password, 3 failed). The password is never sent. |
+| `GET /wlan/netze` | JSON: result of the network search, `[ssid, rssi, open]` per network (`{"such":1}` while it runs) |
+| `POST /wlan` with `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | start network search, save credentials (`ssid`, `pw` – if missing, the current one is kept –, `name`), open/close hotspot, delete credentials (header `X-Waegezelle: 1`) |
 
-Schreibende Anfragen (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/sitzung/import`, `/zeit`, `/wlan`) müssen die Kopfzeile `X-Waegezelle: 1` mitschicken, sonst
-antwortet der Pico mit 403. Ein Browser setzt eine solche Kopfzeile für eine fremde Webseite nur nach einer
-CORS-Vorabfrage, die der Pico nie erlaubt. So kann keine andere Webseite (Link, Bild, Formular) einen Befehl oder
-eine Fahrt auslösen. Von der Kommandozeile:
+Writing requests (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/sitzung/import`, `/zeit`, `/wlan`) must send the header `X-Waegezelle: 1`, otherwise the
+Pico answers with 403. A browser only sets such a header for a foreign web page after a
+CORS preflight, which the Pico never allows. So no other web page (link, image, form) can trigger a command or
+a move. From the command line:
 
 ```
 curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
 ```
 
-**Los-Archiv (`.wza`, `src/archiv.h`):** alle Dateien von `/s/<id>/` unverändert (little-endian). Kopf 16 Byte:
-`"WZA1"` | Version u16 (1) | Anzahl Dateien u16 | Summe der Dateigrößen u32 | Nummer des Loses u16 | 0 u16. Dann je
-Datei: Name (16 Byte, mit `\0` aufgefüllt, `[a-z0-9._]`) | Größe u32 | Inhalt | CRC-32 des Inhalts. `meta.bin` steht
-zuerst. Der Import schreibt in einen neuen Ordner mit der Marke `import.lauf` und legt `meta.bin` (mit der neuen
-Nummer) erst zuletzt an; eine nach Stromausfall stehengebliebene Marke räumt der nächste Start weg. Sichern und
-Einspielen von der Kommandozeile:
+**Batch archive (`.wza`, `src/archiv.h`):** all files of `/s/<id>/` unchanged (little-endian). Header 16 bytes:
+`"WZA1"` | version u16 (1) | number of files u16 | sum of file sizes u32 | batch number u16 | 0 u16. Then per
+file: name (16 bytes, padded with `\0`, `[a-z0-9._]`) | size u32 | content | CRC-32 of the content. `meta.bin` comes
+first. Import writes into a new folder carrying the marker `import.lauf` and creates `meta.bin` (with the new
+number) last; a marker left behind by a power failure is cleaned up at the next start. Saving and restoring from
+the command line:
 
 ```
 curl -o los_0007.wza "http://waegezelle.local/sitzung/archiv?id=7"
 curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --data-binary @los_0007.wza http://waegezelle.local/sitzung/import
 ```
 
-## Hinweise
+## Notes
 
-- Die Weboberfläche hat **keinen Passwortschutz**. Jeder im selben WLAN kann tarieren, kalibrieren, die
-  Datenrate ändern und den Antrieb fahren. Die Kopfzeile `X-Waegezelle` schützt nur vor fremden Webseiten im
-  Browser, nicht vor Programmen im Netz. Die Presse daher nur in einem eigenen, vertrauenswürdigen WLAN betreiben.
-- Beim Speichern (`s`) und bei Ratenwechseln gehen kurz Messwerte verloren; sie werden gezählt.
-- `wlan aus` lässt sich nur über USB rückgängig machen.
-- Der **Einrichtungs-Hotspot ist offen** (ohne Passwort) und nur zur Einrichtung gedacht; darüber ist nur die
-  WLAN-Seite erreichbar. Wer in Funkreichweite ist, während er offen ist, kann die Zugangsdaten ändern. Das
-  WLAN-Passwort steht im Klartext im Flash des Pico.
-- **Watchdog:** Hängt Kern 0 länger als 8 s, startet der Pico neu. Kern 1 meldet sich ständig mit einem
-  Herzschlag; bleibt er länger als 1 s aus, sperrt Kern 0 sofort die Schrittimpulse und startet neu. Nach so einem
-  Neustart steht eine Warnung im Protokoll, `wd` zeigt den Grund. Ungespeicherte Tara/Kalibrierung geht dabei verloren.
-  `wd` zeigt außerdem, wie viel Stapel jeder Kern seit dem Start höchstens belegt hat.
-- **Einstellungen speichern (`s`):** Die Firmware schreibt `/einst.neu`, liest sie zurück und benennt sie auf
-  `/einst.bin` um. Ein Stromausfall dabei hinterlässt immer die alte oder die neue Fassung. Ältere Firmware
-  speicherte im EEPROM-Bereich; diese Werte werden beim ersten Start übernommen und mit `s` in die Datei geschrieben.
-- **Tests:** `sh tests/host/run.sh` (braucht g++, unter Windows z. B. in WSL) prüft CRC, Binärrahmen, Statistik und
-  die Sensorfehler-Erkennung auf dem PC. `python tools/sprache_pruefen.py` prüft, ob jeder Text der Weboberfläche
-  eine englische Übersetzung hat. Die GitHub-Action `.github/workflows/firmware.yml` führt diese Prüfungen aus und
-  übersetzt die Firmware; sie schlägt bei Compiler-Warnungen, mehr als 410 000 Byte statischem RAM, veralteten
-  gzip-Seiten (`python tools/seiten_packen.py --pruefen`) oder einem Aufruf in den Flash aus Interrupt-Code fehl (`python tools/ram_pruefen.py <build-ordner>` nach
-  `arduino-cli compile --build-path <build-ordner>`).
+- The web interface has **no password protection**. Anyone on the same WLAN can tare, calibrate, change the
+  data rate and move the drive. The `X-Waegezelle` header only protects against foreign web pages in the
+  browser, not against programs on the network. Therefore only operate the press on a private, trusted WLAN.
+- When saving (`s`) and when changing rates, a few samples are lost; they are counted.
+- `wlan aus` (WLAN off) can only be undone over USB.
+- The **setup hotspot is open** (no password) and only meant for setup; only the WLAN page is reachable through
+  it. Anyone within radio range while it is open can change the credentials. The WLAN password is stored in plain
+  text in the Pico's flash.
+- **Watchdog:** If core 0 hangs for more than 8 s, the Pico restarts. Core 1 constantly reports with a
+  heartbeat; if it stops for more than 1 s, core 0 immediately blocks the step pulses and restarts. After such a
+  restart there is a warning in the log, `wd` shows the reason. Unsaved tare/calibration is lost.
+  `wd` also shows the maximum stack each core has used since start-up.
+- **Saving settings (`s`):** The firmware writes `/einst.neu`, reads it back and renames it to
+  `/einst.bin`. A power failure during this always leaves the old or the new version. Older firmware
+  stored in the EEPROM area; these values are taken over on the first start and written to the file with `s`.
+- **Tests:** `sh tests/host/run.sh` (needs g++, on Windows e.g. in WSL) checks CRC, binary frame, statistics and
+  sensor fault detection on the PC. `python tools/sprache_pruefen.py` checks that every text of the web interface has
+  an English translation. The GitHub action `.github/workflows/firmware.yml` runs these checks and
+  compiles the firmware; it fails on compiler warnings, more than 410 000 bytes of static RAM, outdated gzip pages
+  (`python tools/seiten_packen.py --pruefen`) or a call into flash from interrupt code (`python tools/ram_pruefen.py <build-folder>` after
+  `arduino-cli compile --build-path <build-folder>`).
 
-## Lizenz
+## Licence
 
-- **Software** (Firmware `Waegezelle_Test.ino`, `src/`, `tools/`, `tests/`, `pcb/werkzeug/`): GNU General Public
-  License v3.0 oder neuer (`GPL-3.0-or-later`), siehe [LICENSE](LICENSE).
-- **Hardware** (Steuerplatine `pcb/steuerplatine/`, 3D-Druckteile `3dprint/`): CERN Open Hardware Licence v2 –
-  Strongly Reciprocal (`CERN-OHL-S-2.0`), siehe [LICENSE-HARDWARE](LICENSE-HARDWARE).
-- **Dokumentation** (`*.md`, `docs/`): wie die Software, GPL-3.0-or-later.
+- **Software** (firmware `Waegezelle_Test.ino`, `src/`, `tools/`, `tests/`, `pcb/werkzeug/`): GNU General Public
+  License v3.0 or later (`GPL-3.0-or-later`), see [LICENSE](LICENSE).
+- **Hardware** (control board `pcb/steuerplatine/`, 3D-printed parts `3dprint/`): CERN Open Hardware Licence v2 –
+  Strongly Reciprocal (`CERN-OHL-S-2.0`), see [LICENSE-HARDWARE](LICENSE-HARDWARE).
+- **Documentation** (`*.md`, `docs/`): same as the software, GPL-3.0-or-later.
 
 Copyright © 2026 EggCe

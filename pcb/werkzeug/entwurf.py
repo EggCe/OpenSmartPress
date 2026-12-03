@@ -239,8 +239,7 @@ LCSC = {
     'C28': ('C3834556', '100nF 50V'), 'C29': ('C3834556', '100nF 50V'),
     'R32': ('C21189', None),
     # THT und Quarz
-    # steckbare Schraubklemmen KANGNEX 3,81 mm, Stiftleiste gewinkelt geschlossen; Schraubstecker separat bestellen:
-    # 8P C14234, 5P C3804, 3P C8413 (WJ15EDGK-3.81-xxP)
+    # steckbare Schraubklemmen KANGNEX 3,81 mm, Stiftleiste gewinkelt geschlossen; Schraubstecker: LOSE_TEILE
     'J1': ('C720557', None),                        # DC-005-A200 Hohlbuchse 5,5x2,1 (Stift 2,0), 30 V 3 A
     'J2': ('C14235', None),                         # WJ15EDGRC-3.81-8P
     'J3': ('C8395', None),                          # WJ15EDGRC-3.81-05P
@@ -250,6 +249,14 @@ LCSC = {
     'Y1': ('C479151', None),                        # 49SAT08000122080, 8 MHz 12 pF HC-49S-SMD (7,68 MHz gibt es
                                                     # bei LCSC nicht; ADS1256 erlaubt 2–10 MHz, TI nennt selbst 8 MHz)
 }
+
+# Lose mitbestellte Teile (nicht bestückt, keine CPL-Zeile): je Platine (LCSC, Stück, Teil, passend zu)
+LOSE_TEILE = [
+    ('C14234', 1, 'WJ15EDGK-3.81-08P Schraubstecker 8-pol. 3,81 mm', 'J2 HB808C'),
+    ('C3804', 1, 'WJ15EDGK-3.81-05P Schraubstecker 5-pol. 3,81 mm', 'J3 Waegezelle'),
+    ('C8413', 1, 'WJ15EDGK-3.81-03P Schraubstecker 3-pol. 3,81 mm', 'J4 Taster'),
+]
+
 for _t in TEILE:
     if _t['ref'] in LCSC:
         _nr, _wert = LCSC[_t['ref']]

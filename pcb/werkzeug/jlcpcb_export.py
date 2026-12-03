@@ -7,6 +7,8 @@ Ausgabe in pcb/steuerplatine/fertigung/:
   steuerplatine_bom.csv        Comment, Designator, Footprint, LCSC Part #  (nur Teile mit LCSC-Nummer)
   steuerplatine_cpl.csv        Designator, Mid X, Mid Y, Layer, Rotation    (dieselben Teile)
   von_hand.csv                 alles ohne LCSC-Nummer (THT, Quarz, ...) zum Selbstbestücken
+  lose_teile.csv               lose mitzubestellende Teile je Platine (Schraubstecker), entwurf.LOSE_TEILE;
+                               nicht in BOM/CPL, damit JLCPCB sie nicht bestücken will
 
 Drehwinkel: KiCad-Winkel + Korrektur je Footprint-Familie (DREH_KORREKTUR). Die Korrekturen sind Erfahrungswerte;
 in der Bestückungsvorschau von JLCPCB jede Pin-1-Lage prüfen und hier nachtragen.
@@ -126,6 +128,10 @@ def stueckliste_und_cpl():
         w = csv.writer(f)
         w.writerow(['Designator', 'Wert', 'Footprint'])
         w.writerows(hand)
+    with open(os.path.join(AUS, 'lose_teile.csv'), 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(['LCSC Part #', 'Quantity', 'Comment', 'Passend zu'])
+        w.writerows(entwurf.LOSE_TEILE)
     return len(bom), len(cpl), hand
 
 
@@ -136,6 +142,7 @@ def main():
     print('Gerber-ZIP:', zipname, '(%d Dateien: %s)' % (len(dateien), ', '.join(dateien)))
     print('BOM: %d Positionen, CPL: %d Bauteile' % (n_bom, n_cpl))
     print('von Hand:', ', '.join(f'{r} ({w})' for r, w, _ in hand))
+    print('lose:', ', '.join(f'{n}x {nr}' for nr, n, _, _ in entwurf.LOSE_TEILE))
 
 
 if __name__ == '__main__':

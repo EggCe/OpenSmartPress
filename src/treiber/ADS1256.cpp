@@ -40,7 +40,7 @@ static inline __attribute__((always_inline)) void spiLesen3(spi_inst_t *spi, uin
   }
 }
 
-// Datenraten für 7,68-MHz-Quarz
+// Datenraten (Stufen) für 7,68-MHz-Quarz
 const ADS1256::RateEntry ADS1256::RATES[] = {
   {2.5f, DR_2_5}, {5.0f, DR_5}, {10.0f, DR_10}, {15.0f, DR_15},
   {25.0f, DR_25}, {30.0f, DR_30}, {50.0f, DR_50}, {60.0f, DR_60},
@@ -51,10 +51,11 @@ const ADS1256::RateEntry ADS1256::RATES[] = {
 // Sendedaten beim Lesen: 0x00 ist im RDATAC-Modus harmlos (weder SDATAC noch RESET)
 static const uint8_t NULLEN[3] = {0x00, 0x00, 0x00};
 
-ADS1256::ADS1256(SPIClass &spi, uint8_t pinCS, uint8_t pinDRDY, int8_t pinPDWN, float vref, uint32_t spiTakt)
+ADS1256::ADS1256(SPIClass &spi, uint8_t pinCS, uint8_t pinDRDY, int8_t pinPDWN, float vref, uint32_t spiTakt,
+                 float taktHz)
   : _spi(spi),
     _spiSettings(spiTakt, MSBFIRST, SPI_MODE1),   // CPOL 0, CPHA 1
-    _spiTakt(spiTakt),
+    _spiTakt(spiTakt), _taktFaktor(taktHz / TAKT_NENN_HZ),
     _pinCS(pinCS), _pinDRDY(pinDRDY), _pinPDWN(pinPDWN), _vref(vref) {}
 
 // ---------------------------------------------------------------------------
@@ -239,7 +240,7 @@ const char *ADS1256::statusText(Status s) {
 
 // Periodendauer und Lückenschwelle (1,5 Perioden) zur aktuellen Datenrate
 void ADS1256::neuePeriode() {
-  float sps = rateFromCode(_cfg.drateCode);
+  float sps = sampleRate();
   if (sps <= 0.0f) sps = 100.0f;
   _periodeNs = (uint32_t)(1.0e9f / sps + 0.5f);
   _lueckeUs  = (uint32_t)((float)_periodeNs * 1.5f / 1000.0f);
@@ -495,6 +496,15 @@ double ADS1256::microvoltsPerCount() const {
 bool ADS1256::codeFromRate(float sps, uint8_t &code) {
   for (uint8_t i = 0; i < rateCount(); i++) {
     if (fabsf(RATES[i].sps - sps) < 0.01f) { code = RATES[i].code; return true; }
+  }
+  return false;
+}
+
+bool ADS1256::codeFuerRate(float sps, uint8_t &code) const {
+  if (codeFromRate(sps, code)) return true;
+  for (uint8_t i = 0; i < rateCount(); i++) {
+    const float ist = RATES[i].sps * _taktFaktor;
+    if (fabsf(ist - sps) <= 0.01f * ist) { code = RATES[i].code; return true; }
   }
   return false;
 }

@@ -18,7 +18,10 @@ static_assert(SensorWaechter::CLIP_GRENZE == ADS1256::CLIP_GRENZE,
               "Uebersteuerungsgrenze im SensorWaechter und im ADS1256-Treiber muss gleich sein");
 static_assert(PIN_ADS_DRDY < 32, "DRDY-Interrupt liest den Pin aus sio_hw->gpio_in (nur GPIO 0..31)");
 
-ADS1256 ads(SPI, PIN_ADS_CS, PIN_ADS_DRDY, PIN_ADS_PDWN, VREF_V, SPI_TAKT_HZ);
+static_assert(ADS_TAKT_HZ >= 2.0e6f && ADS_TAKT_HZ <= 10.0e6f, "ADS1256: Quarz 2..10 MHz (Datenblatt)");
+static_assert(SPI_TAKT_HZ <= ADS_TAKT_HZ / 4.0f, "ADS1256: SCLK hoechstens fCLKIN/4");
+
+ADS1256 ads(SPI, PIN_ADS_CS, PIN_ADS_DRDY, PIN_ADS_PDWN, VREF_V, SPI_TAKT_HZ, ADS_TAKT_HZ);
 bool    adsOk = false;
 
 // ---------------------------------------------------------------------------
@@ -141,8 +144,9 @@ bool initADS() {
   liveZeitNeustart();
   messTimeoutNeustart(true);
 
-  meld.printf("# ADS1256 bereit: PGA %u, %.1f SPS, Messbereich +-%.3f mV, 1 Count = %.4f nV\n",
-              ads.gain(), ads.sampleRate(), ads.fullScaleMicrovolts() / 1000.0,
+  meld.printf("# ADS1256 bereit: PGA %u, %.1f SPS (Stufe %g, Quarz %.3f MHz), Messbereich +-%.3f mV, "
+              "1 Count = %.4f nV\n",
+              ads.gain(), ads.sampleRate(), ads.stufe(), ads.taktHz() / 1e6, ads.fullScaleMicrovolts() / 1000.0,
               ads.microvoltsPerCount() * 1000.0);
   meld.printf("# Register geprueft: OK. Dauerbetrieb (RDATAC + DRDY-Interrupt auf Kern 1), SPI %.2f MHz\n",
               ads.spiTakt() / 1e6);
@@ -163,7 +167,7 @@ bool setzeRate(uint8_t code, bool melden) {
     ok = false;
   }
   if (melden) {
-    if (ok) meld.printf("# Datenrate: %.1f SPS (ADC neu kalibriert)\n", ads.sampleRate());
+    if (ok) meld.printf("# Datenrate: %.1f SPS (Stufe %g, ADC neu kalibriert)\n", ads.sampleRate(), ads.stufe());
     else    meld.println(F("# FEHLER: Datenrate konnte nicht gesetzt werden (Timeout oder Ruecklesefehler)."));
   }
   sendeCfg();

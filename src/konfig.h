@@ -44,7 +44,8 @@ constexpr uint8_t PIN_GEBER_B     = 11;
 // Analoge Kenngrößen und Grenzwerte
 // ===========================================================================
 constexpr float    VREF_V         = 2.50f;      // ADR03
-constexpr uint32_t SPI_TAKT_HZ    = 1900000;    // max. fCLKIN/4 = 1,92 MHz
+constexpr float    ADS_TAKT_HZ    = 8000000.0f; // ADS1256-Quarz: Steuerplatine 8 MHz (Y1), ADS1256-Modul 7,68 MHz
+constexpr uint32_t SPI_TAKT_HZ    = 1900000;    // max. fCLKIN/4 (1,92 MHz bei 7,68 MHz, 2 MHz bei 8 MHz)
 constexpr float    ERREGUNG_V     = 5.00f;      // Brückenspeisung (LT3042)
 constexpr float    NENNLAST_G     = 50000.0f;   // 50 kg
 constexpr float    WARNGRENZE_G   = 50000.0f;   // 100 % Nennlast
