@@ -1,12 +1,14 @@
-# Steuerplatine (Entwurf v0.1)
+# Steuerplatine (v1.0)
 
 Trägerplatine für den Pico 2 W(H), ADS1256 (direkt bestückt), LT3042 und die Motorsignale, versorgt aus dem
 24-V-Netzteil des Motortreibers. KiCad 10, 2 Lagen, 126 × 55 mm (vier M3-Löcher in den Ecken, Lochbild 119 × 48 mm), für JLCPCB-Bestückung (SMD) ausgelegt;
 Schraubklemmen und Buchsenleisten für den Pico sind THT.
 
-**Stand:** geroutet (Freerouting 2.5 + Nachbearbeitung), ERC 0, DRC 0, keine offenen Verbindungen,
-Schaltplan = Platine, LCSC-Nummern eingetragen, JLCPCB-Daten in `steuerplatine/fertigung/`. Noch nicht gefertigt;
-vor der Bestellung die Liste unten abarbeiten.
+**Stand v1.0 (2026-12-04):** funktionsfähig, Fertigungsdaten in `steuerplatine/fertigung/` freigegeben und mit dem
+Git-Tag `steuerplatine-v1.0` eingefroren (Gerber vom 2026-11-25, CPL mit U1-Korrektur vom 2026-11-27; ein neuer
+Export ergibt bis auf die Zeitstempel dieselben Dateien). Geroutet (Freerouting 2.5 + Nachbearbeitung), ERC 0,
+DRC 0, keine offenen Verbindungen, Schaltplan = Platine (`--schematic-parity`), alle Teile mit LCSC-Nummer.
+Für eine Nachbestellung diesen Stand verwenden (`git checkout steuerplatine-v1.0 -- pcb/steuerplatine/fertigung`).
 
 ## Erzeugen
 
@@ -14,13 +16,15 @@ vor der Bestellung die Liste unten abarbeiten.
 
 ```
 "C:/Program Files/KiCad/10.0/bin/python.exe" pcb/werkzeug/platine_erzeugen.py
-"C:/Program Files/KiCad/10.0/bin/python.exe" pcb/werkzeug/routen.py --jar freerouting-2.5.0.jar --java <jdk-25>/bin/java.exe --durchgaenge 30
+"C:/Program Files/KiCad/10.0/bin/python.exe" pcb/werkzeug/routen.py --behalten --jar freerouting-2.5.0.jar --java <jdk-25>/bin/java.exe --durchgaenge 30
 ```
 
 1. `platine_erzeugen.py`: Schaltplan, eigene Symbolbibliothek, Projekt (Netzklassen) und die platzierte, ungeroutete
    Platine. **Überschreibt `steuerplatine.kicad_pcb` samt Leiterbahnen.**
 2. `routen.py`: Specctra-Export, Freerouting (braucht Java 25), Import, danach `nachbearbeiten.py`
    (GND-Vias an Pads, im 5-mm-Raster und in Flächeninseln; LT3042 OUT–OUTS und GND-Pin ans Thermal-Pad; Mindestbreite).
+   `--behalten` ist nötig: ohne löscht `routen.py` alle vorhandenen Bahnen, auch die von `platine_erzeugen.py`
+   vorgegebene Reglerschleife (`VORROUTEN`).
 
 Nur Werte oder LCSC-Nummern in `entwurf.py` geändert (gleiche Footprints): `platine_erzeugen.py --nur-felder`
 erneuert den Schaltplan und gleicht die geroutete Platine ab, ohne Leiterbahnen anzufassen.
@@ -68,8 +72,8 @@ zeigen die tatsächliche Rate, Zeitbezüge (Filter, Timeouts, Pressaufzeichnung)
 
 Drehwinkel in der JLCPCB-Vorschau geprüft (2026-11-24): ICs, SOT-23/-6, SOT-223 mit Korrektur richtig – außer U1
 (LMR16006, C87080): der JLCPCB-Techniker hat sie 2026-11-25 auf 0° gesetzt (Einzelkorrektur `DREH_TEIL`); Dioden und
-Elko ohne Korrektur; Stift-/Buchsenleisten +270°. Für die steckbaren Klemmen J1–J4 (noch ohne Korrektur) die
-Vorschau ansehen: die Steckeröffnung muss zum Platinenrand zeigen (auch bei der Hohlbuchse J1).
+Elko ohne Korrektur; Stift-/Buchsenleisten +270°. Die Hohlbuchse J1 und die steckbaren Klemmen J2–J4 haben keine
+Korrektur: in der Vorschau muss die Steckeröffnung zum Platinenrand zeigen.
 
 Lagerbestand geprüft am 2026-11-24 mit den LCSC-Produktdaten; ausverkaufte Basic-Teile (10k, 100 nF, 1 µF, 10 nF)
 wurden durch gleichwertige Extended-Teile ersetzt, die Spule durch die 5×5-Bauform CYN5040, der Elko durch

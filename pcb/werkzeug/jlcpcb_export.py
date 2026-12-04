@@ -36,9 +36,9 @@ GERBER_LAGEN = ['F.Cu', 'B.Cu', 'F.Paste', 'F.SilkS', 'B.SilkS', 'F.Mask', 'B.Ma
 DREH_KORREKTUR = [  # (Muster auf den Footprint-Namen, Grad)
     (r'^SOT-223', 180), (r'^SOT-23', 180), (r'^TSOT-23', 180),
     (r'^SOIC-', 270), (r'^SSOP-', 270), (r'^MSOP-', 270),
-    # THT (in der JLCPCB-Vorschau 2026-11-24): Stift-/Buchsenleisten liegen dort bei 0° waagrecht. Klemmen: J1
-    # (MKDS-Footprint, WJ500V) braucht 180°, die 3,5-mm-Klemmen J2–J4 (PT-Footprint, DB125) zeigten mit 180° nach innen
-    (r'^PinSocket_1x', 270), (r'^PinHeader_1x', 270), (r'^TerminalBlock_Phoenix_MKDS', 180),
+    # THT (in der JLCPCB-Vorschau 2026-11-24): Stift-/Buchsenleisten liegen dort bei 0° waagrecht. Die Hohlbuchse J1
+    # (BarrelJack_Horizontal) und die steckbaren Klemmen J2–J4 (PhoenixContact_MC) brauchen keine Korrektur
+    (r'^PinSocket_1x', 270), (r'^PinHeader_1x', 270),
     # D_SMA, D_SMB, D_SOD-123 und CP_Elec brauchen keine Korrektur: mit +180° lagen D1/D3/D4 und C1 in der
     # JLCPCB-Vorschau verpolt (geprüft 2026-11-24). Auch SOT-23/-6, SOT-223, SOIC, SSOP, MSOP dort geprüft: richtig.
 ]
