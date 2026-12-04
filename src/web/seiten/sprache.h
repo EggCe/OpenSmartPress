@@ -674,6 +674,8 @@ const WOERTER=/*WOERTER*/{
 "Für die Pressseite übernehmen":"Use on the press page",
 "Übernommen – die Pressseite zieht die Nachgiebigkeit jetzt vom Weg ab (abschaltbar unter Auswertung).":"Done – the press page now subtracts the compliance from the path (can be switched off under Analysis).",
 "Speichern im Browser nicht möglich.":"Cannot save in the browser.",
+"Ergebnis auf dem Pico gespeichert – KI-Agenten können es über MCP abrufen.":"Result saved on the Pico – AI agents can retrieve it via MCP.",
+"Ergebnis konnte nicht auf dem Pico gespeichert werden (Protokoll prüfen).":"Could not save the result on the Pico (check the log).",
 "Vom Weg die Verformung von Rahmen, Spindel, Werkzeug und Wägezelle abziehen (Weg minus Durchbiegung bei der gemessenen Kraft) – Kurven und Wege zeigen dann nur das Werkstück":"Subtract the deformation of frame, screw, tool and load cell from the path (path minus deflection at the measured force) – curves and paths then show the workpiece only",
 "Nachgiebigkeit abziehen":"Subtract compliance",
 "CSV der Steifigkeitsprüfung (Messseite, Antrieb → Steifigkeit prüfen …) laden":"Load the CSV of the stiffness check (measurement page, drive → Check stiffness …)",

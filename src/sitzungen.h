@@ -9,6 +9,8 @@
  *   /s/<id>/import.lauf nur während eines Imports (Archiv .wza); steht sie beim Start noch da, wird der Ordner entfernt
  *   /s/<id>/zusatz.json Daten der Pressseite (Ladedaten, Sortierung, je Pressung Hülse/v0/CBTO), JSON-Objekt
  *                       <= SITZUNG_ZUSATZ_MAX Byte; der Pico speichert es unverändert (nur Rahmen { } geprüft)
+ *   /steif.json         letzte Steifigkeitsprüfung (Seite Waage & Antrieb), JSON-Objekt <= STEIF_MAX Byte, unverändert
+ *                       gespeichert (Aufbau: README, Abschnitt Steifigkeitsprüfung); liest die MCP-Diagnose
  *
  * Gelöschte Pressung: der Indexeintrag bleibt als Grabstein (status = PRESS_GELOESCHT, punkte = 0), die
  * Datei pNNNN.bin wird entfernt. So bleibt Eintrag i = Pressung i+1, Nummern werden nie neu vergeben
@@ -122,6 +124,10 @@ bool     sitzungPresseLoeschen(uint16_t id, uint32_t nr);   // Pressung als gel�
 uint32_t sitzungAnzahlGueltig(uint16_t id);                 // Pressungen ohne die gelöschten
 // zusatz.json ersetzen (atomar über zusatz.neu); daten muss ein JSON-Objekt sein, n <= SITZUNG_ZUSATZ_MAX
 bool     sitzungZusatzSchreiben(uint16_t id, const char *daten, size_t n);
+// Ergebnis der Steifigkeitsprüfung (/steif.json) ersetzen, atomar über /steif.neu; daten = JSON-Objekt <= STEIF_MAX
+constexpr size_t STEIF_MAX = 12288;               // ca. 200 Messpunkte; die Anfrage liegt beim Empfang zweimal im Heap
+constexpr char   STEIF_DATEI[] = "/steif.json";
+bool     steifigkeitSchreiben(const char *daten, size_t n);
 bool     sitzungMetaLesen(uint16_t id, SitzungMeta &m, uint32_t &anzahl);   // anzahl = Indexeinträge
 // Alle Sitzungen (aufsteigend nach id); anzahl = Pressungen ohne die gelöschten
 void     sitzungenAuflisten(void (*cb)(const SitzungMeta &m, uint32_t anzahl, void *ctx), void *ctx);

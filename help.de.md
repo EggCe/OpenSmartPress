@@ -372,8 +372,10 @@ Ergebnis: Kraft-Weg-Kurve (Be- und Entlastung), **Steifigkeit** in kg/mm (Ausgle
 Spitzenkraft, mit R²), **Linearität** (größte Abweichung von der Geraden), **Hysterese** (Be- gegen Entlastung am
 gleichen Weg) – beide in % der Spitzenkraft – und **Nullpunktrückkehr** in g. „CSV speichern“ lädt die Messpunkte
 herunter, **„Für die Setzseite übernehmen“** speichert die Belastungskurve in diesem Browser für die
-Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)). STOPP (oder Esc) hält an, fährt die Zelle
-frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen.
+Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)). Nach einer vollständigen Prüfung werden
+Ergebnis und alle Messpunkte außerdem **auf dem Pico gespeichert** (`/steif.json`, die vorige Prüfung wird ersetzt):
+KI-Agenten lesen sie über die MCP-Schnittstelle (Werkzeug `messkette_diagnose`), unabhängig vom Browser. STOPP (oder
+Esc) hält an, fährt die Zelle frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen.
 
 **Sensorfehler:** Steht der Messwert am Anschlag des ADC (z. B. Aderbruch, fehlende Brückenspeisung) oder ändert er
 sich 64 Werte lang überhaupt nicht (ADC oder SPI hängt), ist die Kraft unbekannt. Dann hält jede Abwärtsfahrt sofort

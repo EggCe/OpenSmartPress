@@ -12,6 +12,8 @@
  *   POST /sitzung/import            Rumpf = Los-Archiv (application/octet-stream) -> {"ok":1,"id":neu}; 422 bei Fehler
  *   GET  /sitzung/zusatz?id=        JSON der Pressseite (Ladedaten, Sortierung, je Pressung Hülse/v0/CBTO), "{}" ohne Datei
  *   POST /sitzung/zusatz?id=        Rumpf (text/plain) = neues JSON-Objekt, <= SITZUNG_ZUSATZ_MAX; 409 während der Fahrt
+ *   GET  /steifigkeit               letzte Steifigkeitsprüfung (/steif.json, von webui.h geschrieben), "{}" ohne Datei
+ *   POST /steifigkeit               Rumpf (text/plain) = JSON-Objekt der Prüfung, <= STEIF_MAX; 409 während der Fahrt
  *   POST /sitzung  a=neu|wahl|zu|aendern|loeschen|presse_loeschen, id, name, notiz, nr
  *   POST /zeit     t = Unix-Zeit, tz = Minuten östlich von UTC
  */
@@ -279,6 +281,24 @@ static void webZusatzSchreiben() {
   const String &d = srv->arg("plain");
   if (d.length() > SITZUNG_ZUSATZ_MAX) { srv->send(413, "text/plain", "zu gross"); return; }
   const bool ok = sitzungZusatzSchreiben(argId("id"), d.c_str(), d.length());
+  srv->send(ok ? 200 : 500, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
+}
+
+// Steifigkeitsprüfung (Seite Waage & Antrieb): Ergebnis und Messpunkte, damit auch Agenten (MCP) sie lesen können
+static void webSteifigkeitLesen() {
+  File f = LittleFS.open(STEIF_DATEI, "r");
+  srv->sendHeader("Cache-Control", "no-store");
+  if (!f || f.size() < 2) { if (f) f.close(); srv->send(200, "application/json", "{}"); return; }
+  srv->streamFile(f, "application/json");
+  f.close();
+}
+
+static void webSteifigkeitSchreiben() {
+  if (!webSchreibenErlaubt()) return;
+  if (presseLaeuft() || antrieb::beschaeftigt()) { srv->send(409, "text/plain", "Antrieb faehrt"); return; }
+  const String &d = srv->arg("plain");
+  if (d.length() > STEIF_MAX) { srv->send(413, "text/plain", "zu gross"); return; }
+  const bool ok = steifigkeitSchreiben(d.c_str(), d.length());
   srv->send(ok ? 200 : 500, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
 }
 
@@ -557,5 +577,7 @@ void presseWebRouten() {
   srv->on("/sitzung/zusatz", HTTP_GET, webZusatzLesen);
   srv->on("/sitzung/zusatz", HTTP_POST, webZusatzSchreiben);
   srv->on("/sitzung", HTTP_POST, webSitzungAktion);
+  srv->on("/steifigkeit", HTTP_GET, webSteifigkeitLesen);
+  srv->on("/steifigkeit", HTTP_POST, webSteifigkeitSchreiben);
   srv->on("/zeit", HTTP_POST, webZeit);
 }

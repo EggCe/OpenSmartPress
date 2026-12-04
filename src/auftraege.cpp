@@ -31,6 +31,13 @@ static uint8_t        vergleichAnzahl = 0;
 static uint8_t        vergleichIndex = 0;
 static float          vergleichSekunden = 3.0f;
 static uint8_t        vergleichStartCode = ADS1256::DR_100;
+static uint8_t        vergleichFertig = 0;        // Raten im letzten vollständigen Vergleich
+static uint32_t       vergleichZeitMs = 0;
+
+// Letzte Rauschanalyse
+static RauschErgebnis rauschLetzte;
+static uint32_t       rauschZeitMs = 0;
+static bool           rauschDa = false;
 
 static void druckeRauschen(const RauschErgebnis &e);
 static void druckeRauschZeile(const RauschErgebnis &e);
@@ -163,6 +170,9 @@ static void auftragFertig() {
 
   RauschErgebnis e = rauschErgebnis(stat, auftragClip);
   if (a == AUFTRAG_RAUSCHEN) {
+    rauschLetzte = e;
+    rauschZeitMs = millis();
+    rauschDa = true;
     druckeRauschen(e);
     druckeRauschZeile(e);
     return;
@@ -268,10 +278,24 @@ static void druckeVergleichstabelle() {
 // ===========================================================================
 // Rauschvergleich über mehrere Datenraten
 // ===========================================================================
+bool letzteRauschanalyse(RauschErgebnis &e, uint32_t &zeitMs) {
+  if (!rauschDa) return false;
+  e = rauschLetzte;
+  zeitMs = rauschZeitMs;
+  return true;
+}
+
+uint8_t letzterRauschvergleich(const RauschErgebnis *&e, uint32_t &zeitMs) {
+  e = vergleichErg;
+  zeitMs = vergleichZeitMs;
+  return vergleichFertig;
+}
+
 void starteVergleich(float sekunden, const float *raten, uint8_t anzahl) {
   vergleichSekunden  = sekunden;
   vergleichAnzahl    = anzahl;
   vergleichIndex     = 0;
+  vergleichFertig    = 0;              // vergleichErg wird jetzt überschrieben
   vergleichStartCode = cfg.drateCode;
   for (uint8_t i = 0; i < anzahl; i++) vergleichRaten[i] = raten[i];
   vergleichAktiv  = true;
@@ -308,7 +332,12 @@ static void vergleichBeenden(bool abgebrochen) {
   vergleichAktiv = false;
   vergleichWeiter = false;
   if (vergleichIndex > 0) druckeVergleichstabelle();
-  if (abgebrochen) meld.println(F("# Rauschvergleich abgebrochen."));
+  if (abgebrochen) {
+    meld.println(F("# Rauschvergleich abgebrochen."));
+  } else {
+    vergleichFertig = (uint8_t)min<uint32_t>(vergleichIndex, VERGLEICH_MAX);
+    vergleichZeitMs = millis();
+  }
   // Ursprüngliche Datenrate wiederherstellen
   if (cfg.drateCode != vergleichStartCode) {
     setzeRate(vergleichStartCode, true);

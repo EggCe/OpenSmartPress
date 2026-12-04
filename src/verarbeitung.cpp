@@ -8,6 +8,8 @@
 #include "filter.h"
 #include "auftraege.h"
 #include "usb_ausgabe.h"
+#include "presse.h"
+#include "treiber/Antrieb.h"
 #include "web/livedaten.h"
 
 // Überwachung
@@ -15,6 +17,13 @@ static uint8_t  warnStufe = 0;            // 0 = ok, 1 = >= 100 %, 2 = >= 120 %
 static bool     adcClip = false;
 static uint32_t clipZuletztMs = 0;
 static uint32_t letzteWarnungMs = 0;
+
+// Nullpunkt in Ruhe (Drift, Rauschen) für die MCP-Diagnose
+static NullpunktVerlauf nullpunkt;
+static uint32_t         probeMs = 0;       // millis() beim Abholen (für alle Werte dieses Aufrufs)
+static bool             probeRuhig = false;
+
+const NullpunktVerlauf &nullpunktVerlauf() { return nullpunkt; }
 
 // DRDY-Timeout
 static uint32_t letzteMessungMs = 0;
@@ -85,6 +94,7 @@ static void verarbeiteMesswert(const ADS1256::Messwert &m) {
   filterUpdate(m.counts);
   ueberwachung(m.counts);
   webAufnehmen(m);
+  nullpunkt.probe(m.counts, probeMs, probeRuhig && !ADS1256::isClipped(m.counts));
 
   // Während eines Auftrags nur die Datenströme (CSV/Binär) weiterlaufen lassen
   if (auftragMesswert(m) && cfg.modus != MODUS_CSV && cfg.modus != MODUS_BINAER) return;
@@ -110,6 +120,8 @@ void messwerteAbholen() {
   // Alle angefallenen Messwerte verarbeiten (begrenzt, damit Befehle zügig drankommen)
   ADS1256::Messwert m;
   uint16_t anzahl = 0;
+  probeMs = millis();
+  probeRuhig = !antrieb::beschaeftigt() && !presseLaeuft() && !auftragLaeuft();
   while (anzahl < 1024 && !vergleichFaellig() && ads.popSample(m)) {
     verarbeiteMesswert(m);
     anzahl++;
