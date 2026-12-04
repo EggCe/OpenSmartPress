@@ -53,5 +53,5 @@ Vorher am alten Pico W: Sitzungen als CSV/JSON exportieren, Einstellungen (`i`, 
 
 ## Steuerplatine v1.1 (künftig)
 
-Andere Steckverbinder, andere LED-Farbe, mehr Status-LEDs, 24-V-Ausgang für den HB808C (Netzteil über das Board weiterleiten) – Details in `pcb/README.md` („Nächste Version (v1.1)“).
+Andere Steckverbinder, andere LED-Farbe, mehr Status-LEDs, 24 V für den HB808C über das Board (eigene 2-polige Buchse, nicht J1, max. 5 A) – Details in `pcb/README.md` („Nächste Version (v1.1)“).
 Die Fertigungsdaten von v1.0 (`pcb/steuerplatine/fertigung/v1.0/`) nicht überschreiben, v1.1 neu exportieren.

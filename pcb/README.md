@@ -155,15 +155,15 @@ Geplant, noch nicht umgesetzt (v1.0 bleibt unverändert in `fertigung/v1.0/`):
       aktiv/Alarm (ALM), Sensorfehler, Pressung läuft. Freie Pico-GPIOs: GP0, GP1, GP8, GP9, GP12–GP15, GP22, GP28
       (GP10/11/26/27 liegen auf J5). Für GPIO-LEDs Pins in `src/konfig.h` und Ansteuerung in der Firmware ergänzen;
       ggf. Silkscreen-Version auf v1.1 setzen.
-- [ ] **Versorgungsausgang für den Motortreiber:** die 24 V des Netzteils über die Platine an einen eigenen Stecker
-      für den HB808C weiterleiten (eine Einspeisung, Verteilung auf dem Board). Dabei beachten:
-      - Strom: HB808C bis 13 A Spitze (Phasenstrom), Versorgungsstrom bei 24 V realistisch einige A – Eingangsbuchse
-        (J1 jetzt 3 A), Ausgangsstecker und Leiterbahnen dafür auslegen (breite Flächen/beide Lagen, 2-oz-Kupfer
-        prüfen); der Motorpfad darf nicht über F1 (PTC 0,5 A) laufen, sondern vor F1 abzweigen, ggf. eigene
-        Sicherung.
-      - Not-Halt: das Schütz muss weiter nur den HB808C trennen, die Platine bleibt davor versorgt. Also entweder den
-        Ausgang über das externe Schütz führen (Klemmen „24 V zum Schütz“ / „vom Schütz zum Treiber“) oder das
-        Schütz vom Board aus nicht umgehen – im README (Not-Halt) und in `docs/hardware.md` nachziehen.
-      - Masseführung: der Motorrückstrom darf nicht durch die ADC-Massefläche fließen (Abzweig direkt am Eingang,
-        Sternpunkt bei J1).
-      - Verpolschutz D1 (SS210, 2 A) liegt im Platinenpfad; für den Motorpfad nicht geeignet.
+- [ ] **24 V für den Motortreiber über das Board:** eigener 2-poliger Eingang für die 24 V des Netzteils (nicht über
+      J1) und ein Ausgangsstecker zum HB808C, die Spannung wird auf der Platine nur durchgereicht. Dabei beachten:
+      - Strom: max. 5 A (im Betrieb, abweichend vom Datenblatt-Spitzenstrom 13 A). Eingangs- und Ausgangsbuchse
+        sowie Leiterbahnen für ≥ 5 A dauerhaft auslegen (breite Flächen, beide Lagen; Erwärmung prüfen).
+      - Getrennt vom Platinenpfad: kein Strom über J1, F1 (PTC 0,5 A) oder D1 (SS210); ggf. eigene Sicherung im
+        Motorpfad.
+      - Not-Halt: das Schütz muss weiter nur den HB808C trennen, die Platine bleibt versorgt. Den Motorpfad also über
+        das externe Schütz führen (z. B. Klemmen „zum Schütz“ / „vom Schütz zum Treiber“) – im README (Not-Halt) und
+        in `docs/hardware.md` nachziehen.
+      - Masse: der Motorrückstrom darf nicht durch die ADC-Massefläche fließen; Motor-GND getrennt führen und nur an
+        einem Punkt mit der Platinenmasse verbinden (oder ganz getrennt lassen, falls beide Eingänge vom selben
+        Netzteil kommen – Masseschleife vermeiden).
