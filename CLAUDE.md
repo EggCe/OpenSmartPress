@@ -73,8 +73,9 @@ translation (see "Bilingual docs and UI" above).
 KiCad 10 project `pcb/steuerplatine/` for a JLCPCB-assembled carrier board (Pico 2 W on sockets, ADS1256,
 LT3042, 24 V). It is generated, not hand-drawn: `pcb/werkzeug/entwurf.py` holds parts, nets, placement and LCSC
 numbers; `platine_erzeugen.py` writes schematic + unrouted board (**overwrites routing**), `routen.py --behalten`
-routes with Freerouting 2.5 (Java 25) and runs `nachbearbeiten.py`, `jlcpcb_export.py` writes Gerber/BOM/CPL to
-`fertigung/`. Run them with KiCad's python (`C:/Program Files/KiCad/10.0/bin/python.exe`). Value/LCSC-only changes:
+routes with Freerouting 2.5 (Java 25) and runs `nachbearbeiten.py`, `jlcpcb_export.py <version>` writes Gerber/BOM/CPL to
+`fertigung/<version>/`. **Released fabrication files are never overwritten**: every change gets a new version folder
+(the script refuses an existing one) and a git tag `steuerplatine-<version>` on release; v1.0 = `fertigung/v1.0/`. Run them with KiCad's python (`C:/Program Files/KiCad/10.0/bin/python.exe`). Value/LCSC-only changes:
 `platine_erzeugen.py --nur-felder`. After every change: ERC, DRC with `--schematic-parity` must be clean. Status,
 part choices, bring-up and open checks are in `pcb/README.md` (German). The board uses an 8 MHz ADS1256 crystal
 (`ADS_TAKT_HZ` in `src/konfig.h`, 7680000 for the old module): rate names ("Stufe", DRATE table) stay the 7.68 MHz

@@ -50,3 +50,8 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 - [ ] Freier Heap (`i`) nach längerem Betrieb mit WLAN noch deutlich über 0 (statischer RAM jetzt ca. 402 KB)
 
 Vorher am alten Pico W: Sitzungen als CSV/JSON exportieren, Einstellungen (`i`, `mp`) notieren — sie wandern nicht mit.
+
+## Steuerplatine v1.1 (künftig)
+
+Andere Steckverbinder, andere LED-Farbe, mehr Status-LEDs – Details in `pcb/README.md` („Nächste Version (v1.1)“).
+Die Fertigungsdaten von v1.0 (`pcb/steuerplatine/fertigung/v1.0/`) nicht überschreiben, v1.1 neu exportieren.

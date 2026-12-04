@@ -1,8 +1,10 @@
 """Fertigungsdaten für JLCPCB: Gerber + Bohrdaten (ZIP), Stückliste (BOM) und Bestückungsdatei (CPL).
 
-    "C:/Program Files/KiCad/10.0/bin/python.exe" pcb/werkzeug/jlcpcb_export.py
+    "C:/Program Files/KiCad/10.0/bin/python.exe" pcb/werkzeug/jlcpcb_export.py v1.1
 
-Ausgabe in pcb/steuerplatine/fertigung/:
+Ausgabe in pcb/steuerplatine/fertigung/<version>/ (neuer Ordner je Version). Freigegebene Fertigungsdaten werden nie
+überschrieben: existiert der Ordner schon, bricht das Skript ab. Für einen Probe-Export eine Arbeitsversion wählen
+(z. B. v1.1-entwurf) und den Ordner danach löschen, nicht committen. Inhalt:
   steuerplatine_gerber.zip     Kupfer, Lötstopp, Bestückungsdruck, Paste oben, Umriss, Bohrungen
   steuerplatine_bom.csv        Comment, Designator, Footprint, LCSC Part #  (nur Teile mit LCSC-Nummer)
   steuerplatine_cpl.csv        Designator, Mid X, Mid Y, Layer, Rotation    (dieselben Teile)
@@ -13,6 +15,7 @@ Ausgabe in pcb/steuerplatine/fertigung/:
 Drehwinkel: KiCad-Winkel + Korrektur je Footprint-Familie (DREH_KORREKTUR). Die Korrekturen sind Erfahrungswerte;
 in der Bestückungsvorschau von JLCPCB jede Pin-1-Lage prüfen und hier nachtragen.
 """
+import argparse
 import csv
 import os
 import re
@@ -29,7 +32,8 @@ KICAD = os.environ.get('KICAD_DIR', 'C:/Program Files/KiCad/10.0')
 CLI = KICAD + '/bin/kicad-cli.exe'
 PROJ = os.path.normpath(os.path.join(HIER, '..', 'steuerplatine'))
 PCB = os.path.join(PROJ, 'steuerplatine.kicad_pcb')
-AUS = os.path.join(PROJ, 'fertigung')
+FERTIGUNG = os.path.join(PROJ, 'fertigung')
+AUS = None  # fertigung/<version>, in main() gesetzt
 
 GERBER_LAGEN = ['F.Cu', 'B.Cu', 'F.Paste', 'F.SilkS', 'B.SilkS', 'F.Mask', 'B.Mask', 'Edge.Cuts']
 
@@ -136,7 +140,17 @@ def stueckliste_und_cpl():
 
 
 def main():
-    os.makedirs(AUS, exist_ok=True)
+    global AUS
+    ap = argparse.ArgumentParser(description='JLCPCB-Fertigungsdaten in einen neuen Versionsordner schreiben')
+    ap.add_argument('version', help='Platinenversion, z. B. v1.1 (Ordnername unter fertigung/)')
+    a = ap.parse_args()
+    if not re.fullmatch(r'v\d+\.\d+[\w.-]*', a.version):
+        sys.exit(f'Version "{a.version}" ungültig, erwartet z. B. v1.1 oder v1.1-entwurf')
+    AUS = os.path.join(FERTIGUNG, a.version)
+    if os.path.exists(AUS):
+        sys.exit(f'{AUS} existiert schon – freigegebene Fertigungsdaten werden nicht überschrieben. '
+                 'Neue Versionsnummer wählen.')
+    os.makedirs(AUS)
     zipname, dateien = gerber()
     n_bom, n_cpl, hand = stueckliste_und_cpl()
     print('Gerber-ZIP:', zipname, '(%d Dateien: %s)' % (len(dateien), ', '.join(dateien)))

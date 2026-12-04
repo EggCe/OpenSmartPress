@@ -4,11 +4,11 @@ Trägerplatine für den Pico 2 W(H), ADS1256 (direkt bestückt), LT3042 und die 
 24-V-Netzteil des Motortreibers. KiCad 10, 2 Lagen, 126 × 55 mm (vier M3-Löcher in den Ecken, Lochbild 119 × 48 mm), für JLCPCB-Bestückung (SMD) ausgelegt;
 Schraubklemmen und Buchsenleisten für den Pico sind THT.
 
-**Stand v1.0 (2026-12-04):** funktionsfähig, Fertigungsdaten in `steuerplatine/fertigung/` freigegeben und mit dem
-Git-Tag `steuerplatine-v1.0` eingefroren (Gerber vom 2026-11-25, CPL mit U1-Korrektur vom 2026-11-27; ein neuer
+**Stand v1.0 (2026-12-04):** funktionsfähig, Fertigungsdaten in `steuerplatine/fertigung/v1.0/` freigegeben und mit
+dem Git-Tag `steuerplatine-v1.0` eingefroren (Gerber vom 2026-11-25, CPL mit U1-Korrektur vom 2026-11-27; ein neuer
 Export ergibt bis auf die Zeitstempel dieselben Dateien). Geroutet (Freerouting 2.5 + Nachbearbeitung), ERC 0,
 DRC 0, keine offenen Verbindungen, Schaltplan = Platine (`--schematic-parity`), alle Teile mit LCSC-Nummer.
-Für eine Nachbestellung diesen Stand verwenden (`git checkout steuerplatine-v1.0 -- pcb/steuerplatine/fertigung`).
+Für eine Nachbestellung `fertigung/v1.0/` hochladen. Geplante Änderungen für v1.1: [unten](#nächste-version-v11).
 
 ## Erzeugen
 
@@ -35,10 +35,13 @@ per „Platine aus Schaltplan aktualisieren“ (F8) übernehmen und die Skripte 
 ## JLCPCB
 
 ```
-"C:/Program Files/KiCad/10.0/bin/python.exe" pcb/werkzeug/jlcpcb_export.py
+"C:/Program Files/KiCad/10.0/bin/python.exe" pcb/werkzeug/jlcpcb_export.py v1.1
 ```
 
-schreibt nach `steuerplatine/fertigung/`: `steuerplatine_gerber.zip` (Gerber + Excellon), `steuerplatine_bom.csv`,
+**Freigegebene Fertigungsdaten werden nie überschrieben.** Jede Version bekommt einen eigenen Ordner
+`steuerplatine/fertigung/<version>/`; existiert er schon, bricht das Skript ab. Neue Version = neue Nummer (und
+Git-Tag `steuerplatine-<version>` bei der Freigabe). Probe-Exporte unter einer Arbeitsversion (z. B. `v1.1-entwurf`)
+wieder löschen, nicht committen. Das Skript schreibt nach `steuerplatine/fertigung/<version>/`: `steuerplatine_gerber.zip` (Gerber + Excellon), `steuerplatine_bom.csv`,
 `steuerplatine_cpl.csv` und `von_hand.csv`. Bestellung: 2 Lagen, 1,6 mm, ZIP hochladen, „PCB Assembly“ (Oberseite),
 BOM und CPL hochladen. Drehwinkel in der Bestückungsvorschau prüfen, besonders SOT-23(-6), SOT-223, SOIC, SSOP, MSOP,
 Dioden und der Elko (Korrekturen in `DREH_KORREKTUR`).
@@ -78,7 +81,8 @@ Korrektur: in der Vorschau muss die Steckeröffnung zum Platinenrand zeigen.
 Lagerbestand geprüft am 2026-11-24 mit den LCSC-Produktdaten; ausverkaufte Basic-Teile (10k, 100 nF, 1 µF, 10 nF)
 wurden durch gleichwertige Extended-Teile ersetzt, die Spule durch die 5×5-Bauform CYN5040, der Elko durch
 100 µF/50 V 8×10,5. Ist beim Bestellen wieder etwas ausverkauft: Ersatz in `entwurf.py` (`LCSC`) eintragen, bei
-gleichem Footprint `platine_erzeugen.py --nur-felder`, sonst neu erzeugen und routen; danach `jlcpcb_export.py`.
+gleichem Footprint `platine_erzeugen.py --nur-felder`, sonst neu erzeugen und routen; danach `jlcpcb_export.py`
+mit einer neuen Versionsnummer.
 
 Teuerste Teile (LCSC, Stand 2026-11): ADS1256IDBR ca. 6,30 $, LT3042EMSE ca. 4,90 $, REF5025AIDR ca. 1,00 $,
 LMR16006X ca. 0,60 $; die meisten Passiven sind Basic-Teile, die ICs und Sonderwerte Extended (Rüstgebühr je Sorte).
@@ -137,3 +141,17 @@ SPICE (kein Simulator installiert).
 - [ ] Layout: Taster- und Erweiterungsleitungen laufen auf F.Cu quer durch die Mitte; die GND-Fläche auf B.Cu ist
       unter ADC und Schaltregler durchgehend
 - [ ] 24 V liegt am unteren Ende des HB808C (24–80 V, empfohlen 36/48 V): weniger Drehmoment bei hoher Drehzahl
+
+## Nächste Version (v1.1)
+
+Geplant, noch nicht umgesetzt (v1.0 bleibt unverändert in `fertigung/v1.0/`):
+
+- [ ] **Andere Steckverbinder** für J1–J4 (statt Hohlbuchse DC-005 und KANGNEX WJ15EDGRC-3.81): Typ auswählen,
+      LCSC-Bestand prüfen, Footprints, `LCSC` und `LOSE_TEILE` in `entwurf.py` anpassen, Drehwinkel in der
+      JLCPCB-Vorschau neu prüfen (`DREH_KORREKTUR`).
+- [ ] **Andere Farbe der Power-LED** D5 (jetzt weiß, C2290, Vorwiderstand R5 1k an 5 V; R5 an Farbe und
+      Helligkeit anpassen).
+- [ ] **Mehr Status-LEDs** für sichtbare Rückmeldung der Platine, z. B. 6V5/5V/5VA/3V3 vorhanden, WLAN, Motor
+      aktiv/Alarm (ALM), Sensorfehler, Pressung läuft. Freie Pico-GPIOs: GP0, GP1, GP8, GP9, GP12–GP15, GP22, GP28
+      (GP10/11/26/27 liegen auf J5). Für GPIO-LEDs Pins in `src/konfig.h` und Ansteuerung in der Firmware ergänzen;
+      ggf. Silkscreen-Version auf v1.1 setzen.
