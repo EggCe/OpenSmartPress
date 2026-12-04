@@ -460,14 +460,14 @@ Während der Antrieb fährt, antworten `los_uebersicht` und `pressung_kurve` mit
 Werkzeuge gehen immer. **Kein Werkzeug ändert etwas:** Pressen, Fahren und Einstellen bleiben der Weboberfläche
 vorbehalten.
 
-Verbinden (Adresse anpassen):
+Verbinden (falls `waegezelle.local` nicht aufgelöst wird, die IP-Adresse aus dem seriellen Monitor nehmen):
 
 ```
-claude mcp add --transport http waegezelle http://192.168.178.50/mcp
+claude mcp add --transport http waegezelle http://waegezelle.local/mcp
 ```
 
-Programme mit JSON-Konfiguration nehmen `{"mcpServers": {"waegezelle": {"type": "http", "url": "http://192.168.178.50/mcp"}}}`;
-Programme, die nur stdio können, gehen über eine Brücke wie `npx mcp-remote http://192.168.178.50/mcp --allow-http`.
+Programme mit JSON-Konfiguration nehmen `{"mcpServers": {"waegezelle": {"type": "http", "url": "http://waegezelle.local/mcp"}}}`;
+Programme, die nur stdio können, gehen über eine Brücke wie `npx mcp-remote http://waegezelle.local/mcp --allow-http`.
 Cloud-Agenten (z. B. Konnektoren eines Web-Chats) erreichen den Pico im lokalen Netz nicht; der Agent muss auf einem
 Rechner im selben Netz laufen. Den Pico nicht ins Internet stellen (kein Passwort, siehe Hinweise). Test ohne Agent:
 

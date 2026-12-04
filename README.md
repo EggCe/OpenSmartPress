@@ -458,14 +458,14 @@ names are German (like the JSON export). The server's `instructions` explain the
 While the drive is moving, `los_uebersicht` and `pressung_kurve` answer with an error (`isError`), the other tools
 always work. **None of the tools changes anything:** pressing, moving and settings stay with the web interface.
 
-Connecting (replace the address):
+Connecting (if `waegezelle.local` does not resolve, use the IP address from the serial monitor):
 
 ```
-claude mcp add --transport http waegezelle http://192.168.178.50/mcp
+claude mcp add --transport http waegezelle http://waegezelle.local/mcp
 ```
 
-Clients with a JSON configuration use `{"mcpServers": {"waegezelle": {"type": "http", "url": "http://192.168.178.50/mcp"}}}`;
-clients that only support stdio can use a bridge such as `npx mcp-remote http://192.168.178.50/mcp --allow-http`.
+Clients with a JSON configuration use `{"mcpServers": {"waegezelle": {"type": "http", "url": "http://waegezelle.local/mcp"}}}`;
+clients that only support stdio can use a bridge such as `npx mcp-remote http://waegezelle.local/mcp --allow-http`.
 Cloud agents (e.g. connectors in a web chat) cannot reach the Pico on the local network; the agent must run on a
 computer in the same network. Do not expose the Pico to the internet (no password, see notes). Test without an agent:
 
