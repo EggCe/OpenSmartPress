@@ -8,9 +8,8 @@ Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umsch
 
 > Die Firmware läuft nur auf dem **Raspberry Pi Pico 2 W (RP2350)**.
 
-> Stand: Firmware und Weboberfläche laufen auf dem von Hand verdrahteten Testaufbau; die Steuerplatine, auf der sie
-> jetzt aufbauen (`pcb/`), ist bestellfertig, aber noch nicht gefertigt. Einstellungen und Grenzwerte sind auf den
-> unten beschriebenen Aufbau zugeschnitten.
+> Stand: Firmware und Weboberfläche sind auf der Steuerplatine (`pcb/`, v1.0) im Einsatz. Einstellungen und
+> Grenzwerte sind auf den unten beschriebenen Aufbau zugeschnitten.
 
 **Video:** OpenSmartPress im Einsatz (Klick auf das Bild öffnet YouTube)
 
@@ -65,8 +64,8 @@ Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umsch
 
 Die Elektronik sitzt auf der **Steuerplatine** in [`pcb/`](pcb/README.md) (KiCad 10, von JLCPCB bestückt): Der Pico
 steckt auf Buchsenleisten, alles andere ist aufgelötet. Wägezelle, Treiber, Taster und Versorgung kommen an ihre
-Klemmen. Stand: Entwurf v0.1, geroutet und bestellfertig, **noch nicht gefertigt oder geprüft** – die Schritte zur
-Inbetriebnahme stehen in [pcb/README.md](pcb/README.md).
+Klemmen. Stand: v1.0, gefertigt und im Einsatz – Fertigungsdaten, Bauteilwahl und Inbetriebnahme stehen in
+[pcb/README.md](pcb/README.md).
 
 | Teil | Typ / Wert |
 |---|---|
@@ -78,9 +77,6 @@ Inbetriebnahme stehen in [pcb/README.md](pcb/README.md).
 | Antrieb | Nema-23-Closed-Loop-Schrittmotor mit Treiber **HB808C**, Kugelgewindetrieb, Hub 45 mm |
 
 Datenblattwerte der Teile und was sie für diesen Aufbau bedeuten: [docs/hardware.de.md](docs/hardware.de.md).
-
-Die Firmware läuft weiterhin auf dem früheren Testaufbau mit ADS1256-Modul (7,68-MHz-Quarz) und Verdrahtung von Hand:
-`ADS_TAKT_HZ` in `src/konfig.h` auf 7680000 stellen; PUL/DIR/ENA brauchen dann einen 5-V-Pegelwandler.
 
 ### Anschlüsse
 
@@ -587,7 +583,7 @@ Waegezelle_Test/
 ├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
 ├── docs/                      Hardwaredaten (hardware.de.md / hardware.md), Bildschirmfotos
-└── pcb/                       Steuerplatine (KiCad 10, v0.1): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
+└── pcb/                       Steuerplatine (KiCad 10, v1.0): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
 ```
 
 ### Datenformate
