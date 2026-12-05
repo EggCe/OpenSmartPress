@@ -506,6 +506,7 @@ async function sfStarten(){
     sfText(T("Zurück zur Ausgangsposition …"));
     await sfFahren(startPos-letzt.mot.pos);
     sf.erg=sfAuswerten();
+    if(sf.erg)await sfPicoSpeichern();
     sfText(T("Prüfung beendet."));
   }catch(e){
     sfText(T("Abbruch: {0}",e.sf?e.message:String(e)));
@@ -535,6 +536,24 @@ async function sfFmaxZurueck(){
     await sfBis(d=>Math.abs(d.mot.fmax-sf.fmaxAlt)<1,3000,"",false);
     sf.fmaxAlt=null;
   }catch(e){meldung(T("fmax konnte nicht zurückgesetzt werden: mp fmax {0}",Math.round(sf.fmaxAlt)),"fehler");}
+}
+// Ergebnis und Messpunkte auf dem Pico speichern (/steif.json, POST /steifigkeit): liest die MCP-Schnittstelle
+// für KI-Agenten (messkette_diagnose). Einheiten g und mm; Aufbau in der README (Steifigkeitsprüfung).
+async function sfPicoSpeichern(){
+  const e=sf.erg,r=(v,d)=>Number.isFinite(v)?+v.toFixed(d):null,zahlAus=id=>parseFloat(String($(id).value).replace(",","."));
+  const daten={v:1,zeit:Math.round(Date.now()/1000),
+    einst:{ziel_g:sf.ziel,punkte:Math.round(zahlAus("sfPunkte")),abstand_mm:zahlAus("sfAbstand"),ruhe_s:zahlAus("sfRuhe"),
+      spmm:letzt.mot.spmm,faktor:cfg.faktor,sps:cfg.rate},
+    erg:{k_g_mm:r(e.k,3),spitze_g:r(e.spitze,2),x_spitze_mm:r(e.xSp,5),r2:r(e.r2,6),lin_prozent:r(e.lin,3),
+      hyst_prozent:r(e.hyst,3),null_g:r(e.null,2),n:e.n,x0_mm:r(e.x0,5),xa_mm:r(e.xa,5),xb_mm:r(e.xb,5)},
+    spalten:["phase","weg_mm","kraft_g","streuung_g"],
+    punkte:sf.punkte.map(p=>[p.ph,r(p.x,5),r(p.kr,2),r(p.s,2)])};
+  try{
+    const res=await fetch("/steifigkeit",{method:"POST",headers:{"X-Waegezelle":"1","Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify(daten)});
+    if(!res.ok)throw 0;
+    meldung(T("Ergebnis auf dem Pico gespeichert – KI-Agenten können es über MCP abrufen."));
+  }catch(err){meldung(T("Ergebnis konnte nicht auf dem Pico gespeichert werden (Protokoll prüfen)."),"fehler");}
 }
 // Auswertung: Gerade ab 20 % der Spitzenkraft, Linearität, Hysterese, Nullpunktrückkehr
 function sfAuswerten(){

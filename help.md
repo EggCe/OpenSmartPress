@@ -377,7 +377,9 @@ Result: force-path curve (loading and unloading), **stiffness** in kg/mm (fitted
 with R²), **linearity** (largest deviation from the line), **hysteresis** (loading vs. unloading at the same path) –
 both in % of the peak force – and **zero return** in g. "Save CSV" downloads the measuring points, **"Use for the
 seating page"** stores the loading curve in this browser for the compliance correction (see
-[Analysis](#analysis-analysis-card)). STOP (or Esc) halts, unloads the cell and restores `fmax`. Do not close the page during the check.
+[Analysis](#analysis-analysis-card)). After a completed check the result and all measuring points are also **saved on
+the Pico** (`/steif.json`, the previous check is replaced): AI agents read them via the MCP interface (tool
+`messkette_diagnose`), independently of the browser. STOP (or Esc) halts, unloads the cell and restores `fmax`. Do not close the page during the check.
 
 **Sensor fault:** If the reading is at the ADC's limit (e.g. broken wire, missing bridge excitation) or does not
 change at all for 64 values (ADC or SPI hangs), the force is unknown. Then every downward move stops immediately

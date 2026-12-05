@@ -16,6 +16,29 @@ Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umsch
 
 [![OpenSmartPress auf YouTube](https://img.youtube.com/vi/wHO0QPex5B8/hqdefault.jpg)](https://www.youtube.com/watch?v=wHO0QPex5B8)
 
+## Inhalt
+
+- [Funktionen](#funktionen)
+- [Hardware](#hardware)
+  - [Anschlüsse](#anschlüsse)
+  - [Antrieb](#antrieb)
+- [Software einrichten](#software-einrichten)
+- [Bedienung](#bedienung)
+  - [Weboberfläche](#weboberfläche)
+  - [Erste Inbetriebnahme (Einrichtungs-Assistent)](#erste-inbetriebnahme-einrichtungs-assistent)
+  - [WLAN einrichten](#wlan-einrichten)
+  - [Erste Schritte über USB (ohne Assistent)](#erste-schritte-über-usb-ohne-assistent)
+  - [Befehle](#befehle)
+  - [Antrieb einrichten und Endpunkt kalibrieren](#antrieb-einrichten-und-endpunkt-kalibrieren)
+  - [Pressen (Produktion)](#pressen-produktion)
+  - [Steifigkeitsprüfung bis 20 kg](#steifigkeitsprüfung-bis-20-kg)
+  - [KI-Agenten (MCP)](#ki-agenten-mcp)
+- [Beispielmessung: Rauschen nach Datenrate](#beispielmessung-rauschen-nach-datenrate)
+- [Aufbau der Software](#aufbau-der-software)
+  - [Datenformate](#datenformate)
+- [Hinweise](#hinweise)
+- [Lizenz](#lizenz)
+
 ## Funktionen
 
 - **Dauerbetrieb des ADS1256** (RDATAC) mit DRDY-Interrupt auf einem eigenen Prozessorkern, SPI mit 1,9 MHz,
@@ -32,6 +55,9 @@ Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umsch
   Streuung nach Mittelung auf 10 SPS. Mit `nv` werden mehrere Datenraten automatisch verglichen.
 - **Überwachung**: Warnung ab 100 % Nennlast, Alarm ab 120 % (LED), Erkennung eines übersteuerten ADC.
   Ein Sensorfehler (Messwert am Anschlag oder eingefroren) stoppt und sperrt jede Abwärtsfahrt.
+- **MCP-Schnittstelle für KI-Agenten** (`POST /mcp`, nur lesend): Jeder Agent im eigenen Netz kann Status,
+  technische Konfiguration, Diagnose der Messkette (Rauschen, Nullpunktdrift, Steifigkeit) sowie alle Lose und
+  Presskurven abfragen und weiterverarbeiten. Siehe [KI-Agenten (MCP)](#ki-agenten-mcp).
 - Einstellungen (Tara, Faktor, Glättung, Datenrate, Antrieb) bleiben im Flash gespeichert, stromausfallsicher
   in der Datei `/einst.bin` (LittleFS).
 
@@ -420,6 +446,62 @@ Linearität, Hysterese (Be- gegen Entlastung) und Nullpunktrückkehr. Die Belast
 oder als CSV geladen) nutzt die Hauptseite, um die Nachgiebigkeit der Maschine vom Weg abzuziehen (Karte Auswertung,
 „Nachgiebigkeit abziehen“).
 
+Nach jeder vollständigen Prüfung speichert die Seite das Ergebnis außerdem auf dem Pico (`POST /steifigkeit` →
+`/steif.json`, die vorige wird ersetzt); das MCP-Werkzeug `messkette_diagnose` meldet es. Aufbau (Einheiten g und mm,
+vom Browser geschrieben, der Pico prüft nur den Rahmen `{ }` und die Größe ≤ 12 KB):
+
+```
+{"v":1, "zeit":<Unix-s>,
+ "einst":{"ziel_g","punkte","abstand_mm","ruhe_s","spmm","faktor","sps"},
+ "erg":{"k_g_mm","spitze_g","x_spitze_mm","r2","lin_prozent","hyst_prozent","null_g","n","x0_mm","xa_mm","xb_mm"},
+ "spalten":["phase","weg_mm","kraft_g","streuung_g"], "punkte":[["null|belasten|entlasten", mm, g, g], …]}
+```
+
+### KI-Agenten (MCP)
+
+Der Pico stellt unter `http://<IP-Adresse>/mcp` (auch `http://waegezelle.local/mcp`) einen
+[MCP](https://modelcontextprotocol.io)-Server bereit. Jeder KI-Agent mit MCP-Unterstützung im selben Netz kann damit
+alle Daten lesen und weiterverarbeiten: Trends, Zusammenhang Halsdruck ↔ Mündungsgeschwindigkeit, Ausreißer, Zustand
+der Messkette. Die IP-Adresse zeigt die WLAN-Seite und das Werkzeug `geraet_status`; sie ist nötig, wenn der Rechner
+des Agenten `.local`-Namen nicht auflöst.
+
+Übertragung: MCP „Streamable HTTP“, zustandslos, JSON-RPC 2.0 per `POST`; jede Antwort ist `application/json` (kein
+SSE-Strom, `GET /mcp` → 405). Protokollversionen 2024-11-05 bis 2025-11-25. Ergebnisse der Werkzeuge sind JSON als
+Text; die Feldnamen sind deutsch (wie im JSON-Export). Die `instructions` des Servers erklären dem Agenten Begriffe
+und Einheiten.
+
+| Werkzeug | Inhalt |
+|---|---|
+| `geraet_status` | Bereitschaft (sonst Grund), Zustand des Antriebs, Position, aktuelle Kraft, Sensorwächter, Simulation, Einrichtung, Hub kalibriert, aktives Los, Speicher, WLAN |
+| `geraet_konfiguration` | technische Parameter: ADC (Takt, Datenrate, PGA, µV/Count), Waage (Tara, Faktor, Empfindlichkeit in mV/V, Auflösung N/Count, Glättung, Grenzen), Antrieb, Hub-Kalibrierung, Pressvorgang, Simulation, Datenblattwerte der Wägezelle |
+| `messkette_diagnose` | Rauschen live (letzte Sekunden bei voller Datenrate), letzte Rauschanalyse (`n`) und letzter Rauschvergleich (`nv`), **Nullpunkt in Ruhe** zwischen den Pressungen (je 2 min ein Eintrag über bis zu 8 h: Mittel, Streuung, Ruhezeit; lineare Drift in N/h – Temperaturdrift und Kriechen nach Last), **Steifigkeit** (N/mm, Nachgiebigkeit µm/N) aus der gespeicherten [Steifigkeitsprüfung](#steifigkeitsprüfung-bis-20-kg) mit Linearität, Hysterese, Nullpunktrückkehr und – mit `verlauf` – allen Messpunkten, sonst aus der Hub-Kalibrierung, wenn sie mindestens 0,05 mm und 20 N über den Kontakt fährt (sonst `ermittelt: false` mit Grund), verlorene Messwerte. Argument `verlauf` (Standard true) |
+| `lose_auflisten` | alle Lose (Sitzungen) mit Name, Notiz, Anzahl Pressungen |
+| `los_uebersicht` | Kennwerte je Pressung eines Loses (Schlüssel wie im JSON-Export) und die Zusatzdaten der Hauptseite (Ladedaten, Hülse, MV, CBTO); Argumente `los` (Standard: aktives Los), `ab`, `max` (≤ 500, weiterblättern über `naechste_nr`), `zusatz` |
+| `pressung_kurve` | Kraft-Weg-Kurve einer Pressung, `[weg_mm, kraft_N, t_ms]`, auf `max_punkte` gemittelt (Standard 400, ≤ 1984); Argumente `los`, `nr` |
+
+Während der Antrieb fährt, antworten `los_uebersicht` und `pressung_kurve` mit einem Fehler (`isError`), die anderen
+Werkzeuge gehen immer. **Kein Werkzeug ändert etwas:** Pressen, Fahren und Einstellen bleiben der Weboberfläche
+vorbehalten.
+
+Verbinden (falls `waegezelle.local` nicht aufgelöst wird, die IP-Adresse aus dem seriellen Monitor nehmen):
+
+```
+claude mcp add --transport http waegezelle http://waegezelle.local/mcp
+```
+
+Programme mit JSON-Konfiguration nehmen `{"mcpServers": {"waegezelle": {"type": "http", "url": "http://waegezelle.local/mcp"}}}`;
+Programme, die nur stdio können, gehen über eine Brücke wie `npx mcp-remote http://waegezelle.local/mcp --allow-http`.
+Cloud-Agenten (z. B. Konnektoren eines Web-Chats) erreichen den Pico im lokalen Netz nicht; der Agent muss auf einem
+Rechner im selben Netz laufen. Den Pico nicht ins Internet stellen (kein Passwort, siehe Hinweise). Test ohne Agent:
+
+```
+curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"messkette_diagnose\",\"arguments\":{\"verlauf\":false}}}" http://waegezelle.local/mcp
+```
+
+Schutz gegen DNS-Rebinding (eine fremde Webseite im Browser, die ihren Namen auf die IP des Pico umbiegt): Trägt eine
+Anfrage die Kopfzeile `Origin` (Browser immer), muss sie eine IP-Adresse, `localhost` oder ein `.local`-Name sein,
+sonst 403. Agenten außerhalb eines Browsers senden kein `Origin`.
+
 ## Beispielmessung: Rauschen nach Datenrate
 
 Unbelastete Zelle in der Presse, Motor eingeschaltet (stehend), WLAN an, PGA 64, Faktor 11,62 Counts/g, je 3 s
@@ -475,6 +557,8 @@ Waegezelle_Test/
 │   │                          WLAN-Zugangsdaten (/wlan.bin)
 │   ├── meldung.*              Meldungen an USB und Web-Protokoll
 │   ├── archiv.h               Los-Archiv (.wza): Aufbau, stückweiser Leser (Export/Import)
+│   ├── jsonlesen.h            minimaler JSON-Leser für Anfragen (MCP)
+│   ├── nullpunkt.h            Verlauf des Nullpunkts in Ruhe (Drift, MCP-Diagnose)
 │   ├── pruefsumme.*           CRC-32 (Flash) und CRC-8 (Binärrahmen)
 │   ├── rahmen.h               USB-Binärrahmen (Modus 4)
 │   ├── welford.h              Welford-Statistik (Mittelwert, Streuung)
@@ -490,6 +574,7 @@ Waegezelle_Test/
 │       ├── wlan_web.cpp       Routen der WLAN-Seite, Umleitung der Hotspot-Anfragen
 │       ├── webserver.*        HTTP-Routen, JSON für /daten
 │       ├── presse_web.cpp     Routen der Hauptseite (/, /presse), Sitzungen, Export
+│       ├── mcp_web.cpp        MCP-Schnittstelle für KI-Agenten (POST /mcp, nur lesende Werkzeuge)
 │       ├── livedaten.*        Diagrammpunkte und Live-Statistik
 │       └── seiten/            webui.h (Waage & Antrieb), presse.h (Hauptseite: Setzen, Auswertung, Einstellungen), wlan_seite.h (WLAN), webstil.h,
 │                              sprache.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
@@ -498,6 +583,7 @@ Waegezelle_Test/
 ├── tools/sprache_pruefen.py   prüft, ob jeder Text der Weboberfläche eine englische Übersetzung hat
 ├── tools/ram_pruefen.py       prüft nach dem Übersetzen, dass die Interrupt-Routinen nichts im Flash aufrufen
 ├── tools/seiten_packen.py     erzeugt src/web/seiten/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
+├── tools/mcp_pruefen.py       prüft, ob die MCP-Werkzeugliste in mcp_web.cpp gültiges JSON ist
 ├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
 ├── docs/                      Hardwaredaten (hardware.de.md / hardware.md), Bildschirmfotos
@@ -543,13 +629,15 @@ Gramm = (Counts − tara) / faktor
 | `POST /sitzung/import` | Rumpf = Los-Archiv (`application/octet-stream`), Kopfzeile `X-Waegezelle: 1` → `{"ok":1,"id":<Nr>}` bzw. 422 (Grund im Protokoll). Die alte Nummer wird übernommen, wenn sie frei ist, sonst die nächste freie; das aktive Los bleibt |
 | `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | Zusatzdaten der Hauptseite (`/s/<id>/zusatz.json`: Ladedaten, Sortierung, nächste Hülsennummer, je Pressung Hülse/v0/CBTO/Flieger/Bemerkung) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 16 KB, Kopfzeile `X-Waegezelle: 1`; 409, solange der Antrieb fährt |
 | `POST /sitzung` mit `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | Sitzungen verwalten, `presse_loeschen` mit `id` und `nr` löscht eine Pressung (Kopfzeile `X-Waegezelle: 1`) |
+| `GET /steifigkeit` / `POST /steifigkeit` | letzte Steifigkeitsprüfung (`/steif.json`, Aufbau siehe [Steifigkeitsprüfung](#steifigkeitsprüfung-bis-20-kg)) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 12 KB, Kopfzeile `X-Waegezelle: 1`; 409, solange der Antrieb fährt |
 | `POST /zeit` mit `t=<unix>&tz=<min>` | Uhrzeit vom Browser (Kopfzeile `X-Waegezelle: 1`) |
+| `POST /mcp` | MCP-Schnittstelle für KI-Agenten: JSON-RPC 2.0, nur lesende Werkzeuge, siehe [KI-Agenten (MCP)](#ki-agenten-mcp). Ohne Kopfzeile `X-Waegezelle` (ändert nichts); `Origin` nur IP, `localhost` oder `.local` |
 | `GET /wlan` | WLAN-Seite; über den Einrichtungs-Hotspot die einzige Seite (alles andere: Umleitung 302 dorthin) |
 | `GET /wlan/status` | JSON: Hotspot (`hs`, `hsssid`, `hsip`, `aus` = s bis zum Schließen), Verbindung (`verb`, `ssid`, `ip`, `name`, `rssi`), `fehler` (1 Netz nicht gefunden, 2 Passwort falsch, 3 fehlgeschlagen). Das Passwort wird nie gesendet. |
 | `GET /wlan/netze` | JSON: Ergebnis der Netzsuche, `[ssid, rssi, offen]` je Netz (`{"such":1}`, solange sie läuft) |
 | `POST /wlan` mit `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | Netzsuche starten, Zugangsdaten speichern (`ssid`, `pw` – fehlt es, bleibt das bisherige –, `name`), Hotspot öffnen/schließen, Zugangsdaten löschen (Kopfzeile `X-Waegezelle: 1`) |
 
-Schreibende Anfragen (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/sitzung/import`, `/zeit`, `/wlan`) müssen die Kopfzeile `X-Waegezelle: 1` mitschicken, sonst
+Schreibende Anfragen (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/sitzung/import`, `/steifigkeit`, `/zeit`, `/wlan`) müssen die Kopfzeile `X-Waegezelle: 1` mitschicken, sonst
 antwortet der Pico mit 403. Ein Browser setzt eine solche Kopfzeile für eine fremde Webseite nur nach einer
 CORS-Vorabfrage, die der Pico nie erlaubt. So kann keine andere Webseite (Link, Bild, Formular) einen Befehl oder
 eine Fahrt auslösen. Von der Kommandozeile:
@@ -575,6 +663,7 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
 - Die Weboberfläche hat **keinen Passwortschutz**. Jeder im selben WLAN kann tarieren, kalibrieren, die
   Datenrate ändern und den Antrieb fahren. Die Kopfzeile `X-Waegezelle` schützt nur vor fremden Webseiten im
   Browser, nicht vor Programmen im Netz. Die Presse daher nur in einem eigenen, vertrauenswürdigen WLAN betreiben.
+  Die MCP-Schnittstelle (`/mcp`) liest nur, gibt aber jedem Gerät im Netz alle Messdaten.
 - Beim Speichern (`s`) und bei Ratenwechseln gehen kurz Messwerte verloren; sie werden gezählt.
 - `wlan aus` lässt sich nur über USB rückgängig machen.
 - Der **Einrichtungs-Hotspot ist offen** (ohne Passwort) und nur zur Einrichtung gedacht; darüber ist nur die
@@ -587,8 +676,8 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
 - **Einstellungen speichern (`s`):** Die Firmware schreibt `/einst.neu`, liest sie zurück und benennt sie auf
   `/einst.bin` um. Ein Stromausfall dabei hinterlässt immer die alte oder die neue Fassung. Ältere Firmware
   speicherte im EEPROM-Bereich; diese Werte werden beim ersten Start übernommen und mit `s` in die Datei geschrieben.
-- **Tests:** `sh tests/host/run.sh` (braucht g++, unter Windows z. B. in WSL) prüft CRC, Binärrahmen, Statistik und
-  die Sensorfehler-Erkennung auf dem PC. `python tools/sprache_pruefen.py` prüft, ob jeder Text der Weboberfläche
+- **Tests:** `sh tests/host/run.sh` (braucht g++, unter Windows z. B. in WSL) prüft CRC, Binärrahmen, Statistik,
+  die Sensorfehler-Erkennung, das Los-Archiv, den JSON-Leser der MCP-Schnittstelle und den Nullpunktverlauf auf dem PC. `python tools/sprache_pruefen.py` prüft, ob jeder Text der Weboberfläche
   eine englische Übersetzung hat. Die GitHub-Action `.github/workflows/firmware.yml` führt diese Prüfungen aus und
   übersetzt die Firmware; sie schlägt bei Compiler-Warnungen, mehr als 410 000 Byte statischem RAM, veralteten
   gzip-Seiten (`python tools/seiten_packen.py --pruefen`) oder einem Aufruf in den Flash aus Interrupt-Code fehl (`python tools/ram_pruefen.py <build-ordner>` nach

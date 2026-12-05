@@ -37,6 +37,37 @@ void jsonFlush() {
   jsonLen = 0;
 }
 
+// Maskierung: der ganze Text wird zum Inhalt eines JSON-Strings (MCP verpackt das Ergebnis-JSON als Text)
+static bool jsonMaskiert = false;
+
+void jsonMaskierung(bool an) { jsonMaskiert = an; }
+
+static inline void jsonByte(char c) {
+  if (jsonLen >= sizeof(jsonPuf)) jsonFlush();
+  jsonPuf[jsonLen++] = c;
+}
+
+static void jsonSchreiben(const char *p, size_t n) {
+  if (!jsonMaskiert) {
+    while (n > 0) {
+      if (jsonLen >= sizeof(jsonPuf)) jsonFlush();
+      const size_t k = min(n, sizeof(jsonPuf) - jsonLen);
+      memcpy(jsonPuf + jsonLen, p, k);
+      jsonLen = (uint16_t)(jsonLen + k);
+      p += k;
+      n -= k;
+    }
+    return;
+  }
+  for (; n > 0; p++, n--) {
+    const char c = *p;
+    if (c == '"' || c == '\\') { jsonByte('\\'); jsonByte(c); }
+    else if (c == '\n')        { jsonByte('\\'); jsonByte('n'); }
+    else if (c == '\t')        { jsonByte('\\'); jsonByte('t'); }
+    else if ((uint8_t)c >= 0x20) jsonByte(c);       // UTF-8 bleibt, andere Steuerzeichen weglassen
+  }
+}
+
 void jsonf(const char *fmt, ...) {
   char tmp[256];
   va_list ap;
@@ -45,22 +76,25 @@ void jsonf(const char *fmt, ...) {
   va_end(ap);
   if (n <= 0) return;
   if (n >= (int)sizeof(tmp)) n = sizeof(tmp) - 1;
-  if ((size_t)jsonLen + (size_t)n > sizeof(jsonPuf)) jsonFlush();
-  memcpy(jsonPuf + jsonLen, tmp, n);
-  jsonLen = (uint16_t)(jsonLen + n);
+  jsonSchreiben(tmp, (size_t)n);
+}
+
+void jsonText(const char *s, size_t n) {
+  jsonSchreiben(s, n);
 }
 
 // Ein Zeichen als Teil eines JSON-Strings (mit Escape)
 void jsonZeichen(char c) {
-  if ((size_t)jsonLen + 2u > sizeof(jsonPuf)) jsonFlush();
-  if (c == '"' || c == '\\') { jsonPuf[jsonLen++] = '\\'; jsonPuf[jsonLen++] = c; }
-  else if (c == '\n')        { jsonPuf[jsonLen++] = '\\'; jsonPuf[jsonLen++] = 'n'; }
-  else if ((uint8_t)c >= 0x20 && (uint8_t)c < 0x7F) jsonPuf[jsonLen++] = c;
+  char e[2];
+  if (c == '"' || c == '\\') { e[0] = '\\'; e[1] = c; jsonSchreiben(e, 2); }
+  else if (c == '\n')        { e[0] = '\\'; e[1] = 'n'; jsonSchreiben(e, 2); }
+  else if ((uint8_t)c >= 0x20 && (uint8_t)c < 0x7F) jsonSchreiben(&c, 1);
   // andere Steuerzeichen (z. B. '\r') weglassen
 }
 
 // Antwort mit unbekannter Länge beginnen (chunked); danach jsonf/jsonZeichen, Ende mit jsonEnde()
 void jsonStart(const char *typ) {
+  jsonMaskiert = false;
   server.sendHeader("Cache-Control", "no-store");
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, typ, "");
@@ -222,8 +256,9 @@ void webserverStarten() {
   server.on("/cmd", HTTP_POST, webBefehl);
   presseWebRouten();               // Hauptseite / (Setzen, Auswertung, Einstellungen), Sitzungen, Export
   wlanWebRouten();                 // WLAN-Einrichtung, Hotspot-Filter (wlan_web.cpp)
+  mcpWebRouten();                  // MCP-Schnittstelle für KI-Agenten (mcp_web.cpp)
   server.onNotFound([]() { server.send(404, "text/plain", "Nicht gefunden"); });
-  server.collectHeaders("X-Waegezelle");   // sonst speichert der Server die Kopfzeile nicht
+  server.collectHeaders("X-Waegezelle", "Origin");   // sonst speichert der Server die Kopfzeilen nicht
   server.enableDelay(false);       // handleClient() soll die Messwertverarbeitung nicht bremsen
   server.begin();
 }

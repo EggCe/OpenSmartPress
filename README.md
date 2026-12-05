@@ -15,6 +15,29 @@ Data rates from 2.5 to 30 000 samples per second can be switched during operatio
 
 [![OpenSmartPress on YouTube](https://img.youtube.com/vi/wHO0QPex5B8/hqdefault.jpg)](https://www.youtube.com/watch?v=wHO0QPex5B8)
 
+## Contents
+
+- [Features](#features)
+- [Hardware](#hardware)
+  - [Connectors](#connectors)
+  - [Drive](#drive)
+- [Software setup](#software-setup)
+- [Operation](#operation)
+  - [Web interface](#web-interface)
+  - [First start-up (setup assistant)](#first-start-up-setup-assistant)
+  - [WLAN setup](#wlan-setup)
+  - [First steps over USB (without the assistant)](#first-steps-over-usb-without-the-assistant)
+  - [Commands](#commands)
+  - [Setting up the drive and calibrating the end point](#setting-up-the-drive-and-calibrating-the-end-point)
+  - [Pressing (production)](#pressing-production)
+  - [Stiffness check up to 20 kg](#stiffness-check-up-to-20-kg)
+  - [AI agents (MCP)](#ai-agents-mcp)
+- [Example measurement: noise by data rate](#example-measurement-noise-by-data-rate)
+- [Software structure](#software-structure)
+  - [Data formats](#data-formats)
+- [Notes](#notes)
+- [Licence](#licence)
+
 ## Features
 
 - **Continuous ADS1256 operation** (RDATAC) with a DRDY interrupt on a dedicated processor core, SPI at 1.9 MHz,
@@ -31,6 +54,9 @@ Data rates from 2.5 to 30 000 samples per second can be switched during operatio
   scatter after averaging to 10 SPS. `nv` compares several data rates automatically.
 - **Monitoring**: warning from 100 % rated load, alarm from 120 % (LED), detection of a clipped ADC.
   A sensor fault (reading at the limit or frozen) stops and blocks every downward move.
+- **MCP interface for AI agents** (`POST /mcp`, read-only): any agent on the local network can query status,
+  technical configuration, measuring-chain diagnostics (noise, zero drift, stiffness) and all batches and press
+  curves, and evaluate them further. See [AI agents (MCP)](#ai-agents-mcp).
 - Settings (tare, factor, smoothing, data rate, drive) are stored in flash, safe against power loss,
   in the file `/einst.bin` (LittleFS).
 
@@ -420,6 +446,60 @@ linearity, hysteresis (loading vs. unloading) and zero return. The main page use
 in the browser or loaded as CSV) to subtract the machine's compliance from the path (Analysis card,
 "Subtract compliance").
 
+After every completed check the page also saves the result on the Pico (`POST /steifigkeit` → `/steif.json`, the
+previous one is replaced); the MCP tool `messkette_diagnose` reports it. Layout (units g and mm, written by the
+browser, the Pico only checks the `{ }` frame and the size ≤ 12 KB):
+
+```
+{"v":1, "zeit":<unix s>,
+ "einst":{"ziel_g","punkte","abstand_mm","ruhe_s","spmm","faktor","sps"},
+ "erg":{"k_g_mm","spitze_g","x_spitze_mm","r2","lin_prozent","hyst_prozent","null_g","n","x0_mm","xa_mm","xb_mm"},
+ "spalten":["phase","weg_mm","kraft_g","streuung_g"], "punkte":[["null|belasten|entlasten", mm, g, g], …]}
+```
+
+### AI agents (MCP)
+
+The Pico serves an [MCP](https://modelcontextprotocol.io) server at `http://<IP address>/mcp` (also
+`http://waegezelle.local/mcp`). Any AI agent with MCP support on the same network can use it to read all data
+and evaluate it further: trends, relationships between plateau force and muzzle velocity, outliers, the state of
+the measuring chain. The IP address is shown on the WLAN page and by the tool `geraet_status`; use it when the
+agent's computer cannot resolve `.local` names.
+
+Transport: MCP "Streamable HTTP", stateless, JSON-RPC 2.0 via `POST`; every answer is `application/json` (no SSE
+stream, `GET /mcp` → 405). Protocol versions 2024-11-05 to 2025-11-25. Tool results are JSON as text; the field
+names are German (like the JSON export). The server's `instructions` explain the terms and units for the agent.
+
+| Tool | Content |
+|---|---|
+| `geraet_status` | readiness (otherwise the reason), drive state, position, current force, sensor monitor, simulation, setup, stroke calibrated, active batch, storage, WLAN |
+| `geraet_konfiguration` | technical parameters: ADC (clock, data rate, PGA, µV/count), scale (tare, factor, sensitivity in mV/V, resolution N/count, smoothing, limits), drive, stroke calibration, press process, simulation, load cell datasheet values |
+| `messkette_diagnose` | live noise (last seconds at full data rate), last noise analysis (`n`) and noise comparison (`nv`), **zero point at rest** between presses (one entry per 2 min for up to 8 h: mean, scatter, time at rest; linear drift in N/h – temperature drift and creep after load), **stiffness** (N/mm, compliance µm/N) from the saved [stiffness check](#stiffness-check-up-to-20-kg) with linearity, hysteresis, zero return and – with `verlauf` – all measuring points, otherwise from the stroke calibration if it goes at least 0.05 mm and 20 N beyond the contact (else `ermittelt: false` with the reason), lost samples. Argument `verlauf` (default true) |
+| `lose_auflisten` | all batches (sessions) with name, note, number of presses |
+| `los_uebersicht` | indicators per press of a batch (keys as in the JSON export) plus the main page's additional data (load data, case, MV, CBTO); arguments `los` (default: active batch), `ab`, `max` (≤ 500, paging via `naechste_nr`), `zusatz` |
+| `pressung_kurve` | force-path curve of one press, `[path_mm, force_N, t_ms]`, averaged down to `max_punkte` (default 400, ≤ 1984); arguments `los`, `nr` |
+
+While the drive is moving, `los_uebersicht` and `pressung_kurve` answer with an error (`isError`), the other tools
+always work. **None of the tools changes anything:** pressing, moving and settings stay with the web interface.
+
+Connecting (if `waegezelle.local` does not resolve, use the IP address from the serial monitor):
+
+```
+claude mcp add --transport http waegezelle http://waegezelle.local/mcp
+```
+
+Clients with a JSON configuration use `{"mcpServers": {"waegezelle": {"type": "http", "url": "http://waegezelle.local/mcp"}}}`;
+clients that only support stdio can use a bridge such as `npx mcp-remote http://waegezelle.local/mcp --allow-http`.
+Cloud agents (e.g. connectors in a web chat) cannot reach the Pico on the local network; the agent must run on a
+computer in the same network. Do not expose the Pico to the internet (no password, see notes). Test without an agent:
+
+```
+curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"messkette_diagnose\",\"arguments\":{\"verlauf\":false}}}" http://waegezelle.local/mcp
+```
+
+Protection against DNS rebinding (a foreign web page in the browser that points its name at the Pico's IP): if a
+request carries an `Origin` header (browsers always do), it must be an IP address, `localhost` or a `.local` name,
+otherwise 403. Agents outside a browser send no `Origin`.
+
 ## Example measurement: noise by data rate
 
 Unloaded cell in the press, motor powered (standing still), WLAN on, PGA 64, factor 11.62 counts/g, 3 s each
@@ -476,6 +556,8 @@ Waegezelle_Test/
 │   │                          WLAN credentials (/wlan.bin)
 │   ├── meldung.*              messages to USB and web log
 │   ├── archiv.h               batch archive (.wza): layout, chunked reader (export/import)
+│   ├── jsonlesen.h            minimal JSON reader for requests (MCP)
+│   ├── nullpunkt.h            zero point at rest over time (drift, MCP diagnostics)
 │   ├── pruefsumme.*           CRC-32 (flash) and CRC-8 (binary frame)
 │   ├── rahmen.h               USB binary frame (mode 4)
 │   ├── welford.h              Welford statistics (mean, variance)
@@ -491,6 +573,7 @@ Waegezelle_Test/
 │       ├── wlan_web.cpp       routes of the WLAN page, redirect of hotspot requests
 │       ├── webserver.*        HTTP routes, JSON for /daten
 │       ├── presse_web.cpp     main page routes (/, /presse), sessions, export
+│       ├── mcp_web.cpp        MCP interface for AI agents (POST /mcp, read-only tools)
 │       ├── livedaten.*        chart points and live statistics
 │       └── seiten/            webui.h (scale & drive), presse.h (main page: seating, evaluation, settings), wlan_seite.h (WLAN), webstil.h,
 │                              sprache.h (DE/EN); gz/ = gzip versions served by the firmware
@@ -499,6 +582,7 @@ Waegezelle_Test/
 ├── tools/sprache_pruefen.py   checks that every web UI text has an English translation
 ├── tools/ram_pruefen.py       checks after compiling that the interrupt routines call nothing in flash
 ├── tools/seiten_packen.py     generates src/web/seiten/gz/ from the pages (run after every page change)
+├── tools/mcp_pruefen.py       checks that the MCP tool list in mcp_web.cpp is valid JSON
 ├── tests/host/                tests of the hardware-independent logic on the PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: tests, translations, compile without warnings, RAM limit, interrupt code in RAM
 ├── docs/                      hardware data (hardware.md / hardware.de.md), screenshots
@@ -544,13 +628,15 @@ grams = (counts − tara) / faktor
 | `POST /sitzung/import` | body = batch archive (`application/octet-stream`), header `X-Waegezelle: 1` → `{"ok":1,"id":<no>}` or 422 (reason in the log). The old number is kept if it is free, otherwise the next free one is used; the active batch stays active |
 | `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | additional data of the main page (`/s/<id>/zusatz.json`: load data, sorting, next case number, per press case/MV/CBTO/flyer/remark) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 16 KB, header `X-Waegezelle: 1`; 409 while the drive is moving |
 | `POST /sitzung` with `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | manage sessions (new/select/close/rename/delete; `presse_loeschen` with `id` and `nr` deletes one press; header `X-Waegezelle: 1`) |
+| `GET /steifigkeit` / `POST /steifigkeit` | last stiffness check (`/steif.json`, layout see [stiffness check](#stiffness-check-up-to-20-kg)) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 12 KB, header `X-Waegezelle: 1`; 409 while the drive is moving |
 | `POST /zeit` with `t=<unix>&tz=<min>` | time from the browser (header `X-Waegezelle: 1`) |
+| `POST /mcp` | MCP interface for AI agents: JSON-RPC 2.0, read-only tools, see [AI agents (MCP)](#ai-agents-mcp). No `X-Waegezelle` header needed (changes nothing); `Origin` only IP, `localhost` or `.local` |
 | `GET /wlan` | WLAN page; the only page through the setup hotspot (everything else: 302 redirect to it) |
 | `GET /wlan/status` | JSON: hotspot (`hs`, `hsssid`, `hsip`, `aus` = s until it closes), connection (`verb`, `ssid`, `ip`, `name`, `rssi`), `fehler` (1 network not found, 2 wrong password, 3 failed). The password is never sent. |
 | `GET /wlan/netze` | JSON: result of the network search, `[ssid, rssi, open]` per network (`{"such":1}` while it runs) |
 | `POST /wlan` with `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | start network search, save credentials (`ssid`, `pw` – if missing, the current one is kept –, `name`), open/close hotspot, delete credentials (header `X-Waegezelle: 1`) |
 
-Writing requests (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/sitzung/import`, `/zeit`, `/wlan`) must send the header `X-Waegezelle: 1`, otherwise the
+Writing requests (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/sitzung/import`, `/steifigkeit`, `/zeit`, `/wlan`) must send the header `X-Waegezelle: 1`, otherwise the
 Pico answers with 403. A browser only sets such a header for a foreign web page after a
 CORS preflight, which the Pico never allows. So no other web page (link, image, form) can trigger a command or
 a move. From the command line:
@@ -576,6 +662,7 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
 - The web interface has **no password protection**. Anyone on the same WLAN can tare, calibrate, change the
   data rate and move the drive. The `X-Waegezelle` header only protects against foreign web pages in the
   browser, not against programs on the network. Therefore only operate the press on a private, trusted WLAN.
+  The MCP interface (`/mcp`) only reads, but it gives every device on the network all measured data.
 - When saving (`s`) and when changing rates, a few samples are lost; they are counted.
 - `wlan aus` (WLAN off) can only be undone over USB.
 - The **setup hotspot is open** (no password) and only meant for setup; only the WLAN page is reachable through
@@ -588,8 +675,8 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
 - **Saving settings (`s`):** The firmware writes `/einst.neu`, reads it back and renames it to
   `/einst.bin`. A power failure during this always leaves the old or the new version. Older firmware
   stored in the EEPROM area; these values are taken over on the first start and written to the file with `s`.
-- **Tests:** `sh tests/host/run.sh` (needs g++, on Windows e.g. in WSL) checks CRC, binary frame, statistics and
-  sensor fault detection on the PC. `python tools/sprache_pruefen.py` checks that every text of the web interface has
+- **Tests:** `sh tests/host/run.sh` (needs g++, on Windows e.g. in WSL) checks CRC, binary frame, statistics,
+  sensor fault detection, batch archive, the MCP JSON reader and the zero point history on the PC. `python tools/sprache_pruefen.py` checks that every text of the web interface has
   an English translation. The GitHub action `.github/workflows/firmware.yml` runs these checks and
   compiles the firmware; it fails on compiler warnings, more than 410 000 bytes of static RAM, outdated gzip pages
   (`python tools/seiten_packen.py --pruefen`) or a call into flash from interrupt code (`python tools/ram_pruefen.py <build-folder>` after

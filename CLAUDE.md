@@ -54,14 +54,15 @@ translation (see "Bilingual docs and UI" above).
   ~/bin/arduino-cli compile --fqbn rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152 --warnings all --build-path build .
   python tools/ram_pruefen.py build
   ```
-  Must build without compiler warnings. Reference size: ~618 KB of 2 MB flash, ~402 KB of 512 KB static RAM (~120 KB
+  Must build without compiler warnings. Reference size: ~640 KB of 2 MB flash, ~406 KB of 512 KB static RAM (~118 KB
   left for heap/stack — the IDE's "low memory" notice above 75 % is expected; `roh[ROH_N]` is 128 KB, the press
   recording ring `proben[PROBEN_N]` 96 KB; CI fails above 410 000 bytes; `wd` shows both cores' stack
   high-water marks). `tools/ram_pruefen.py` disassembles the build and fails if any `.time_critical` function of the
   sketch (or anything it calls) branches into flash or a veneer. Upload: same FQBN with `upload -p COMx` (or the
   Arduino IDE).
 - Host tests: `sh tests/host/run.sh` (g++; on this Windows machine `wsl -e sh tests/host/run.sh`). They cover the
-  Arduino-free headers `pruefsumme.*`, `rahmen.h`, `welford.h`, `treiber/SensorWaechter.h`, `archiv.h` — keep those free of
+  Arduino-free headers `pruefsumme.*`, `rahmen.h`, `welford.h`, `treiber/SensorWaechter.h`, `archiv.h`, `jsonlesen.h`,
+  `nullpunkt.h` — keep those free of
   `<Arduino.h>` and put new pure logic there with a test. `.github/workflows/firmware.yml` runs the tests and the
   compile check (no warnings, RAM limit, `ram_pruefen.py`). Everything else is verified on hardware via the serial monitor (newline
   line ending; `h` = help, `i` = status) or the web UI at `http://waegezelle.local/`.
@@ -165,6 +166,21 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.st
 - Web: main page routes in `src/web/presse_web.cpp` (status, sessions, binary curves, CSV/JSON export). Long
   responses call `hintergrund()` = `webHintergrund()` (feed watchdog, drain ADC samples, `presseSchritt()`). JSON helpers `jsonStart/jsonf/jsonEnde` live in
   `webserver.cpp`. The START button (GP6) starts a press; calibration only via web/`mot kal`.
+- **MCP for AI agents** (`src/web/mcp_web.cpp`, `POST /mcp`): stateless MCP "Streamable HTTP" (JSON-RPC 2.0, plain
+  `application/json` answers, no SSE; `GET` → 405), requests parsed with `jsonlesen.h` (no heap, no recursion).
+  Tools are **read-only by design** (no moving, pressing, settings, deleting) — that is why `/mcp` is the one POST
+  route without `webSchreibenErlaubt()`; it checks `Origin` instead (DNS rebinding: only IP, `localhost`, `*.local`).
+  A tool writes its JSON with `jsonf` between `werkzeugStart()`/`werkzeugEnde()`, which switch on `jsonMaskierung()`
+  so the JSON becomes the escaped `text` of the result; inner strings via `textInhalt()` (keeps valid UTF-8).
+  `los_uebersicht`/`pressung_kurve` refuse while the drive moves (like the export). `messkette_diagnose` reads the
+  live statistic, the last `n`/`nv` results (`letzteRauschanalyse`, `letzterRauschvergleich` in `auftraege.cpp`),
+  the zero-point ring (`nullpunkt.h`, fed per sample in `verarbeiteMesswert()` while the drive is idle and no job
+  runs: 240 × 2 min, 2.9 KB RAM) and the stiffness: preferably `/steif.json` (last stiffness check, written by
+  `webui.h` via `POST /steifigkeit` after every completed check, `steifigkeitSchreiben()` in `sitzungen.cpp`, layout
+  in the README – keep `sfPicoSpeichern()`, `steifigkeitSenden()` and the README in sync), else the stroke
+  calibration only with ≥ 0.05 mm / 20 N beyond the contact. Tool names/fields are German and listed in
+  `WERKZEUGE` (must stay valid JSON, `python tools/mcp_pruefen.py` in CI); the datasheet values in `geraet_konfiguration` mirror `docs/hardware.md`.
+  New tools go into `WERKZEUGE`, `WERKZEUG_LISTE` and the MCP section of both READMEs.
 - **Simulation** (`sim an`, RAM only): `Param::simulation` makes `messwertIsr()` replace the measured load with a
   model (`simLast()` in `Antrieb.cpp`: virtual tool + per-press workpiece, peak force range, noise, crack rate,
   insertion peak). Model parameters live in `SimEinst` (`motor.cpp`, RAM only, `sim <name> <wert>`), go to core 1 in

@@ -397,25 +397,21 @@ bool sitzungPresseLoeschen(uint16_t id, uint32_t nr) {
   return ok;
 }
 
-bool sitzungZusatzSchreiben(uint16_t id, const char *daten, size_t n) {
-  if (!schreibenErlaubt()) return false;
-  SitzungMeta m;
-  uint32_t anzahl;
-  if (!sitzungMetaLesen(id, m, anzahl)) { meld.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
-  size_t a = 0, e = n;                                    // nur den Rahmen prüfen: { ... }
+// JSON-Objekt atomar ersetzen: neu schreiben, Größe zurücklesen, auf ziel umbenennen. Geprüft wird nur der
+// Rahmen { ... } und die Größe; was = Name für Meldungen.
+static bool jsonDateiSchreiben(const char *neu, const char *ziel, const char *daten, size_t n, size_t max,
+                               const char *was) {
+  size_t a = 0, e = n;
   while (a < e && (daten[a] == ' ' || daten[a] == '\n' || daten[a] == '\r' || daten[a] == '\t')) a++;
   while (e > a && (daten[e - 1] == ' ' || daten[e - 1] == '\n' || daten[e - 1] == '\r' || daten[e - 1] == '\t')) e--;
-  if (n > SITZUNG_ZUSATZ_MAX || e - a < 2 || daten[a] != '{' || daten[e - 1] != '}') {
-    meld.println(F("# FEHLER: Zusatzdaten ungueltig oder zu gross."));
+  if (n > max || e - a < 2 || daten[a] != '{' || daten[e - 1] != '}') {
+    meld.printf("# FEHLER: %s ungueltig oder zu gross.\n", was);
     return false;
   }
   if (gesamtCache && belegtCache + n + RESERVE_BYTES > gesamtCache) {
-    meld.println(F("# FEHLER: Speicher voll - Zusatzdaten nicht gespeichert."));
+    meld.printf("# FEHLER: Speicher voll - %s nicht gespeichert.\n", was);
     return false;
   }
-  char neu[40], ziel[40];
-  sitzungPfad(neu, sizeof(neu), id, "zusatz.neu");
-  sitzungPfad(ziel, sizeof(ziel), id, "zusatz.json");
   File f = LittleFS.open(neu, "w");
   bool ok = f && f.write((const uint8_t *)daten + a, e - a) == e - a;
   if (f) f.close();
@@ -424,11 +420,29 @@ bool sitzungZusatzSchreiben(uint16_t id, const char *daten, size_t n) {
     ok = r && r.size() == e - a;
     if (r) r.close();
   }
-  ok = ok && LittleFS.rename(neu, ziel);                  // ersetzt zusatz.json in einem Schritt
+  ok = ok && LittleFS.rename(neu, ziel);                  // ersetzt die alte Datei in einem Schritt
   if (!ok) LittleFS.remove(neu);
   nachSchreiben();
-  if (!ok) meld.println(F("# FEHLER: Zusatzdaten konnten nicht gespeichert werden."));
+  if (!ok) meld.printf("# FEHLER: %s konnten nicht gespeichert werden.\n", was);
   return ok;
+}
+
+bool sitzungZusatzSchreiben(uint16_t id, const char *daten, size_t n) {
+  if (!schreibenErlaubt()) return false;
+  SitzungMeta m;
+  uint32_t anzahl;
+  if (!sitzungMetaLesen(id, m, anzahl)) { meld.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
+  char neu[40], ziel[40];
+  sitzungPfad(neu, sizeof(neu), id, "zusatz.neu");
+  sitzungPfad(ziel, sizeof(ziel), id, "zusatz.json");
+  return jsonDateiSchreiben(neu, ziel, daten, n, SITZUNG_ZUSATZ_MAX, "Zusatzdaten");
+}
+
+bool steifigkeitSchreiben(const char *daten, size_t n) {
+  if (!schreibenErlaubt()) return false;
+  if (!jsonDateiSchreiben("/steif.neu", STEIF_DATEI, daten, n, STEIF_MAX, "Steifigkeitsdaten")) return false;
+  meld.println(F("# Ergebnis der Steifigkeitspruefung gespeichert (/steif.json)."));
+  return true;
 }
 
 void sitzungenAuflisten(void (*cb)(const SitzungMeta &m, uint32_t anzahl, void *ctx), void *ctx) {

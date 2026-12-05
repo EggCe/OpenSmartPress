@@ -3,7 +3,8 @@
  *
  * Aufruf: sh tests/host/run.sh   (läuft auch in .github/workflows/firmware.yml)
  *
- * Geprüft: CRC-8/CRC-32, USB-Binärrahmen, Welford-Statistik, SensorWaechter, Los-Archiv (.wza).
+ * Geprüft: CRC-8/CRC-32, USB-Binärrahmen, Welford-Statistik, SensorWaechter, Los-Archiv (.wza),
+ * JSON-Leser der MCP-Schnittstelle, Nullpunktverlauf.
  * Der Ordner tests/ wird von der Arduino IDE nicht übersetzt (nur das Sketch-
  * Verzeichnis und src/).
  */
@@ -15,6 +16,8 @@
 #include <vector>
 
 #include "archiv.h"
+#include "jsonlesen.h"
+#include "nullpunkt.h"
 #include "pruefsumme.h"
 #include "rahmen.h"
 #include "welford.h"
@@ -220,12 +223,92 @@ static void testArchiv() {
   PRUEFE(archivLesen(a, 64, nein) == ArchivFehler::ZIEL);
 }
 
+// ---------------------------------------------------------------------------
+static void testJsonLesen() {
+  const char *t = "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"pressung_kurve\","
+                  "\"arguments\":{\"los\":\"3\",\"nr\":12,\"text\":\"a\\\"b\u00e4\",\"x\":[1,{\"nr\":99}],\"b\":true}}}";
+  JsonStelle w{t, strlen(t)}, v;
+  char puf[32];
+  double x;
+  bool b;
+  PRUEFE(jsonlesen::feld(w, "method", v) && jsonlesen::alsText(v, puf, sizeof(puf)) && strcmp(puf, "tools/call") == 0);
+  PRUEFE(jsonlesen::feld(w, "id", v) && v.n == 1 && v.p[0] == '7');
+  const char *p1[] = {"params", "arguments", "nr"};
+  PRUEFE(jsonlesen::pfad(w, p1, 3, v) && jsonlesen::alsZahl(v, x) && x == 12.0);   // nicht das "nr" im Array
+  const char *p2[] = {"params", "arguments", "los"};
+  PRUEFE(jsonlesen::pfad(w, p2, 3, v) && jsonlesen::alsZahl(v, x) && x == 3.0);    // Zahl als Text
+  const char *p3[] = {"params", "arguments", "text"};
+  PRUEFE(jsonlesen::pfad(w, p3, 3, v) && jsonlesen::alsText(v, puf, sizeof(puf)) && strcmp(puf, "a\"b\xC3\xA4") == 0);
+  PRUEFE(!jsonlesen::alsText(v, puf, 4));                                          // zu lang
+  const char *p4[] = {"params", "arguments", "b"};
+  PRUEFE(jsonlesen::pfad(w, p4, 3, v) && jsonlesen::alsBool(v, b) && b);
+  const char *p5[] = {"params", "fehlt"};
+  PRUEFE(!jsonlesen::pfad(w, p5, 2, v));
+  PRUEFE(jsonlesen::feld(w, "params", v) && jsonlesen::art(v) == '{');
+  PRUEFE(!jsonlesen::alsZahl(JsonStelle{"12x", 3}, x));
+
+  // kaputt, abgeschnitten oder sehr tief verschachtelt: nie hinter das Ende lesen, nicht abstürzen
+  const char *kaputt[] = {"", "{", "{\"a\"", "{\"a\":", "{\"a\":\"x", "{\"a\":1,", "[1,2]", "{\"a\" 1}", "{\"a\":}"};
+  for (const char *k : kaputt) PRUEFE(!jsonlesen::feld(JsonStelle{k, strlen(k)}, "a", v) || v.n > 0);
+  PRUEFE(!jsonlesen::feld(JsonStelle{"{\"a\":\"x", 7}, "a", v));
+  std::string tief = "{\"a\":";
+  for (int i = 0; i < 100000; i++) tief += '[';
+  tief += "}";
+  PRUEFE(!jsonlesen::feld(JsonStelle{tief.c_str(), tief.size()}, "a", v));
+  std::string ok = "{\"z\":";
+  for (int i = 0; i < 1000; i++) ok += '[';
+  for (int i = 0; i < 1000; i++) ok += ']';
+  ok += ",\"a\":5}";
+  PRUEFE(jsonlesen::feld(JsonStelle{ok.c_str(), ok.size()}, "a", v) && jsonlesen::alsZahl(v, x) && x == 5.0);
+}
+
+// ---------------------------------------------------------------------------
+static void testNullpunkt() {
+  static NullpunktVerlauf nv;                               // 2,9 KB: nicht auf den Stapel
+  nv.reset();
+  PRUEFE(nv.anzahl() == 0);
+  // 1000 SPS: je ms ein Wert. Abschnitt 1: 2 min Ruhe um 1000 (+-1), nach dem Start 1 s beruhigen
+  uint32_t t = 5000;
+  for (uint32_t i = 0; i < NullpunktVerlauf::ABSCHNITT_MS; i++, t++) nv.probe(1000 + ((i & 1) ? 1 : -1), t, true);
+  // Abschnitt 2: erst 30 s Bewegung mit großer Last, danach Ruhe um 1010 (die erste Sekunde nach der Bewegung zählt nicht)
+  for (uint32_t i = 0; i < NullpunktVerlauf::ABSCHNITT_MS; i++, t++) {
+    const bool ruhig = i >= 30000;
+    const int32_t c = !ruhig ? 500000 : (i < 30500 ? 900000 : 1010);
+    nv.probe(c, t, ruhig);
+  }
+  // Abschnitt 3: nur 1 s Ruhe -> kein Eintrag
+  for (uint32_t i = 0; i < NullpunktVerlauf::ABSCHNITT_MS; i++, t++) nv.probe(1000, t, i > 118000);
+  nv.probe(1000, t, true);                                  // schließt Abschnitt 3
+  PRUEFE(nv.anzahl() == 2);
+  const NullpunktEintrag &a = nv.eintrag(0), &b = nv.eintrag(1);
+  PRUEFE_NAH(a.mittel, 1000.0, 1e-3);
+  PRUEFE_NAH(a.sigma100, 100, 1);                           // sigma 1 Count
+  PRUEFE_NAH(a.ruheDs, 1190, 2);                            // 120 s - 1 s Beruhigen
+  PRUEFE_NAH(b.mittel, 1010.0, 1e-3);
+  PRUEFE(b.sigma100 == 0);
+  PRUEFE_NAH(b.ruheDs, 890, 2);                             // 120 - 30 - 1 s
+  PRUEFE(b.tMs - a.tMs == NullpunktVerlauf::ABSCHNITT_MS);
+
+  // Ring läuft über: nur die letzten N Einträge, ältester zuerst
+  nv.reset();
+  t = 0;
+  for (uint32_t k = 0; k < NullpunktVerlauf::N + 10u; k++) {
+    for (uint32_t i = 0; i < NullpunktVerlauf::ABSCHNITT_MS; i += 10, t += 10) nv.probe((int32_t)k, t, true);
+  }
+  nv.probe(0, t, true);
+  PRUEFE(nv.anzahl() == NullpunktVerlauf::N);
+  PRUEFE_NAH(nv.eintrag(0).mittel, 10.0, 1e-3);
+  PRUEFE_NAH(nv.eintrag(NullpunktVerlauf::N - 1).mittel, NullpunktVerlauf::N + 9.0, 1e-3);
+}
+
 int main() {
   testCrc();
   testRahmen();
   testWelford();
   testSensorWaechter();
   testArchiv();
+  testJsonLesen();
+  testNullpunkt();
   printf("%d Pruefungen, %d Fehler\n", pruefungen, fehler);
   return fehler ? 1 : 0;
 }

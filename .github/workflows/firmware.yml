@@ -2,6 +2,7 @@
 #  - Tests der hardwareunabhängigen Logik auf dem PC (tests/host)
 #  - jeder Text der Weboberfläche hat eine englische Übersetzung (tools/sprache_pruefen.py)
 #  - die ausgelieferten gzip-Seiten passen zu src/web/seiten/*.h (tools/seiten_packen.py --pruefen)
+#  - die MCP-Werkzeugliste ist gültiges JSON und passt zur Zuordnung in mcp_web.cpp (tools/mcp_pruefen.py)
 #  - Übersetzen der Firmware wie in CLAUDE.md beschrieben (Raspberry Pi Pico 2 W, ARM), ohne wlan_zugang.h
 #    (wie ein ausgeliefertes Gerät): ohne Compiler-Warnungen und mit höchstens RAM_MAX Byte statischem RAM (Reserve
 #    für Heap und Stapel, siehe CLAUDE.md)
@@ -23,6 +24,8 @@ jobs:
         run: python3 tools/sprache_pruefen.py
       - name: gzip-Fassungen der Seiten aktuell
         run: python3 tools/seiten_packen.py --pruefen
+      - name: MCP-Werkzeugliste gueltig
+        run: python3 tools/mcp_pruefen.py
 
   build:
     runs-on: ubuntu-latest

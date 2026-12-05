@@ -25,3 +25,7 @@ bool auftragMesswert(const ADS1256::Messwert &m);
 void starteVergleich(float sekunden, const float *raten, uint8_t anzahl);
 bool vergleichFaellig();                               // nächster Ratenwechsel steht an
 void vergleichSchritt();                               // aus loop(), nicht während der Verarbeitung
+
+// Letzte Rauschanalyse ('n') und letzter vollständiger Rauschvergleich ('nv') für die MCP-Diagnose
+bool    letzteRauschanalyse(RauschErgebnis &e, uint32_t &zeitMs);          // false: keine seit dem Einschalten
+uint8_t letzterRauschvergleich(const RauschErgebnis *&e, uint32_t &zeitMs); // Anzahl Raten, 0 = keiner
