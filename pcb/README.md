@@ -4,6 +4,8 @@ Trägerplatine für den Pico 2 W(H), ADS1256 (direkt bestückt), LT3042 und die 
 24-V-Netzteil des Motortreibers. KiCad 10, 2 Lagen, 126 × 55 mm (vier M3-Löcher in den Ecken, Lochbild 119 × 48 mm), für JLCPCB-Bestückung (SMD) ausgelegt;
 Schraubklemmen und Buchsenleisten für den Pico sind THT.
 
+![Bestückte Steuerplatine von JLCPCB, Steckleisten J2–J4 und Pico-Buchsenleisten noch ohne Pico](pcbV0-1.jpeg)
+
 **Stand v1.0 (2026-12-04):** funktionsfähig, Fertigungsdaten in `steuerplatine/fertigung/v1.0/` freigegeben und mit
 dem Git-Tag `steuerplatine-v1.0` eingefroren (Gerber vom 2026-11-25, CPL mit U1-Korrektur vom 2026-11-27; ein neuer
 Export ergibt bis auf die Zeitstempel dieselben Dateien). Geroutet (Freerouting 2.5 + Nachbearbeitung), ERC 0,
