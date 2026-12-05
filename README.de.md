@@ -16,6 +16,29 @@ Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umsch
 
 [![OpenSmartPress auf YouTube](https://img.youtube.com/vi/wHO0QPex5B8/hqdefault.jpg)](https://www.youtube.com/watch?v=wHO0QPex5B8)
 
+## Inhalt
+
+- [Funktionen](#funktionen)
+- [Hardware](#hardware)
+  - [Anschlüsse](#anschlüsse)
+  - [Antrieb](#antrieb)
+- [Software einrichten](#software-einrichten)
+- [Bedienung](#bedienung)
+  - [Weboberfläche](#weboberfläche)
+  - [Erste Inbetriebnahme (Einrichtungs-Assistent)](#erste-inbetriebnahme-einrichtungs-assistent)
+  - [WLAN einrichten](#wlan-einrichten)
+  - [Erste Schritte über USB (ohne Assistent)](#erste-schritte-über-usb-ohne-assistent)
+  - [Befehle](#befehle)
+  - [Antrieb einrichten und Endpunkt kalibrieren](#antrieb-einrichten-und-endpunkt-kalibrieren)
+  - [Pressen (Produktion)](#pressen-produktion)
+  - [Steifigkeitsprüfung bis 20 kg](#steifigkeitsprüfung-bis-20-kg)
+  - [KI-Agenten (MCP)](#ki-agenten-mcp)
+- [Beispielmessung: Rauschen nach Datenrate](#beispielmessung-rauschen-nach-datenrate)
+- [Aufbau der Software](#aufbau-der-software)
+  - [Datenformate](#datenformate)
+- [Hinweise](#hinweise)
+- [Lizenz](#lizenz)
+
 ## Funktionen
 
 - **Dauerbetrieb des ADS1256** (RDATAC) mit DRDY-Interrupt auf einem eigenen Prozessorkern, SPI mit 1,9 MHz,

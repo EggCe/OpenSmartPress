@@ -15,6 +15,29 @@ Data rates from 2.5 to 30 000 samples per second can be switched during operatio
 
 [![OpenSmartPress on YouTube](https://img.youtube.com/vi/wHO0QPex5B8/hqdefault.jpg)](https://www.youtube.com/watch?v=wHO0QPex5B8)
 
+## Contents
+
+- [Features](#features)
+- [Hardware](#hardware)
+  - [Connectors](#connectors)
+  - [Drive](#drive)
+- [Software setup](#software-setup)
+- [Operation](#operation)
+  - [Web interface](#web-interface)
+  - [First start-up (setup assistant)](#first-start-up-setup-assistant)
+  - [WLAN setup](#wlan-setup)
+  - [First steps over USB (without the assistant)](#first-steps-over-usb-without-the-assistant)
+  - [Commands](#commands)
+  - [Setting up the drive and calibrating the end point](#setting-up-the-drive-and-calibrating-the-end-point)
+  - [Pressing (production)](#pressing-production)
+  - [Stiffness check up to 20 kg](#stiffness-check-up-to-20-kg)
+  - [AI agents (MCP)](#ai-agents-mcp)
+- [Example measurement: noise by data rate](#example-measurement-noise-by-data-rate)
+- [Software structure](#software-structure)
+  - [Data formats](#data-formats)
+- [Notes](#notes)
+- [Licence](#licence)
+
 ## Features
 
 - **Continuous ADS1256 operation** (RDATAC) with a DRDY interrupt on a dedicated processor core, SPI at 1.9 MHz,
