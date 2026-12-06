@@ -288,8 +288,10 @@ static void wKonfiguration() {
         (double)mot.schritteProMm, (double)mot.vSuchMmS, (double)mot.vFahrtMmS, (double)mot.accMmS2);
   jsonf("\"hub_mm\":%.2f,\"kontakt_N\":%.3f,\"max_kraft_eingestellt_N\":%.1f,\"max_kraft_wirksam_N\":%.1f,",
         (double)mot.hubMm, mot.kontaktG * N, mot.maxKraftG * N, motorMaxKraftG() * N);
-  jsonf("\"ueberlauf_schritte\":%ld,\"dir_ab\":%u,\"invertiert\":%u,\"ena_modus\":%u,\"alm_modus\":%u,\"kal_rueck_mm\":%.2f},",
+  jsonf("\"ueberlauf_schritte\":%ld,\"dir_ab\":%u,\"invertiert\":%u,\"ena_modus\":%u,\"alm_modus\":%u,\"kal_rueck_mm\":%.2f,",
         (long)mot.ueberSchritte, mot.dirAb, mot.invertiert, mot.enaModus, mot.almModus, mot.kalRueck100 * 0.01);
+  zahl("nachgiebigkeitsausgleich_um_pro_N", motorNachgiebigkeit(), 3, false);
+  jsonf("},");
 
   jsonf("\"hub_kalibrierung\":{\"gueltig\":%s,\"seit_einschalten\":%s,\"beendet_durch\":\"%s\",", jaNein(mot.kalGueltig),
         jaNein(motorEndpunktAktuell()), mot.kalGrund == 2 ? "Maximalkraft" : mot.kalGrund == 1 ? "Ueberlauf" : "-");

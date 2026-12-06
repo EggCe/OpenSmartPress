@@ -372,7 +372,8 @@ Ergebnis: Kraft-Weg-Kurve (Be- und Entlastung), **Steifigkeit** in kg/mm (Ausgle
 Spitzenkraft, mit R²), **Linearität** (größte Abweichung von der Geraden), **Hysterese** (Be- gegen Entlastung am
 gleichen Weg) – beide in % der Spitzenkraft – und **Nullpunktrückkehr** in g. „CSV speichern“ lädt die Messpunkte
 herunter, **„Für die Setzseite übernehmen“** speichert die Belastungskurve in diesem Browser für die
-Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)). Nach einer vollständigen Prüfung werden
+Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)) und die Nachgiebigkeit (1 / Steigung der
+Geraden) auf dem Pico als [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) beim Setzen (`mp nachg`, `s`). Nach einer vollständigen Prüfung werden
 Ergebnis und alle Messpunkte außerdem **auf dem Pico gespeichert** (`/steif.json`, die vorige Prüfung wird ersetzt):
 KI-Agenten lesen sie über die MCP-Schnittstelle (Werkzeug `messkette_diagnose`), unabhängig vom Browser. STOPP (oder
 Esc) hält an, fährt die Zelle frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen.
@@ -405,6 +406,7 @@ Simulation wird nicht geprüft.
 | `kalrueck` | Rückstellweg nach dem Kalibrieren: mm über dem Werkzeug-Endpunkt (höchstens `hub`), 0 = zurück zur Startposition | 0 |
 | `kontakt` | Laständerung, die als Kontakt gilt (g) | 100 |
 | `fmax` | Maximalkraft, Abwärtsfahrt stoppt sofort (g, höchstens 50 000) | 50 000 |
+| `nachg` | Nachgiebigkeitsausgleich beim Setzen (µm/N, 0 = aus, höchstens 50), siehe [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) | 0 |
 
 Die Schrittfrequenz liegt zwischen 16 Hz und 20 kHz. Ein Mikroschritt von 1600–3200 pro Umdrehung genügt beim
 Closed-Loop-Treiber.
@@ -425,7 +427,9 @@ Patronen-Tabelle und Details folgen darunter. Auswertung und Einstellungen sind 
    Namen anlegen oder eines der letzten öffnen). Jede Patrone wird sofort im aktiven Los gespeichert.
 4. **Patrone einsetzen und START** (Knopf oder Taster): mit Anfahrgeschwindigkeit bis „Setzen ab“, dann mit
    Setzgeschwindigkeit bis zum kalibrierten Endpunkt (oder bis zur Maximalkraft), Haltezeit, mit
-   Rückfahrgeschwindigkeit zurück zum Start. Ist eine Hülsennummer eingetragen, steht sie auf dem START-Knopf.
+   Rückfahrgeschwindigkeit zurück zum Start. Ist eine Hülsennummer eingetragen, steht sie auf dem START-Knopf. Mit
+   [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) liegt der Endpunkt um die Durchbiegung des Rahmens bei der
+   Setzkraft tiefer.
 
 Fehlt etwas, ist START gesperrt; der Grund steht unter dem Knopf, die offenen Punkte der Checkliste sind nicht
 abgehakt. Bei der ersten Inbetriebnahme führt der [Einrichtungs-Assistent](#einrichtung) einmal durch alles.
@@ -608,9 +612,24 @@ Unter Einstellungen stehen diese Werte in der Karte **Setzablauf**, in drei Grup
 
 | Gruppe | Felder (Befehl) |
 |---|---|
-| Weg | Setzen ab (`mp anfahrt`), Rückstellweg nach Kalibrieren (`mp kalrueck`) – beide in mm über dem Endpunkt |
+| Weg | Setzen ab (`mp anfahrt`), Rückstellweg nach Kalibrieren (`mp kalrueck`) – beide in mm über dem Endpunkt; Nachgiebigkeitsausgleich (`mp nachg`) in µm/N |
 | Geschwindigkeit | Eilgang zur Patrone (`mp vanfahrt`), Setzgeschwindigkeit (`mp vpress`), Rückfahrt (`mp vrueck`) in mm/s |
 | Kraft und Zeit | Kontakt ab (`mp kontakt`), Maximalkraft (`mp fmax`) in der gewählten Krafteinheit (der Pico rechnet in Gramm), Haltezeit (`mp halt`) in ms |
+
+### Nachgiebigkeitsausgleich
+
+Rahmen, Spindel, Wägezelle und Matrize federn unter der Setzkraft zurück: bei 2,6 µm/N und 250 N um 0,65 mm. Die
+Hub-Kalibrierung findet den Endpunkt der Matrize bei kleiner Kraft; fährt die Presse auf dieselbe Motorposition,
+bleibt eine Patrone mit hoher Setzkraft deshalb um (Kraft − Kraft beim Kalibrieren) × Nachgiebigkeit zu hoch, und die
+Setztiefe folgt der Setzkraft. Mit `mp nachg <µm/N>` (Feld „Nachgiebigkeitsausgleich“, setzt „Für die Setzseite
+übernehmen“ der [Steifigkeitsprüfung](#steifigkeit-prüfen) automatisch) rechnet die Firmware den Endpunkt bei jedem
+Messwert nach: Das Setzen endet, wo Motorposition − (Kraft − Kraft beim Kalibrieren) × Nachgiebigkeit den
+kalibrierten Endpunkt erreicht, also an derselben wahren Lage des Presskopfs wie beim Kalibrieren. Steht der
+Presskopf kurz davor (innerhalb 0,1 mm) auf einem Anschlag der Matrize, steigt die Kraft so steil wie am Rahmen; ab
+der halben Rahmensteifigkeit über 0,02 mm endet das Setzen mit „Anschlag der Matrize“. Die Maximalkraft stoppt
+weiterhin jede Fahrt. Die Kurve behält den Motorweg und endet mit Ausgleich deshalb hinter 0 (positiver Weg); „Nachgiebigkeit abziehen“
+unter Einstellungen › Auswertung zeigt den wahren Weg. `ueber` (Überlauf der Kalibrierung) kann auf dem Standard von
+10 Schritten bleiben. 0 = aus (Setzen bis zur kalibrierten Motorposition wie bisher).
 
 Geänderte Felder sind gelb markiert, Werte außerhalb des erlaubten Bereichs rot (dann ist „Übernehmen“ gesperrt).
 „Übernehmen“ (oder Enter im Feld) sendet nur die geänderten Werte, „Verwerfen“ setzt sie auf die Werte des Pico

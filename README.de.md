@@ -222,18 +222,27 @@ Bildschirm, auf Touch-Geräten sind alle Bedienflächen mindestens 48 px hoch); 
 Kein Zugriffsschutz. Solange der Antrieb fährt, steht unten eine STOPP-Leiste; Antworten und Fehler des Pico
 erscheinen kurz unten rechts; ohne Verbindung sperrt ein roter Balken die Befehlsknöpfe (außer STOPP).
 
-**Setzen – Setzkurve, Ergebnis, Bereitschaft und START** (Beispieldaten, ausgerichtet ab Kontakt, mit
-Halsdruck-Fenster, Plateau-Gerade und einer Patrone mit zu niedrigem Halsdruck):
+**Setzen – Setzkurve, Ergebnis, Bereitschaft und START** (Los mit 10 Patronen, ausgerichtet ab Kontakt, mit
+Halsdruck-Fenster, Plateau-Gerade und den Kennwerten einer Patrone):
 
 ![Setzen: Setzkurve, Ergebnis und START](docs/press-view.png)
 
+**Setzen – Patronen-Tabelle und Details der gewählten Patrone** (Klasse, Hülse, v0, CBTO, Bemerkung, Kennwerte mit
+Abweichung zum Mittel):
+
+![Setzen: Patronen-Tabelle und Details](docs/stats-view.png)
+
 **Einstellungen – Setzablauf, Auswertung, Darstellung und Simulation** (heller Modus):
 
-![Einstellungen im hellen Modus](docs/stats-view.png)
+![Einstellungen im hellen Modus](docs/settings-view.png)
 
-**Auswertung – Sortierung, Verteilung, „Lohnt das Sortieren?“ (Halsdruck ↔ v0), Serien, Trend und Statistik:**
+**Auswertung – Sortierung, Verteilung, „Lohnt das Sortieren?“ (Halsdruck ↔ v0) und Serien:**
 
-![Auswertung](docs/trend-view.png)
+![Auswertung: Sortierung, Verteilung und Serien](docs/eval-view-1.png)
+
+**Auswertung – Trend über die Patronen und Statistik des Loses:**
+
+![Auswertung: Trend und Statistik](docs/eval-view-2.png)
 
 **Waage & Antrieb (Entwicklermodus) – Live-Waage, Verlauf und Antrieb:**
 
@@ -354,7 +363,7 @@ Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOP
 | `mot ab <mm>` / `mot auf <mm>` / `mot s <n>` | Tippbetrieb |
 | `mot null` / `mot ein` / `mot aus` | Position 0 setzen, Motorstrom ein/aus |
 | `mot stop` | anhalten (auch `x` und STOPP-Taster) |
-| `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt` |
+| `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt nachg` |
 | `einr` | Stand der Einrichtung (WLAN, Waage, Antrieb, Antrieb geprüft, Hub, abgeschlossen) |
 | `einr antrieb ok` | Richtung und Weg des Antriebs als geprüft markieren (nötig für `mot kal` und Setzen; danach `s`) |
 | `einr fertig` / `einr neu` | Einrichtung abschließen (nur wenn alles erledigt ist) / zurücksetzen (Assistent und Antriebsprüfung neu); danach `s` |
@@ -373,6 +382,10 @@ Bei der ersten Inbetriebnahme führt der Einrichtungs-Assistent (Einstellungen �
 4. **Patrone einsetzen, START** (Knopf auf der Seite, START-Taster oder `pr`): mit `vanfahrt` (Standard 3 mm/s) bis `anfahrt` mm (Standard 5,
    höchstens 45 mm, so knapp über dem Werkstück wie möglich) über dem
    Werkzeug-Endpunkt, mit `vpress` bis zum **kalibrierten Endpunkt** (früher bei `fmax`), `halt` ms halten, mit `vrueck` (Standard 3 mm/s) zurück.
+   Mit **Nachgiebigkeitsausgleich** (`mp nachg <µm/N>`, Wert aus der Steifigkeitsprüfung) liegt der Endpunkt um die
+   Durchbiegung des Rahmens bei der aktuellen Kraft tiefer (Nachgiebigkeit × (Kraft − Kraft beim Kalibrieren)), damit
+   jede Patrone bis zum Endpunkt der Matrize gesetzt wird; ein Anschlag der Matrize (Kraft steigt so steil wie am
+   Rahmen) beendet das Setzen früher.
 
 Jede Pressung wird als Kurve **Kraft über Weg** gezeichnet und sofort im Flash gespeichert (ca. 200 Pressungen).
 Alle Pressungen einer Sitzung liegen übereinander; ein Klick auf eine Kurve oder Tabellenzeile zeigt Spitzenkraft,
