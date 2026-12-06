@@ -1,4 +1,4 @@
-# Steuerplatine (v1.0)
+# Steuerplatine (v1.0, v1.1 in Arbeit)
 
 Trägerplatine für den Pico 2 W(H), ADS1256 (direkt bestückt), LT3042 und die Motorsignale, versorgt aus dem
 24-V-Netzteil des Motortreibers. KiCad 10, 2 Lagen, 126 × 55 mm (vier M3-Löcher in den Ecken, Lochbild 119 × 48 mm), für JLCPCB-Bestückung (SMD) ausgelegt;
@@ -10,7 +10,14 @@ Schraubklemmen und Buchsenleisten für den Pico sind THT.
 dem Git-Tag `steuerplatine-v1.0` eingefroren (Gerber vom 2026-11-25, CPL mit U1-Korrektur vom 2026-11-27; ein neuer
 Export ergibt bis auf die Zeitstempel dieselben Dateien). Geroutet (Freerouting 2.5 + Nachbearbeitung), ERC 0,
 DRC 0, keine offenen Verbindungen, Schaltplan = Platine (`--schematic-parity`), alle Teile mit LCSC-Nummer.
-Für eine Nachbestellung `fertigung/v1.0/` hochladen. Geplante Änderungen für v1.1: [unten](#nächste-version-v11).
+Für eine Nachbestellung `fertigung/v1.0/` hochladen.
+
+> **⚠ v1.1 ist ungetestet – NICHT BESTELLEN.** Es gibt noch keine gefertigte v1.1-Platine; Drehwinkel, Footprints
+> (KF301) und LEDs sind nicht geprüft. Zum Bestellen nur `fertigung/v1.0/` verwenden.
+
+**Stand v1.1 (2026-12-05, Entwurf, noch nicht freigegeben):** `entwurf.py` und `steuerplatine/` zeigen v1.1 (Änderungen
+[unten](#nächste-version-v11)); geroutet, ERC 0, DRC 0, Schaltplan = Platine. Noch kein `fertigung/v1.1/` – erst nach
+Prüfung der JLCPCB-Vorschau exportieren. v1.0 ist über den Tag `steuerplatine-v1.0` erreichbar.
 
 ## Erzeugen
 
@@ -48,12 +55,27 @@ wieder löschen, nicht committen. Das Skript schreibt nach `steuerplatine/fertig
 BOM und CPL hochladen. Drehwinkel in der Bestückungsvorschau prüfen, besonders SOT-23(-6), SOT-223, SOIC, SSOP, MSOP,
 Dioden und der Elko (Korrekturen in `DREH_KORREKTUR`).
 
-JLCPCB bestückt alles (Option „Standard“-PCBA, THT inklusive): die gewinkelten Stiftleisten der steckbaren
-Schraubklemmen J2–J4 (KANGNEX WJ15EDGRC-3.81, Footprint Phoenix MC 1,5/x-G-3,81), die 24-V-Hohlbuchse J1
+JLCPCB bestückt alles (Option „Standard“-PCBA, THT inklusive): die festen Schraubklemmen (v1.1, siehe unten;
+v1.0: steckbare KANGNEX WJ15EDGRC-3.81), die 24-V-Hohlbuchse J1
 (DC-005-A200, C720557, 5,5 × 2,1 mm, Mitte = Plus, 30 V / 3 A; die meisten DC-005 sind nur für 12 V), Stiftleiste J5, die beiden
 Buchsenleisten J6/J7 (2541FV-20P-B) für den Pico und den Quarz Y1. Nur der Pico wird selbst eingesteckt.
 
-Die **Schraubstecker** gehören nicht zur Bestückung, sie werden lose bei LCSC (oder im JLCPCB-Warenkorb als Teile)
+**Schraubklemmen v1.1:** feste KF301-5.0 (Cixi Kefa, Raster 5,0 mm, 300 V / 16 A, Adern AWG 22–14 bzw. 1,5 mm²;
+dünne Wägezellenadern mit Aderendhülse). LCSC führt nur 2- und 3-polige Blöcke; sie werden aneinandergesteckt und
+bekommen je eine eigene Referenz: J2 = J21 (Pins 1–3) + J22 (4–6) + J23 (7–8), J3 = J31 (1–3) + J32 (4–5),
+J4 einteilig. Footprint `Waegezelle:KF301-5.0_1x0n_P5.00mm` erzeugt `platine_erzeugen.py` in
+`steuerplatine/Waegezelle.pretty/` (Courtyard endet an der Blockkante, damit die gestapelten Blöcke keinen
+Überlapp melden; 3D-Modell vom größeren Phoenix MKDS 1,5). Pinnummern und Signalnamen stehen auf dem
+Bestückungsdruck. Keine losen Teile mehr (`LOSE_TEILE` leer); Drehwinkel der KF301 in der JLCPCB-Vorschau prüfen
+(Drahteinführung zum Platinenrand).
+
+| Klemme | Blöcke | LCSC |
+|---|---|---|
+| J2 HB808C | J21, J22 (3P), J23 (2P) | C474882 KF301-5.0-3P, C474881 KF301-5.0-2P |
+| J3 Wägezelle | J31 (3P), J32 (2P) | C474882, C474881 |
+| J4 Taster | J4 (3P) | C474882 |
+
+**v1.0:** Die **Schraubstecker** gehören nicht zur Bestückung, sie werden lose bei LCSC (oder im JLCPCB-Warenkorb als Teile)
 mitbestellt, je Platine einmal. `jlcpcb_export.py` schreibt sie als `fertigung/lose_teile.csv` (aus
 `entwurf.LOSE_TEILE`; Spalten LCSC-Nummer, Menge je Platine, Bezeichnung – für den LCSC-BOM-Upload Menge mit der
 Platinenzahl multiplizieren). Sie stehen absichtlich nicht in der Bestückungs-BOM, sonst sucht JLCPCB eine CPL-Position:
@@ -100,6 +122,7 @@ LMR16006X ca. 0,60 $; die meisten Passiven sind Basic-Teile, die ICs und Sonderw
 | ADC | U4 ADS1256, U5 REF5025 (2,5 V, ersetzt ADR03), Y1 8 MHz, Eingangsfilter 100 Ω / 10 nF diff. / 1 nF, SPI-Serienwiderstände 33 Ω, DVDD = 3V3 des Pico |
 | Motor | Q1–Q3 AO3400A schalten PUL−/DIR−/ENA− gegen GND (gemeinsame Anode 5 V; High am Pin = Opto an, also `mp inv 0` – anders als der Pegelwandler des Testaufbaus), ALM über 1k + 10k Pull-up an GP5; J2 8-polig |
 | Taster | J4 START/STOPP/GND, je 1k Serie, 10k Pull-up, 100 nF |
+| LEDs (v1.1) | D5 5V und D6 5VA blau (KT-0603B, je 2,2k → 0,9 mA); D7–D11 lila (GL0603PU01) rechts neben dem Pico: Anode an +5V_LED (R39 0R von +5V), Kathode über R34–R38 1k an GP14/GP13/GP12/GP9/GP8 (PRESSE/SENSOR/ALARM/MOTOR/WLAN), Pin low = an, (5 − 2,9) V / 1k ≈ 2 mA; Pin high (3,3 V) lässt 1,7 V < Uf → aus. Die Pins sind 5-V-tolerant (keine ADC-Pins) |
 | Erweiterung | J5: 3V3, GP10, GP11, GP26, GP27, GND (z. B. Encoder-Teiler für `enc`) |
 | Pico | steckt auf J6 (Pins 1–20) und J7 (Pins 21–40); Antennen-Sperrfläche und Umriss aus dem Pico-Footprint |
 
@@ -146,26 +169,16 @@ SPICE (kein Simulator installiert).
 
 ## Nächste Version (v1.1)
 
-Geplant, noch nicht umgesetzt (v1.0 bleibt unverändert in `fertigung/v1.0/`):
+Umgesetzt in `entwurf.py` / `steuerplatine/` (2026-12-05), v1.0 bleibt unverändert in `fertigung/v1.0/`:
 
-- [ ] **Andere Steckverbinder** für J1–J4 (statt Hohlbuchse DC-005 und KANGNEX WJ15EDGRC-3.81): Typ auswählen,
-      LCSC-Bestand prüfen, Footprints, `LCSC` und `LOSE_TEILE` in `entwurf.py` anpassen, Drehwinkel in der
-      JLCPCB-Vorschau neu prüfen (`DREH_KORREKTUR`).
-- [ ] **Andere Farbe der Power-LED** D5 (jetzt weiß, C2290, Vorwiderstand R5 1k an 5 V; R5 an Farbe und
-      Helligkeit anpassen).
-- [ ] **Mehr Status-LEDs** für sichtbare Rückmeldung der Platine, z. B. 6V5/5V/5VA/3V3 vorhanden, WLAN, Motor
-      aktiv/Alarm (ALM), Sensorfehler, Pressung läuft. Freie Pico-GPIOs: GP0, GP1, GP8, GP9, GP12–GP15, GP22, GP28
-      (GP10/11/26/27 liegen auf J5). Für GPIO-LEDs Pins in `src/konfig.h` und Ansteuerung in der Firmware ergänzen;
-      ggf. Silkscreen-Version auf v1.1 setzen.
-- [ ] **24 V für den Motortreiber über das Board:** eigener 2-poliger Eingang für die 24 V des Netzteils (nicht über
-      J1) und ein Ausgangsstecker zum HB808C, die Spannung wird auf der Platine nur durchgereicht. Dabei beachten:
-      - Strom: max. 5 A (im Betrieb, abweichend vom Datenblatt-Spitzenstrom 13 A). Eingangs- und Ausgangsbuchse
-        sowie Leiterbahnen für ≥ 5 A dauerhaft auslegen (breite Flächen, beide Lagen; Erwärmung prüfen).
-      - Getrennt vom Platinenpfad: kein Strom über J1, F1 (PTC 0,5 A) oder D1 (SS210); ggf. eigene Sicherung im
-        Motorpfad.
-      - Not-Halt: das Schütz muss weiter nur den HB808C trennen, die Platine bleibt versorgt. Den Motorpfad also über
-        das externe Schütz führen (z. B. Klemmen „zum Schütz“ / „vom Schütz zum Treiber“) – im README (Not-Halt) und
-        in `docs/hardware.md` nachziehen.
-      - Masse: der Motorrückstrom darf nicht durch die ADC-Massefläche fließen; Motor-GND getrennt führen und nur an
-        einem Punkt mit der Platinenmasse verbinden (oder ganz getrennt lassen, falls beide Eingänge vom selben
-        Netzteil kommen – Masseschleife vermeiden).
+- [x] **Andere Steckverbinder** J2–J4: feste Schraubklemmen KF301-5.0 statt steckbarer 3,81-mm-Klemmen (günstig,
+      keine losen Stecker; Details oben unter JLCPCB). J1 bleibt die Hohlbuchse.
+- [x] **Power-LED D5 blau** (KT-0603B, C2288, R5 2,2k → 0,9 mA).
+- [x] **Mehr LEDs:** D6 5VA (blau) und fünf lila Status-LEDs D7–D11 an GP14/GP13/GP12/GP9/GP8 (PRESSE, SENSOR,
+      ALARM, MOTOR, WLAN), rechts neben dem Pico, auch mit eingestecktem Pico sichtbar. Keine 3V3-LED (blaue LED
+      braucht 3,1 V). Bestückungsdruck „OpenSmartPress v1.1“, Klemmen beschriftet.
+- [ ] **Firmware für die Status-LEDs** (Pins in `src/konfig.h`, Ansteuerung, `led test`): erst wenn die v1.1-Platinen da
+      sind (`TODO.md`).
+- [ ] Vor der Bestellung: `jlcpcb_export.py v1.1`, Drehwinkel (KF301, LEDs) in der JLCPCB-Vorschau prüfen,
+      Lagerbestand (GL0603PU01 C51933300 hat den kleinsten Bestand), nach Freigabe Tag `steuerplatine-v1.1`.
+- Verworfen: 24 V für den HB808C über die Platine durchschleifen – der Motorstrom bleibt ganz außerhalb der Platine.

@@ -80,8 +80,11 @@ Datasheet values of the parts and what they mean for this setup: [docs/hardware.
 
 ### Connectors
 
-All terminals are pluggable 3.81 mm screw terminals (the plugs are ordered loose, see
-[pcb/README.md](pcb/README.md)). Pin 1 is marked on the board.
+Board v1.0: all terminals are pluggable 3.81 mm screw terminals (the plugs are ordered loose). Board v1.1 (draft, untested – do not order): fixed
+5.0 mm screw terminals (KF301, wires 0.5–1.5 mm² / AWG 22–14; crimp ferrules onto thinner load cell wires), soldered
+by JLCPCB – J2 consists of three blocks (J21–J23), J3 of two (J31/J32); pin numbers and signal names are printed on
+the board. Pin numbering and assignment are the same on both versions. Details: [pcb/README.md](pcb/README.md).
+Pin 1 is marked on the board.
 
 **J1 – supply:** barrel jack 5.5 × 2.1 mm, **centre = +24 V**, 30 V / 3 A. Protected by a PTC fuse (0.5 A), reverse
 polarity diode and TVS diode. The board draws well under 100 mA.
@@ -131,6 +134,11 @@ are the inputs of the encoder test `enc` (encoder EA+ / EB+, each via a 10 kΩ /
 encoder outputs 5 V; GND to EGND; disconnect after the test). GP26/GP27 are free.
 
 **USB** on the Pico: firmware upload and serial monitor. Not needed in production.
+
+**LEDs** (board v1.1, draft, untested): blue = 5 V and 5VA (analog supply) present. Five purple status LEDs to the right of the Pico,
+active low (anode at 5 V, cathode via 1 kΩ to the pin): PRESSE (GP14), SENSOR (GP13), ALARM (GP12), MOTOR (GP9),
+WLAN (GP8). The firmware does not drive them yet (planned, see `TODO.md`); until then they stay off. Board v1.0
+has only a white power LED.
 
 All pins are defined only in `src/konfig.h`: SPI0 to the ADS1256 on GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
 DRDY on GP20, PDWN on GP21.
@@ -415,7 +423,7 @@ path and force.
 **Curve resolution:** The Pico stores at most 1984 path segments over the press path (force averaged per segment).
 If the main page is open during the press, the browser additionally fetches **every single sample**
 (`GET /presse/roh`, every 100 ms; buffer in the Pico 16384 samples ≈ 8 s at 2000 SPS) and stores it in its
-IndexedDB. From this it builds a curve with one point per motor step (e.g. 3.1 µm at 320 steps/mm), which is used
+IndexedDB. From this it builds a curve with one point per motor step (e.g. 1.25 µm at 800 steps/mm), which is used
 for the selected curve, the analysis and the "Raw data CSV" download (time, path, force, phase incl. hold time).
 Presses with raw data are marked **R** in the table. Without raw data (page was closed,
 WLAN gap longer than the buffer, other browser) the Pico curve applies. Details in

@@ -51,7 +51,37 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 
 Vorher am alten Pico W: Sitzungen als CSV/JSON exportieren, Einstellungen (`i`, `mp`) notieren — sie wandern nicht mit.
 
-## Steuerplatine v1.1 (künftig)
+## Steuerplatine v1.1
 
-Andere Steckverbinder, andere LED-Farbe, mehr Status-LEDs, 24 V für den HB808C über das Board (eigene 2-polige Buchse, nicht J1, max. 5 A) – Details in `pcb/README.md` („Nächste Version (v1.1)“).
-Die Fertigungsdaten von v1.0 (`pcb/steuerplatine/fertigung/v1.0/`) nicht überschreiben, v1.1 neu exportieren.
+Entwurf fertig (2026-12-05), **ungetestet – nicht bestellen**: feste KF301-Schraubklemmen, Power-LED blau, LED 5VA, fünf lila Status-LEDs; die 24 V des
+HB808C laufen nicht über die Platine. Details in `pcb/README.md` („Nächste Version (v1.1)“).
+- [ ] `jlcpcb_export.py v1.1`, JLCPCB-Vorschau prüfen (Drehwinkel KF301/LEDs), bestellen, Tag `steuerplatine-v1.1`.
+  Die Fertigungsdaten von v1.0 (`pcb/steuerplatine/fertigung/v1.0/`) nicht überschreiben.
+- [ ] Wenn die Platinen da sind: Firmware für die Status-LEDs (aktiv low; PRESSE GP14, SENSOR GP13, ALARM GP12,
+  MOTOR GP9, WLAN GP8): Pins in `src/konfig.h`, Ansteuerung auf Kern 0 (WLAN verbunden/Hotspot blinkt, Antrieb
+  beschäftigt, ALM/Stoppfehler, Sensorfehler, Pressung läuft), Befehl `led test` (+ `zeigeHilfe()`, help.md/help.de.md).
+
+## Firmware-Update über GitHub und die Weboberfläche (geplant, noch nicht begonnen)
+
+Plan vom 2026-12-06. Der Core bringt alles mit: OTA-Bootloader (12 KB, auch RP2350 ARM; Abbild als Datei im
+LittleFS, beim Neustart kopiert, stromausfallsicher), gzip-Abbilder, Signaturprüfung (`public.key`/`private.key`).
+Der Browser lädt von GitHub und reicht die Datei an den Pico weiter (kein TLS auf dem Pico; `raw.githubusercontent.com`
+sendet `Access-Control-Allow-Origin: *`). Repo `EggCe/OpenSmartPress` ist öffentlich, noch ohne Releases.
+
+- [ ] Entscheiden: Schlüsselpaar erzeugen, Private Key als GitHub-Secret (Verlust = nur noch USB-Flash möglich);
+      Update für alle Bediener (mit Rückfrage) oder nur im Entwicklermodus; eigener Branch von `main`
+- [ ] Core-Version angleichen (CI und CLAUDE.md: 6.3.2, auf dem Entwicklungsrechner 6.4.0)
+- [ ] `FW_VERSION` (aus dem Git-Tag, lokal `dev-<Datum>`) statt `__DATE__` in `/presse/status`, MCP `geraet_status`, `#CFG`
+- [ ] CI-Job bei Tag `v*`: bauen, gzip, signieren, GitHub-Release mit `waegezelle-<version>.bin.gz.signed`,
+      `firmware/latest.json` (Version, Größe, SHA-256, Änderungstext, Mindestversion). Vorher im Updater-Code
+      prüfen, ob die Signatur über die gepackte Datei geprüft wird (erst packen, dann signieren)
+- [ ] Firmware: `GET /update/info` (Version, freier LittleFS-Platz, Update möglich?) und `POST /update` (Rohdaten wie
+      `/sitzung/import`, `webSchreibenErlaubt()`; verweigert bei fahrendem Antrieb, Pressung, Auftrag, < ca. 350 KB frei;
+      stückweise mit `webHintergrund()`/`watchdogWarten()`; falsche Signatur → Datei löschen; ENA aus, Neustart);
+      START gesperrt während des Updates (`presseBereit()`-Grund)
+- [ ] Weboberfläche (Einstellungen, Karte „Firmware“): installierte Version, „Nach Update suchen“, Änderungstext,
+      „Installieren“ mit Fortschritt und Warten auf den Neustart, „Datei auswählen …“ (Hotspot/offline), Rückfrage bei
+      älterer Version; `WOERTER`, help/README (DE/EN), CLAUDE.md (Release- und Schlüsselablauf)
+- [ ] Erste Firmware mit Update-Funktion einmal per USB aufspielen
+- [ ] An der Hardware prüfen: Update per WLAN und per Datei, Stromausfall beim Kopieren, falsche Signatur, zu wenig
+      Platz, Lose und Einstellungen bleiben erhalten, Motorausgänge während des Neustarts (kein Schritt am HB808C)

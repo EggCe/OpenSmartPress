@@ -80,8 +80,11 @@ Datenblattwerte der Teile und was sie für diesen Aufbau bedeuten: [docs/hardwar
 
 ### Anschlüsse
 
-Alle Klemmen sind steckbare Schraubklemmen im Raster 3,81 mm (die Stecker werden lose mitbestellt, siehe
-[pcb/README.md](pcb/README.md)). Pin 1 ist auf der Platine markiert.
+Platine v1.0: alle Klemmen sind steckbare Schraubklemmen im Raster 3,81 mm (die Stecker werden lose mitbestellt).
+Platine v1.1 (Entwurf, ungetestet – nicht bestellen): feste Schraubklemmen im Raster 5,0 mm (KF301, Adern 0,5–1,5 mm² / AWG 22–14; auf dünnere
+Wägezellenadern Aderendhülsen crimpen), von JLCPCB eingelötet – J2 besteht aus drei Blöcken (J21–J23), J3 aus zwei
+(J31/J32); Pinnummern und Signalnamen stehen auf der Platine. Pinnummern und Belegung sind bei beiden Versionen
+gleich. Details: [pcb/README.md](pcb/README.md). Pin 1 ist auf der Platine markiert.
 
 **J1 – Versorgung:** Hohlbuchse 5,5 × 2,1 mm, **Mitte = +24 V**, 30 V / 3 A. Geschützt durch PTC-Sicherung (0,5 A),
 Verpolschutzdiode und TVS-Diode. Die Platine braucht deutlich unter 100 mA.
@@ -131,6 +134,11 @@ sind die Eingänge des Encoder-Tests `enc` (Encoder EA+ / EB+, je über Spannung
 der Encoder 5 V liefert; GND an EGND; nach dem Test wieder abklemmen). GP26/GP27 sind frei.
 
 **USB** am Pico: Firmware hochladen und serieller Monitor. Im Betrieb nicht nötig.
+
+**LEDs** (Platine v1.1, Entwurf, ungetestet): blau = 5 V und 5VA (Analogversorgung) vorhanden. Fünf lila Status-LEDs rechts neben dem
+Pico, aktiv low (Anode an 5 V, Kathode über 1 kΩ an den Pin): PRESSE (GP14), SENSOR (GP13), ALARM (GP12),
+MOTOR (GP9), WLAN (GP8). Die Firmware steuert sie noch nicht an (geplant, siehe `TODO.md`); bis dahin bleiben sie
+aus. Platine v1.0 hat nur eine weiße Power-LED.
 
 Alle Pins stehen nur in `src/konfig.h`: SPI0 zum ADS1256 an GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
 DRDY an GP20, PDWN an GP21.
@@ -416,7 +424,7 @@ Kraft getrennt einstellen.
 **Auflösung der Kurve:** Der Pico speichert höchstens 1984 Wegabschnitte über den Pressweg (Kraft je Abschnitt
 gemittelt). Ist die Hauptseite während der Pressung offen, holt der Browser zusätzlich **jeden einzelnen Messwert**
 (`GET /presse/roh`, alle 100 ms; Puffer im Pico 16384 Werte ≈ 8 s bei 2000 SPS) und speichert ihn in seiner
-IndexedDB. Daraus entsteht eine Kurve mit einem Punkt je Motorschritt (z. B. 3,1 µm bei 320 Schritten/mm), die für
+IndexedDB. Daraus entsteht eine Kurve mit einem Punkt je Motorschritt (z. B. 1,25 µm bei 800 Schritten/mm), die für
 die ausgewählte Kurve, die Auswertung und den Download „Rohdaten CSV“ (Zeit, Weg, Kraft, Phase inkl. Haltezeit)
 benutzt wird. Pressungen mit Rohdaten sind in der Tabelle mit **R** markiert. Ohne Rohdaten (Seite war zu,
 WLAN-Lücke länger als der Puffer, anderer Browser) gilt die Pico-Kurve. Details in [help.de.md](help.de.md#auflösung-der-kurve).

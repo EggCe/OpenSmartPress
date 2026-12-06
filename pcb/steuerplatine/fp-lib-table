@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "Waegezelle")(type "KiCad")(uri "${KIPRJMOD}/Waegezelle.pretty")(options "")(descr "Eigene Footprints Steuerplatine"))
+)

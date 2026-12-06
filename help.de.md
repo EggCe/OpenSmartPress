@@ -473,7 +473,7 @@ Die Kennwerte oben rechnet der Pico immer exakt aus **allen** Messwerten. Für d
 | Quelle | Auflösung | Wo gespeichert |
 |---|---|---|
 | Pico-Kurve | höchstens 1984 Wegabschnitte über den Pressweg (Anfahrpunkt bis Endpunkt, höchstens 45 mm, Standard 5 mm), Kraft je Abschnitt gemittelt, 0,02 N Stufen. Beispiel: 5 mm Pressweg bei 320 Schritten/mm → 1 Schritt = 3,125 µm je Punkt. | Flash des Pico (immer) |
-| Rohdaten | **jeder einzelne Messwert** mit Zeit (4 µs), Position (1 Motorschritt) und Kraft (1 Count ≈ 0,001 N), inklusive Haltezeit. Die Kurve hat einen Punkt je Motorschritt (z. B. 1/320 mm = 3,1 µm). | im Browser (IndexedDB) |
+| Rohdaten | **jeder einzelne Messwert** mit Zeit (4 µs), Position (1 Motorschritt) und Kraft (1 Count ≈ 0,001 N), inklusive Haltezeit. Die Kurve hat einen Punkt je Motorschritt (z. B. 1/800 mm = 1,25 µm). | im Browser (IndexedDB) |
 
 Feiner als ein Motorschritt geht es nicht, weil der Pico nur die ausgegebenen Schritte kennt (der Encoder bleibt im
 Treiber). Die Kraft ist durch das Rauschen begrenzt (σ ≈ 0,066 N je Einzelwert bei 2000 SPS, 0,12 N bei 7500 SPS), nicht durch die

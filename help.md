@@ -478,7 +478,7 @@ The Pico always calculates the indicators above exactly from **all** samples. Th
 | Source | Resolution | Where stored |
 |---|---|---|
 | Pico curve | at most 1984 path segments over the press path (approach point to end point, at most 45 mm, default 5 mm), force averaged per segment, 0.02 N steps. Example: 5 mm press path at 320 steps/mm → 1 step = 3.125 µm per point. | Pico flash (always) |
-| Raw data | **every single sample** with time (4 µs), position (1 motor step) and force (1 count ≈ 0.001 N), including the hold time. The curve has one point per motor step (e.g. 1/320 mm = 3.1 µm). | in the browser (IndexedDB) |
+| Raw data | **every single sample** with time (4 µs), position (1 motor step) and force (1 count ≈ 0.001 N), including the hold time. The curve has one point per motor step (e.g. 1/800 mm = 1.25 µm). | in the browser (IndexedDB) |
 
 Finer than one motor step is not possible, because the Pico only knows the steps it outputs (the encoder stays in the
 driver). The force is limited by noise (σ ≈ 0.066 N per single value at 2000 SPS, 0.12 N at 7500 SPS), not by the
