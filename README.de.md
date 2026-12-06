@@ -222,18 +222,27 @@ Bildschirm, auf Touch-Geräten sind alle Bedienflächen mindestens 48 px hoch); 
 Kein Zugriffsschutz. Solange der Antrieb fährt, steht unten eine STOPP-Leiste; Antworten und Fehler des Pico
 erscheinen kurz unten rechts; ohne Verbindung sperrt ein roter Balken die Befehlsknöpfe (außer STOPP).
 
-**Setzen – Setzkurve, Ergebnis, Bereitschaft und START** (Beispieldaten, ausgerichtet ab Kontakt, mit
-Halsdruck-Fenster, Plateau-Gerade und einer Patrone mit zu niedrigem Halsdruck):
+**Setzen – Setzkurve, Ergebnis, Bereitschaft und START** (Los mit 10 Patronen, ausgerichtet ab Kontakt, mit
+Halsdruck-Fenster, Plateau-Gerade und den Kennwerten einer Patrone):
 
 ![Setzen: Setzkurve, Ergebnis und START](docs/press-view.png)
 
+**Setzen – Patronen-Tabelle und Details der gewählten Patrone** (Klasse, Hülse, v0, CBTO, Bemerkung, Kennwerte mit
+Abweichung zum Mittel):
+
+![Setzen: Patronen-Tabelle und Details](docs/stats-view.png)
+
 **Einstellungen – Setzablauf, Auswertung, Darstellung und Simulation** (heller Modus):
 
-![Einstellungen im hellen Modus](docs/stats-view.png)
+![Einstellungen im hellen Modus](docs/settings-view.png)
 
-**Auswertung – Sortierung, Verteilung, „Lohnt das Sortieren?“ (Halsdruck ↔ v0), Serien, Trend und Statistik:**
+**Auswertung – Sortierung, Verteilung, „Lohnt das Sortieren?“ (Halsdruck ↔ v0) und Serien:**
 
-![Auswertung](docs/trend-view.png)
+![Auswertung: Sortierung, Verteilung und Serien](docs/eval-view-1.png)
+
+**Auswertung – Trend über die Patronen und Statistik des Loses:**
+
+![Auswertung: Trend und Statistik](docs/eval-view-2.png)
 
 **Waage & Antrieb (Entwicklermodus) – Live-Waage, Verlauf und Antrieb:**
 

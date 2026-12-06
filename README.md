@@ -224,18 +224,27 @@ without scrolling; on touch devices every control is at least 48 px high); on a 
 protection. While the drive is moving, a STOP bar appears at the bottom; responses and errors of the Pico briefly
 appear at the bottom right; without a connection a red bar locks the command buttons (except STOP).
 
-**Seating – seating curve, result, readiness and START** (sample data, aligned from contact, with neck tension
-window, plateau line and one cartridge with too little neck tension):
+**Seating – seating curve, result, readiness and START** (batch of 10 cartridges, aligned from contact, with neck
+tension window, plateau line and the indicators of one cartridge):
 
 ![Seating: seating curve, result and START](docs/press-view.png)
 
+**Seating – cartridge table and details of the selected cartridge** (class, case, MV, CBTO, remark, indicators with
+deviation from the mean):
+
+![Seating: cartridge table and details](docs/stats-view.png)
+
 **Settings – seating sequence, evaluation, appearance and simulation** (light mode):
 
-![Settings in light mode](docs/stats-view.png)
+![Settings in light mode](docs/settings-view.png)
 
-**Evaluation – sorting, distribution, "Is sorting worth it?" (neck tension ↔ MV), strings, trend and statistics:**
+**Evaluation – sorting, distribution, "Is sorting worth it?" (neck tension ↔ MV) and strings:**
 
-![Evaluation](docs/trend-view.png)
+![Evaluation: sorting, distribution and strings](docs/eval-view-1.png)
+
+**Evaluation – trend over the cartridges and batch statistics:**
+
+![Evaluation: trend and statistics](docs/eval-view-2.png)
 
 **Scale & drive (developer mode) – live scale, history and drive:**
 
