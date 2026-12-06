@@ -111,8 +111,8 @@ Consequences for the firmware:
   pin; harmless on the board).
 - `schritteProMm` (`mp spmm`) = ppr set on the driver / spindle pitch, e.g. 1600 ppr / 5 mm = 320 steps/mm
   (set: 4000 ppr → 800 steps/mm, see below).
-- Step frequency = speed × `schritteProMm`; must stay below 200 kHz (at 320 steps/mm and
-  100 mm/s: 32 kHz).
+- Step frequency = speed × `schritteProMm`; must stay below 200 kHz (at 800 steps/mm and
+  100 mm/s: 80 kHz).
 - On a tracking error/overload (e.g. tool blocked, force too high) the driver goes into alarm and the motor
   is de-energised → evaluate ALM on GP5 (`mp alm`); afterwards the position is no longer reliable (recalibrate).
 - The datasheet gives no motor torque; the press force is therefore only limited via the load cell.
@@ -177,7 +177,7 @@ Consequences for this setup:
   spindle itself (SFU1605, dynamic load rating in the kN range) holds considerably more, but guide, mount and
   motor coupling are the weak points. For presses above ~20 kg watch for deformation and play; do not set `mp fmax`
   unnecessarily high.
-- **Path resolution:** At 5 mm pitch and 1600 ppr one step is 3.1 µm, much finer than the
+- **Path resolution:** At 5 mm pitch and 4000 ppr (800 steps/mm) one step is 1.25 µm, much finer than the
   repeatability (20–50 µm) – path values in the press curves are accurate to about ± 0.05 mm, plus the
   elastic deformation of frame and load cell under load.
 - **Speed:** rapid traverse (`vanfahrt`, `vrueck`, `vfahrt`) and `vpress` at most 100 mm/s.

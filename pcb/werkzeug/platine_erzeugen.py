@@ -83,6 +83,69 @@ def ads1256_symbol():
 
 EIGENE = {'ADS1256': ads1256_symbol()}
 
+
+# ------------------------------------------------------------------ eigene Footprints
+def kf301_footprint(n):
+    """Feste Schraubklemme KF301-5.0 (Cixi Kefa) mit n Polen: Raster 5,0 mm, Körper 5n x 7,6 mm, Bohrung laut
+    Datenblatt 1,2 mm (hier 1,3 mm wie Phoenix MKDS). Drahteinführung auf +y, Pinreihe 4,0 mm dahinter
+    (entwurf.KF301_STIFT). Courtyard seitlich 0,05 mm innerhalb der Blockkante, damit aneinandergesteckte Blöcke
+    (J21–J23, J31/J32) keinen Überlapp melden."""
+    name = f'KF301-5.0_1x{n:02d}_P5.00mm'
+    st = entwurf.KF301_STIFT
+    x0, x1 = -2.5, 5.0 * (n - 1) + 2.5
+    y0, y1 = -(7.6 - st), st  # Rückseite, Einführung
+    z = []
+
+    def rect(a, b, c, d, lage, breite):
+        z.append(f'\t(fp_rect (start {a:g} {b:g}) (end {c:g} {d:g}) (stroke (width {breite:g}) (type solid)) '
+                 f'(fill no) (layer "{lage}"))')
+
+    def text(art, wert, y, lage, versteckt=False):
+        z.append(f'\t(property "{art}" "{wert}" (at {(x0 + x1) / 2:g} {y:g} 0) (layer "{lage}")'
+                 + (' (hide yes)' if versteckt else '') + ' (effects (font (size 1 1) (thickness 0.15))))')
+
+    z += [f'(footprint "{name}"', '\t(version 20260206)', '\t(generator "platine_erzeugen")', '\t(layer "F.Cu")',
+          f'\t(descr "Schraubklemme Cixi Kefa KF301-5.0-{n}P, fest, {n} Pole, Raster 5,0 mm, Koerper {5 * n:g} x 7,6 mm, '
+          'aneinandersteckbar, LCSC C474881 (2P) / C474882 (3P)")',
+          '\t(tags "Schraubklemme KF301 5.0mm THT")']
+    text('Reference', 'REF**', y0 - 1.2, 'F.SilkS', versteckt=True)
+    text('Value', name, y1 + 1.2, 'F.Fab')
+    z.append('\t(attr through_hole)')
+    rect(x0, y0, x1, y1, 'F.Fab', 0.1)
+    rect(x0, y0 - 0.12, x1, y1 + 0.12, 'F.SilkS', 0.12)
+    z.append(f'\t(fp_line (start {x0 + 0.5:g} {y1 - 1.2:g}) (end {x1 - 0.5:g} {y1 - 1.2:g}) '
+             '(stroke (width 0.12) (type solid)) (layer "F.SilkS"))')
+    rect(x0 + 0.05, y0 - 0.25, x1 - 0.05, y1 + 0.25, 'F.CrtYd', 0.05)
+    for i in range(n):
+        form = 'rect' if i == 0 else 'circle'
+        z.append(f'\t(pad "{i + 1}" thru_hole {form} (at {5.0 * i:g} 0) (size 2.4 2.4) (drill 1.3) '
+                 '(layers "*.Cu" "*.Mask") (remove_unused_layers no))')
+    z.append(f'\t(model "${{KICAD10_3DMODEL_DIR}}/TerminalBlock_Phoenix.3dshapes/'
+             f'TerminalBlock_Phoenix_MKDS-1,5-{n}_1x{n:02d}_P5.00mm_Horizontal.step"')
+    z.append('\t\t(offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))')
+    z.append(')')
+    return name, '\n'.join(z) + '\n'
+
+
+def footprints_schreiben():
+    """Eigene Footprints nach steuerplatine/Waegezelle.pretty + fp-lib-table."""
+    ordner = os.path.join(ZIEL, EIGENE_LIB + '.pretty')
+    os.makedirs(ordner, exist_ok=True)
+    for n in (2, 3):
+        name, text = kf301_footprint(n)
+        with open(os.path.join(ordner, name + '.kicad_mod'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
+    with open(os.path.join(ZIEL, 'fp-lib-table'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('(fp_lib_table\n\t(version 7)\n\t(lib (name "%s")(type "KiCad")(uri "${KIPRJMOD}/%s.pretty")'
+                '(options "")(descr "Eigene Footprints Steuerplatine"))\n)\n' % (EIGENE_LIB, EIGENE_LIB))
+
+
+def fp_laden(fpid):
+    import pcbnew
+    lib, name = fpid.split(':')
+    pfad = os.path.join(ZIEL, lib + '.pretty') if lib == EIGENE_LIB else FPLIB + lib + '.pretty'
+    return pcbnew.FootprintLoad(pfad, name)
+
 # ------------------------------------------------------------------ Bibliothekssymbole laden
 _libs = {}
 
@@ -189,6 +252,7 @@ def schaltplan():
     bloecke = {
         'Versorgung': (20, 30, 300), 'Analog': (330, 30, 250), 'Pico': (20, 230, 170), 'Motor': (200, 230, 180),
         'Taster': (390, 230, 110), 'Mechanik': (510, 230, 70), 'Flags': (510, 300, 70),
+        'Status': (20, 340, 300),
     }
     plaetze = {}
     for bname, (bx, by, bw) in bloecke.items():
@@ -289,7 +353,7 @@ def schaltplan():
 
     sch = [S('kicad_sch'), [S('version'), 20250114], [S('generator'), 'eeschema'], [S('generator_version'), '9.0'],
            [S('uuid'), root], [S('paper'), 'A2'],
-           [S('title_block'), [S('title'), 'Steuerplatine Waegezelle'], [S('rev'), '0.1'],
+           [S('title_block'), [S('title'), 'Steuerplatine Waegezelle'], [S('rev'), '1.1'],
             [S('company'), 'OpenSmartPress'], [S('comment'), 1, 'Pico W / Pico 2 W, ADS1256, LT3042, 24 V']],
            [S('lib_symbols')] + list(syms.values())] + texte + labels + ncs + teile_e + [
         [S('sheet_instances'), [S('path'), '/', [S('page'), '1']]], [S('embedded_fonts'), S('no')]]
@@ -363,8 +427,7 @@ def platine(root):
     for t in entwurf.TEILE:
         if not t.get('auf_platine', True):
             continue
-        lib, name = t['fp'].split(':')
-        fp = pcbnew.FootprintLoad(FPLIB + lib + '.pretty', name)
+        fp = fp_laden(t['fp'])
         if fp is None:
             raise RuntimeError('Footprint fehlt: ' + t['fp'])
         fp.SetFPIDAsString(t['fp'])
@@ -513,6 +576,17 @@ def platine(root):
             ol.Append(mm(x), mm(y))
         b.Add(z)
 
+    # Beschriftungen (Klemmenbelegung, LEDs)
+    for text, x, y, h, w in getattr(entwurf, 'SIEBDRUCK', []):
+        bt = pcbnew.PCB_TEXT(b)
+        bt.SetText(text)
+        bt.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y)))
+        bt.SetTextAngleDegrees(w)
+        bt.SetLayer(pcbnew.F_SilkS)
+        bt.SetTextSize(pcbnew.VECTOR2I(mm(h), mm(h)))
+        bt.SetTextThickness(mm(0.15 if h >= 1.0 else 0.12))
+        b.Add(bt)
+
     # Text auf der Bestückungsseite
     tx = pcbnew.PCB_TEXT(b)
     tx.SetText(entwurf.TITEL)
@@ -548,6 +622,7 @@ def felder_abgleichen():
 
 def main():
     os.makedirs(ZIEL, exist_ok=True)
+    footprints_schreiben()
     root = schaltplan()
     projekt()
     if '--nur-felder' in sys.argv:

@@ -111,8 +111,8 @@ Folgen für die Firmware:
   Platine unschädlich).
 - `schritteProMm` (`mp spmm`) = am Treiber eingestellte ppr / Spindelsteigung, z. B. 1600 ppr / 5 mm = 320 Schritte/mm
   (eingestellt sind 4000 ppr → 800 Schritte/mm, siehe unten).
-- Schrittfrequenz = Geschwindigkeit × `schritteProMm`; muss unter 200 kHz bleiben (bei 320 Schritte/mm und
-  100 mm/s: 32 kHz).
+- Schrittfrequenz = Geschwindigkeit × `schritteProMm`; muss unter 200 kHz bleiben (bei 800 Schritten/mm und
+  100 mm/s: 80 kHz).
 - Bei Verfolgungsfehler/Überlast (z. B. Werkzeug blockiert, Kraft zu groß) geht der Treiber auf Alarm und der Motor
   wird stromlos → ALM an GP5 auswerten (`mp alm`), danach ist die Position nicht mehr gesichert (neu kalibrieren).
 - Das Datenblatt nennt kein Drehmoment des Motors; die Presskraft wird deshalb nur über die Wägezelle begrenzt.
@@ -177,7 +177,7 @@ Folgen für diesen Aufbau:
   Spindel selbst (SFU1605, dyn. Tragzahl im kN-Bereich) hält deutlich mehr, aber Führung, Halterung und
   Motorkupplung sind die Schwachstellen. Bei Pressungen über ~20 kg Verformung und Spiel beobachten; `mp fmax`
   nicht unnötig hoch setzen.
-- **Weg-Auflösung:** Bei 5 mm Steigung und 1600 ppr ist ein Schritt 3,1 µm, weit feiner als die
+- **Weg-Auflösung:** Bei 5 mm Steigung und 4000 ppr (800 Schritte/mm) ist ein Schritt 1,25 µm, weit feiner als die
   Wiederholgenauigkeit (20–50 µm) – Wegangaben in den Presskurven sind auf etwa ± 0,05 mm genau, dazu kommt die
   elastische Verformung von Rahmen und Wägezelle unter Last.
 - **Geschwindigkeit:** Eilgang (`vanfahrt`, `vrueck`, `vfahrt`) und `vpress` höchstens 100 mm/s.

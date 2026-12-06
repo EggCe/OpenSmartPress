@@ -5,18 +5,25 @@ Jedes Bauteil: Referenz, Symbol (Bibliothek:Name), Wert, Footprint, Pin -> Netz,
 Pins ohne Eintrag bekommen im Schaltplan ein No-Connect-Kreuz.
 
 Platine 126 x 55 mm, 2 Lagen. Koordinaten: Ursprung oben links, y nach unten (wie in KiCad).
+
+v1.1: feste Schraubklemmen KF301-5.0 (2- und 3-polige Blöcke, aneinandergesteckt: J21–J23 = Klemme J2, J31/J32 =
+Klemme J3) statt steckbarer 3,81-mm-Klemmen; Power-LED blau, LED 5VA (blau), fünf Status-LEDs (lila) an GP8, GP9,
+GP12–GP14 rechts neben dem Pico.
 """
 
 BREITE, HOEHE = 126.0, 55.0  # rechts 6 mm Rand für die Befestigungslöcher neben dem Pico
-TITEL = 'Eckl C. OpenSmartPress v0.1'  # Bestückungsdruck
+TITEL = 'Eckl C. OpenSmartPress v1.1'  # Bestückungsdruck
 
 R0603 = 'Resistor_SMD:R_0603_1608Metric'
 C0603 = 'Capacitor_SMD:C_0603_1608Metric'
 C0805 = 'Capacitor_SMD:C_0805_2012Metric'
 C1206 = 'Capacitor_SMD:C_1206_3216Metric'
 C1210 = 'Capacitor_SMD:C_1210_3225Metric'
-# Steckbare Schraubklemmen 3,81 mm (Stiftleiste auf der Platine, Schraubstecker lose): Phoenix MC 1,5/x-G-3,81
-KL381 = 'Connector_Phoenix_MC:PhoenixContact_MC_1,5_{n}-G-3.81_1x{n:02d}_P3.81mm_Horizontal'
+# Feste Schraubklemmen KF301-5.0 (Cixi Kefa, 5,0 mm, 16 A, 0,5–1,5 mm²): eigener Footprint (platine_erzeugen.py,
+# Bibliothek Waegezelle), Drahteinführung auf +y, Pin 4,0 mm hinter der Einführungsseite. Blöcke lassen sich
+# aneinanderstecken; der Courtyard endet deshalb an der Blockkante.
+KF301 = 'Waegezelle:KF301-5.0_1x{n:02d}_P5.00mm'
+KF301_STIFT = 4.0  # mm von der Drahteinführung (Platinenkante) bis zur Pinreihe
 
 G = 'GND'
 TEILE = []
@@ -59,10 +66,12 @@ C('C6', '22uF 16V', '+6V5', G, (49.5, 47.5, 90), B, fp=C1206)
 teil('U2', 'Regulator_Linear:AMS1117-5.0', 'AMS1117-5.0', 'Package_TO_SOT_SMD:SOT-223-3_TabPin2',
      {1: G, 2: '+5V', 3: '+6V5'}, (55.3, 43.0, 0), B)
 C('C7', '10uF 16V', '+6V5', G, (49.8, 39.0, 90), B, fp=C0805)
-C('C8', '22uF 16V', '+5V', G, (56.5, 52.5, 0), B, fp=C1206)
-teil('D4', 'Device:D_Schottky', 'B5819W', 'Diode_SMD:D_SOD-123', {2: '+5V', 1: 'VSYS'}, (94.0, 47.5, 90), B)
-R('R5', '2.2k', '+5V', 'LED_PWR', (39.0, 36.0, 0), B)
-teil('D5', 'Device:LED', 'gruen', 'LED_SMD:LED_0603_1608Metric', {2: 'LED_PWR', 1: G}, (42.5, 36.0, 180), B)
+C('C8', '22uF 16V', '+5V', G, (53.0, 49.5, 90), B, fp=C1206)
+teil('D4', 'Device:D_Schottky', 'B5819W', 'Diode_SMD:D_SOD-123', {2: '+5V', 1: 'VSYS'}, (94.0, 42.0, 90), B)
+R('R5', '2.2k', '+5V', 'LED_PWR', (39.0, 36.0, 0), B)  # blau, Uf 3,1 V: (5 - 3,1) V / 2,2k = 0,9 mA
+teil('D5', 'Device:LED', 'blau', 'LED_SMD:LED_0603_1608Metric', {2: 'LED_PWR', 1: G}, (42.5, 36.0, 180), B)
+R('R33', '2.2k', '+5VA', 'LED_5VA', (39.0, 33.5, 0), B)  # 5VA vorhanden (0,9 mA Gleichlast am LT3042)
+teil('D6', 'Device:LED', 'blau', 'LED_SMD:LED_0603_1608Metric', {2: 'LED_5VA', 1: G}, (42.5, 33.5, 180), B)
 
 # ---------------------------------------------------------------- Analog: LT3042, REF5025, ADS1256
 B = 'Analog'
@@ -77,8 +86,11 @@ C('C10', '4.7uF 16V', 'LT_SET', G, (30.0, 24.5, 0), B, fp=C0805)
 R('R7', '140k 1%', '+5VA', 'LT_PGFB', (35.5, 21.0, 90), B)
 R('R8', '10k 1%', 'LT_PGFB', G, (35.5, 24.5, 90), B)
 C('C11', '10uF 16V', '+5VA', G, (37.0, 16.0, 90), B, fp=C0805)
-teil('J3', 'Connector:Screw_Terminal_01x05', 'Waegezelle', KL381.format(n=5),
-     {1: '+5VA', 2: G, 3: 'ZELLE_P', 4: 'ZELLE_N', 5: G}, (60.0, 8.3, 180), B)
+# Klemme J3 Wägezelle = J31 (Pins 1–3) + J32 (Pins 4–5), Einführung zur Oberkante
+teil('J31', 'Connector:Screw_Terminal_01x03', 'Waegezelle 1-3', KF301.format(n=3),
+     {1: '+5VA', 2: G, 3: 'ZELLE_P'}, (62.0, KF301_STIFT, 180), B)
+teil('J32', 'Connector:Screw_Terminal_01x02', 'Waegezelle 4-5', KF301.format(n=2),
+     {1: 'ZELLE_N', 2: G}, (47.0, KF301_STIFT, 180), B)
 C('C12', '100nF', '+5VA', G, (44.0, 12.5, 0), B)
 R('R9', '100R', 'ZELLE_P', 'AIN0', (60.0, 13.5, 0), B)
 R('R10', '100R', 'ZELLE_N', 'AIN1', (60.0, 17.5, 0), B)
@@ -117,7 +129,8 @@ R('R19', '33R', 'ADS_DOUT', 'SPI_MISO', (92.0, 15.0, 0), B)
 B = 'Pico'
 teil('U3', 'MCU_Module:RaspberryPi_Pico_W', 'Pico W / Pico 2 W', 'Module:RaspberryPi_Pico_Common_THT',
      {3: G, 4: 'MOT_PUL', 5: 'MOT_DIR', 6: 'MOT_ENA', 7: 'MOT_ALM', 8: G, 9: 'TASTE_START', 10: 'TASTE_STOPP',
-      13: G, 14: 'GP10', 15: 'GP11', 18: G, 21: 'SPI_MISO', 22: 'SPI_CS', 23: G, 24: 'SPI_SCLK', 25: 'SPI_MOSI',
+      11: 'LED_WLAN', 12: 'LED_MOTOR', 13: G, 14: 'GP10', 15: 'GP11', 16: 'LED_ALARM', 17: 'LED_SENSOR', 18: G,
+      19: 'LED_PRESSE', 21: 'SPI_MISO', 22: 'SPI_CS', 23: G, 24: 'SPI_SCLK', 25: 'SPI_MOSI',
       26: 'ADS_DRDY', 27: 'ADS_PDWN', 28: G, 31: 'GP26', 32: 'GP27', 33: 'AGND_PICO', 36: '+3V3', 38: G, 39: 'VSYS'},
      (116.5, 53.6, 180), B, auf_platine=False)
 # Der Pico steckt auf zwei Buchsenleisten (von JLCPCB bestückt): J6 = Pico-Pins 1–20, J7 = Pico-Pins 21–40.
@@ -140,23 +153,53 @@ for i, (sig, x) in enumerate((('PUL', 65.0), ('DIR', 72.0), ('ENA', 79.0))):
          {1: f'{q}_G', 2: G, 3: f'MOT_{sig}_N'}, (x, 42.5, 0), B)
     R(f'R{20 + i}', '100R', f'MOT_{sig}', f'{q}_G', (x - 1.0, 38.0, 0), B)
     R(f'R{23 + i}', '100k', f'{q}_G', G, (x - 3.0, 42.5, 90), B)
-teil('J2', 'Connector:Screw_Terminal_01x08', 'HB808C', KL381.format(n=8),
-     {1: '+5V', 2: 'MOT_PUL_N', 3: '+5V', 4: 'MOT_DIR_N', 5: '+5V', 6: 'MOT_ENA_N', 7: 'ALM_EIN', 8: G},
-     (63.0, 46.8, 0), B)
+# Klemme J2 HB808C = J21 (Pins 1–3) + J22 (4–6) + J23 (7–8), Einführung zur Unterkante
+_y2 = HOEHE - KF301_STIFT
+teil('J21', 'Connector:Screw_Terminal_01x03', 'HB808C 1-3', KF301.format(n=3),
+     {1: '+5V', 2: 'MOT_PUL_N', 3: '+5V'}, (57.5, _y2, 0), B)
+teil('J22', 'Connector:Screw_Terminal_01x03', 'HB808C 4-6', KF301.format(n=3),
+     {1: 'MOT_DIR_N', 2: '+5V', 3: 'MOT_ENA_N'}, (72.5, _y2, 0), B)
+teil('J23', 'Connector:Screw_Terminal_01x02', 'HB808C 7-8', KF301.format(n=2),
+     {1: 'ALM_EIN', 2: G}, (87.5, _y2, 0), B)
 R('R26', '1k', 'ALM_EIN', 'MOT_ALM', (89.8, 39.5, 0), B)
 R('R27', '10k', '+3V3', 'MOT_ALM', (88.5, 42.5, 90), B)
 C('C27', '10nF', 'MOT_ALM', G, (91.0, 42.5, 90), B)
 
 # ---------------------------------------------------------------- Taster START / STOPP
 B = 'Taster'
-teil('J4', 'Connector:Screw_Terminal_01x03', 'START STOPP GND', KL381.format(n=3),
-     {1: 'TASTER_START_EXT', 2: 'TASTER_STOPP_EXT', 3: G}, (22.0, 8.3, 180), B)
+teil('J4', 'Connector:Screw_Terminal_01x03', 'START STOPP GND', KF301.format(n=3),
+     {1: 'TASTER_START_EXT', 2: 'TASTER_STOPP_EXT', 3: G}, (22.5, KF301_STIFT, 180), B)
 R('R28', '1k', 'TASTER_START_EXT', 'TASTE_START', (12.0, 12.5, 90), B)
 R('R29', '1k', 'TASTER_STOPP_EXT', 'TASTE_STOPP', (15.5, 12.5, 90), B)
 R('R30', '10k', '+3V3', 'TASTE_START', (12.0, 17.0, 90), B)
 R('R31', '10k', '+3V3', 'TASTE_STOPP', (15.5, 17.0, 90), B)
 C('C28', '100nF', 'TASTE_START', G, (9.0, 17.0, 90), B)
 C('C29', '100nF', 'TASTE_STOPP', G, (18.5, 17.0, 90), B)
+
+# ---------------------------------------------------------------- Status-LEDs (lila) rechts neben dem Pico
+# Anode an +5V_LED (über R39 0R von +5V, eigenes dünnes Netz), Kathode über 1k an den GPIO: Pin low = LED an.
+# Pin high (3,3 V) lässt nur 1,7 V für LED + Widerstand, unter der Flussspannung (2,6–3,1 V) -> aus.
+# (5 - 2,9) V / 1k = 2,1 mA. GP8/9/12/13/14 sind 5-V-tolerant (keine ADC-Pins).
+B = 'Status'
+R('R39', '0R', '+5V', '+5V_LED', (94.0, 46.0, 0), B)
+STATUS_LEDS = [  # (Netz am Pico, Beschriftung, y)
+    ('LED_PRESSE', 'PRESSE', 10.5), ('LED_SENSOR', 'SENSOR', 17.0), ('LED_ALARM', 'ALARM', 23.5),
+    ('LED_MOTOR', 'MOTOR', 30.0), ('LED_WLAN', 'WLAN', 36.5)]
+for _i, (_netz, _text, _y) in enumerate(STATUS_LEDS):
+    R(f'R{34 + _i}', '1k', _netz, _netz + '_K', (120.6, _y, 0), B)
+    teil(f'D{7 + _i}', 'Device:LED', 'lila', 'LED_SMD:LED_0603_1608Metric', {1: _netz + '_K', 2: '+5V_LED'},
+         (123.6, _y, 0), B)
+
+# Beschriftungen auf dem Bestückungsdruck: (Text, x, y, Höhe, Drehung)
+SIEBDRUCK = [(t, 122.1, y + 1.7, 0.8, 0) for _, t, y in STATUS_LEDS] + [
+    ('5V', 45.3, 36.0, 0.8, 0), ('5VA', 45.6, 33.5, 0.8, 0),
+    ('J2 HB808C', 75.0, 45.6, 1.0, 0), ('J3 WAEGEZELLE', 52.0, 9.9, 1.0, 0), ('J4 TASTER', 17.5, 9.9, 1.0, 0)]
+for _x, _t in zip(range(0, 40, 5), ('1 5V', '2 PUL', '3 5V', '4 DIR', '5 5V', '6 ENA', '7 ALM', '8 GND')):
+    SIEBDRUCK.append((_t, 57.5 + _x, 46.8, 0.7, 0))
+for _x, _t in zip(range(0, 25, 5), ('1 E+', '2 E-', '3 S+', '4 S-', '5 SCH')):
+    SIEBDRUCK.append((_t, 62.0 - _x, 8.6, 0.7, 0))
+for _x, _t in zip(range(0, 15, 5), ('START', 'STOPP', 'GND')):
+    SIEBDRUCK.append((_t, 22.5 - _x, 8.6, 0.7, 0))
 
 # ---------------------------------------------------------------- Mechanik
 B = 'Mechanik'
@@ -170,7 +213,7 @@ for i, (netz, x) in enumerate((('+24V', 40.0), ('+6V5', 43.0), ('+5V', 46.0), ('
                                ('VREF', 55.0), (G, 58.0))):
     teil(f'TP{i + 1}', 'Connector:TestPoint', netz, 'TestPoint:TestPoint_Pad_D1.5mm', {1: netz}, (x, 25.5, 0), B,
          beschriftung=netz.lstrip('+'))
-for i, (x, y) in enumerate(((31.5, 2.5), (3.5, 28.0), (95.0, 53.0))):
+for i, (x, y) in enumerate(((31.5, 2.5), (3.5, 28.0), (107.5, 45.0))):  # FID3 unter dem Pico (vor dem Einstecken sichtbar)
     teil(f'FID{i + 1}', 'Mechanical:Fiducial', 'Fiducial', 'Fiducial:Fiducial_1mm_Mask2mm', {}, (x, y, 0), B)
 
 # Von Hand vorgegebene (gesperrte) Leiterbahnen auf F.Cu, die Freerouting stehen lässt: Netz, Breite, Punkte.
@@ -216,7 +259,12 @@ LCSC = {
     'R3': ('C23242', None), 'R4': ('C5139509', None),
     'C5': ('C12891', '22uF 25V'), 'C6': ('C12891', '22uF 25V'), 'C8': ('C12891', '22uF 25V'),
     'U2': ('C6187', None), 'C7': ('C15850', '10uF 25V'), 'D4': ('C8598', None),
-    'R5': ('C21190', '1k'), 'D5': ('C2290', 'weiss'),
+    'R5': ('C4190', None), 'D5': ('C2288', None),     # 2,2k; KT-0603B blau 469 nm, Uf 3,1 V
+    'R33': ('C4190', None), 'D6': ('C2288', None),
+    'R34': ('C21190', None), 'R35': ('C21190', None), 'R36': ('C21190', None), 'R37': ('C21190', None),
+    'R38': ('C21190', None), 'R39': ('C21189', None),
+    'D7': ('C51933300', None), 'D8': ('C51933300', None), 'D9': ('C51933300', None), 'D10': ('C51933300', None),
+    'D11': ('C51933300', None),                     # GL0603PU01 lila, Uf 2,6–3,1 V, 5 mA
     'FB1': ('C1017', None),                         # GZ2012D601TF 0805, B
     'C9': ('C15850', '10uF 25V'), 'U6': ('C461518', None), 'R6': ('C491136', None),
     'C10': ('C1779', '4.7uF 25V'), 'R7': ('C22875', None), 'R8': ('C5139509', None),
@@ -239,23 +287,19 @@ LCSC = {
     'C28': ('C3834556', '100nF 50V'), 'C29': ('C3834556', '100nF 50V'),
     'R32': ('C21189', None),
     # THT und Quarz
-    # steckbare Schraubklemmen KANGNEX 3,81 mm, Stiftleiste gewinkelt geschlossen; Schraubstecker: LOSE_TEILE
     'J1': ('C720557', None),                        # DC-005-A200 Hohlbuchse 5,5x2,1 (Stift 2,0), 30 V 3 A
-    'J2': ('C14235', None),                         # WJ15EDGRC-3.81-8P
-    'J3': ('C8395', None),                          # WJ15EDGRC-3.81-05P
-    'J4': ('C8406', None),                          # WJ15EDGRC-3.81-03P
+    # feste Schraubklemmen KF301-5.0 (Cixi Kefa), 300 V / 16 A, AWG 22–14
+    'J21': ('C474882', None), 'J22': ('C474882', None), 'J31': ('C474882', None), 'J4': ('C474882', None),  # 3P
+    'J23': ('C474881', None), 'J32': ('C474881', None),                                                     # 2P
     'J5': ('C7509518', None),                       # DS1023-1x6SF11 Stiftleiste
     'J6': ('C25503124', None), 'J7': ('C25503124', None),  # 2541FV-20P-B Buchsenleiste 1x20
     'Y1': ('C479151', None),                        # 49SAT08000122080, 8 MHz 12 pF HC-49S-SMD (7,68 MHz gibt es
                                                     # bei LCSC nicht; ADS1256 erlaubt 2–10 MHz, TI nennt selbst 8 MHz)
 }
 
-# Lose mitbestellte Teile (nicht bestückt, keine CPL-Zeile): je Platine (LCSC, Stück, Teil, passend zu)
-LOSE_TEILE = [
-    ('C14234', 1, 'WJ15EDGK-3.81-08P Schraubstecker 8-pol. 3,81 mm', 'J2 HB808C'),
-    ('C3804', 1, 'WJ15EDGK-3.81-05P Schraubstecker 5-pol. 3,81 mm', 'J3 Waegezelle'),
-    ('C8413', 1, 'WJ15EDGK-3.81-03P Schraubstecker 3-pol. 3,81 mm', 'J4 Taster'),
-]
+# Lose mitbestellte Teile (nicht bestückt, keine CPL-Zeile): je Platine (LCSC, Stück, Teil, passend zu).
+# v1.1: keine – die Schraubklemmen sind fest eingelötet.
+LOSE_TEILE = []
 
 for _t in TEILE:
     if _t['ref'] in LCSC:
