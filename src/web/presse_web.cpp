@@ -27,6 +27,7 @@
 #include "../adc.h"
 #include "../archiv.h"
 #include "../filter.h"
+#include "../version.h"
 #include "../auftraege.h"
 #include "../motor.h"
 #include "../presse.h"
@@ -68,6 +69,7 @@ static void webPresseStatus() {
   jsonf("{\"t\":%lu,\"bereit\":%u,\"grund\":\"%s\",\"zust\":\"%s\",\"bes\":%u,\"alarm\":%u,",
         (unsigned long)millis(), bereit ? 1u : 0u, grund, antrieb::zustandText(s.zustand),
         antrieb::beschaeftigt() ? 1u : 0u, s.alarm ? 1u : 0u);
+  jsonf("\"fw\":\"%s\",\"fwd\":\"%s\",", FW_VERSION, fwDatum());
   jsonf("\"ok\":%u,\"rate\":%g,\"kal\":%u,\"auftrag\":%u,\"ref\":%u,\"sim\":%u,\"einr\":%u,",
         adsOk ? 1u : 0u, (double)ads.sampleRate(), (unsigned)cfg.kalibriert, auftragLaeuft() ? 1u : 0u,
         s.referenziert ? 1u : 0u, motorSimulation() ? 1u : 0u, (unsigned)cfg.einrichtung);

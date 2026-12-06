@@ -6,6 +6,7 @@
 #include "einstellungen.h"
 #include "adc.h"
 #include "filter.h"
+#include "version.h"
 
 // Ausgabepuffer für CSV- und Binärdaten (wird in Blöcken über USB gesendet)
 static uint8_t  ausPuffer[1024];
@@ -29,10 +30,10 @@ static void puffern(const void *daten, uint16_t n) {
 void sendeCfg() {
   pufferSenden();                  // Reihenfolge wahren
   meld.printf("#CFG rate=%g pga=%u vref=%.4f uv_count=%.9g tara=%.3f faktor=%.6f kalibriert=%u "
-              "modus=%u filter_s=%.3f nennlast_g=%.0f spi_hz=%lu stufe=%g takt_hz=%.0f\n",
+              "modus=%u filter_s=%.3f nennlast_g=%.0f spi_hz=%lu stufe=%g takt_hz=%.0f fw=%s fw_datum=%s\n",
               ads.sampleRate(), ads.gain(), VREF_V, ads.microvoltsPerCount(), cfg.tara, cfg.faktor,
               cfg.kalibriert, cfg.modus, cfg.filterMs / 1000.0, NENNLAST_G, (unsigned long)ads.spiTakt(),
-              ads.stufe(), ads.taktHz());
+              ads.stufe(), ads.taktHz(), FW_VERSION, fwDatum());
 }
 
 // Lesbar und Plotter: Gewicht aus dem Filter. CSV und Binär: nur Rohwerte.

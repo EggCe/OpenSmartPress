@@ -439,6 +439,15 @@ body:not(.entw) .nurEntw{display:none!important}
   <a class="knopf" href="/wlan">WLAN einstellen</a>
 </div>
 
+<div class="karte" id="bFirmware">
+  <div class="titel">Firmware</div>
+  <div>Installiert: <b id="fwStand">–</b></div>
+  <div class="sub">Neue Versionen gibt es als UF2-Datei unter
+    <a href="https://github.com/EggCe/OpenSmartPress/releases" target="_blank" rel="noopener">GitHub-Releases</a>.
+    Aufspielen per USB mit gedrückter BOOTSEL-Taste, siehe
+    <a href="https://github.com/EggCe/OpenSmartPress/blob/main/help.de.md#firmware-aktualisieren" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.md#updating-the-firmware" target="_blank" rel="noopener">Hilfe</a>.</div>
+</div>
+
 <div class="karte" id="bEntwickler">
   <div class="titel">Entwicklermodus</div>
   <label><input type="checkbox" id="entw"> Entwicklermodus</label>
@@ -1396,6 +1405,7 @@ function ablaufZeigen(){
   schritt(2,!!d.end.akt,d.end.akt?T("Kontakt {0} mm unter Start, Endpunkt +{1} mm bei {2}",fmt(d.end.tiefe,3),fmt(d.end.ende,4),
     fk(d.end.kraft)):!(d.einr&1)&&!d.sim?T('<span class="warn">Antrieb nicht geprüft</span> – <a href="/einrichtung">Einrichtung starten</a>'):
     T("nach jedem Einschalten nötig – Matrize eingesetzt, keine Patrone"));
+  if(d.fw)$("fwStand").textContent=d.fw+" ("+d.fwd+")";
   $("einrStand").innerHTML=d.einr&2?T("Abgeschlossen. Erneut durchlaufen, wenn Wägezelle, Antrieb oder Mechanik geändert wurden."):
     '<span class="warn">'+T("Noch nicht abgeschlossen – Setzen bleibt gesperrt, bis Waage und Antrieb eingerichtet sind.")+'</span>';
   const lad=zSit===sitId?[Z.lad.kaliber,Z.lad.geschoss].filter(Boolean).join(", "):"";

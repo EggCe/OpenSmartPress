@@ -82,6 +82,14 @@ Settings › **Developer mode** (stored per browser) additionally shows the simu
 (`/geraet`) and the log with the command line. Without it, operators only see what production needs; `/geraet`
 redirects to the settings. Use it for bring-up, troubleshooting and noise measurements.
 
+### Updating the firmware
+
+Settings › **Firmware** shows the installed version. New versions are published as a `.uf2` file under
+[GitHub releases](https://github.com/EggCe/OpenSmartPress/releases). Flashing needs no Arduino IDE: drive at rest (safest: driver 24 V off), hold
+**BOOTSEL** on the Pico, connect USB, drag the file onto the **RP2350** drive – the Pico restarts by itself.
+Batches and settings stay in the flash file system; export important batches beforehand anyway. Details:
+[README](README.md#flashing-the-firmware-uf2).
+
 ---
 
 ## Signal path
