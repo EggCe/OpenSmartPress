@@ -377,7 +377,8 @@ Result: force-path curve (loading and unloading), **stiffness** in kg/mm (fitted
 with R²), **linearity** (largest deviation from the line), **hysteresis** (loading vs. unloading at the same path) –
 both in % of the peak force – and **zero return** in g. "Save CSV" downloads the measuring points, **"Use for the
 seating page"** stores the loading curve in this browser for the compliance correction (see
-[Analysis](#analysis-analysis-card)). After a completed check the result and all measuring points are also **saved on
+[Analysis](#analysis-analysis-card)) and saves the compliance (1 / slope of the line) on the Pico as
+[compliance compensation](#compliance-compensation) when seating (`mp nachg`, `s`). After a completed check the result and all measuring points are also **saved on
 the Pico** (`/steif.json`, the previous check is replaced): AI agents read them via the MCP interface (tool
 `messkette_diagnose`), independently of the browser. STOP (or Esc) halts, unloads the cell and restores `fmax`. Do not close the page during the check.
 
@@ -409,6 +410,7 @@ fine for 0.5 s. Not checked in simulation.
 | `kalrueck` | retract after calibration: mm above the tool end point (at most `hub`), 0 = back to the start position | 0 |
 | `kontakt` | load change that counts as contact (g) | 100 |
 | `fmax` | maximum force, downward move stops immediately (g, at most 50 000) | 50 000 |
+| `nachg` | compliance compensation when seating (µm/N, 0 = off, at most 50), see [Compliance compensation](#compliance-compensation) | 0 |
 
 The step frequency is between 16 Hz and 20 kHz. Microstepping of 1600–3200 per revolution is sufficient with the
 closed-loop driver.
@@ -430,7 +432,8 @@ the top).
    today's date or open one of the last ones). Every cartridge is saved immediately in the active batch.
 4. **Insert the cartridge and START** (button or push-button): at approach speed to "Seat from", then at seating
    speed to the calibrated end point (or to the maximum force), hold time, back to the start at return speed. If a
-   case number is entered, it is shown on the START button.
+   case number is entered, it is shown on the START button. With [compliance compensation](#compliance-compensation)
+   the end point lies deeper by the frame deflection at the seating force.
 
 If something is missing, START is locked; the reason is shown below the button and the open items of the checklist
 are not ticked. At the first start-up the [setup assistant](#setup) walks through everything once.
@@ -612,9 +615,24 @@ Under Settings these values are in the **Seating sequence** card, in three group
 
 | Group | Fields (command) |
 |---|---|
-| Path | Seat from (`mp anfahrt`), Retract after calibration (`mp kalrueck`) – both in mm above the end point |
+| Path | Seat from (`mp anfahrt`), Retract after calibration (`mp kalrueck`) – both in mm above the end point; Compliance compensation (`mp nachg`) in µm/N |
 | Speed | Rapid to the cartridge (`mp vanfahrt`), Seating speed (`mp vpress`), Return (`mp vrueck`) in mm/s |
 | Force and time | Contact at (`mp kontakt`), Max. force (`mp fmax`) in the selected force unit (the Pico calculates in grams), Hold time (`mp halt`) in ms |
+
+### Compliance compensation
+
+Frame, spindle, load cell and die spring back under the seating force: at 2.6 µm/N and 250 N by 0.65 mm. The
+stroke calibration finds the die end point at a small force; driving to the same motor position, a cartridge with
+a high seating force therefore stays short by (force − force at calibration) × compliance, and the seating depth
+follows the seating force. With `mp nachg <µm/N>` (field "Compliance compensation", set automatically by "Use for
+the seating page" of the [stiffness check](#checking-the-stiffness)) the firmware recalculates the end point for
+every measured value: seating ends where motor position − (force − force at calibration) × compliance reaches the
+calibrated end point, i.e. at the same real position of the press head as during calibration. If the press head
+sits on a die stop shortly before (within 0.1 mm), the force rises as steeply as on the frame; at half the frame
+stiffness over 0.02 mm seating ends with "Die stop reached". The maximum force still stops every move. The curve
+keeps the motor path, so with compensation it ends beyond 0 (positive path); "Subtract compliance" under Settings › Evaluation shows
+the real path. `ueber` (overtravel of the calibration) can stay at the default of 10 steps. 0 = off (seating to the
+calibrated motor position as before).
 
 Changed fields are marked yellow, values outside the allowed range red ("Apply" is then disabled). "Apply" (or
 Enter in the field) sends only the changed values, "Discard" resets them to the Pico's values. "Save to flash"

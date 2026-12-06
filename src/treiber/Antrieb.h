@@ -12,7 +12,8 @@
  *
  * Pressvorgang (BefehlTyp::PRESSEN): Eilgang bis presseAnfahrt, mit vPressMmS bis
  * presseEnde (kalibrierter Endpunkt; Maximalkraft beendet früher), Haltezeit, zurück
- * zur Startposition. Während Drücken und Halten schreibt messwertIsr() jede Probe
+ * zur Startposition. Mit Nachgiebigkeitsausgleich (ausgleichQ20 > 0) liegt das Ende um die
+ * Rahmenfederung bei der aktuellen Kraft tiefer; ein Anschlag der Matrize kurz davor beendet früher. Während Drücken und Halten schreibt messwertIsr() jede Probe
  * (Position + Last) in einen Ringpuffer, den Kern 0 mit aufzeichnungHolen() leert.
  *
  * Simulation (Param::simulation): ohne Motor laufen die Schrittimpulse ins Leere, die
@@ -62,6 +63,16 @@ struct Param {
   float    vAnfahrtMmS   = 3.0f;   // Anfahrt bis presseAnfahrt
   float    vRueckMmS     = 3.0f;   // Rückfahrt nach dem Pressen
   uint32_t haltMs        = 0;      // Haltezeit am Ende
+  // Nachgiebigkeitsausgleich beim Drücken: der Rahmen federt unter der Setzkraft zurück, die
+  // Motorposition allein trifft den Endpunkt der Matrize deshalb nicht. Ziel ist die Stelle, an der
+  // pos - (last - ausgleichRef) * Nachgiebigkeit = presseEnde ist (gleiche wahre Lage wie beim
+  // Kalibrieren). Ein steiler Kraftanstieg kurz davor (Anschlag der Matrize) beendet das Drücken auch.
+  int32_t  ausgleichQ20  = 0;      // Nachgiebigkeit in Schritten je Count x 2^20 (0 = aus)
+  int32_t  ausgleichRef  = 0;      // Last am kalibrierten Endpunkt (Counts über Tara)
+  int32_t  presseEndeMax = 0;      // weiteste Fahrt beim Drücken (presseEnde + größter Ausgleich)
+  int32_t  blockFenster  = 16;     // Anschlag: Kraftanstieg über so viele Schritte (2..32) ...
+  int32_t  blockCounts   = 0;      // ... von mindestens so vielen Counts (halbe Rahmensteifigkeit)
+  int32_t  blockBereich  = 0;      // Anschlagerkennung erst so viele Schritte vor dem Ziel (ausgeglichen)
   // Simulation ohne Motor und Last: die Kraft wird im ADC-Interrupt aus der Position berechnet
   uint8_t  simulation     = 0;
   float    countsProGramm = 16.1f; // |Faktor|, rechnet die simulierte Kraft in Counts um
@@ -81,7 +92,8 @@ enum class Zustand : uint8_t {
 
 enum class Stopp : uint8_t {
   KEIN = 0, ZIEL, KONTAKT, KRAFT, ALARM, TASTER, BEFEHL, MESSWERTE, KEIN_KONTAKT,
-  SENSOR            // Rohwert übersteuert oder eingefroren (SensorWaechter): Last unbekannt
+  SENSOR,           // Rohwert übersteuert oder eingefroren (SensorWaechter): Last unbekannt
+  ANSCHLAG          // Drücken: Anschlag der Matrize erkannt (Kraft steigt so steil wie am Rahmen)
 };
 
 enum class BefehlTyp : uint8_t { KEIN = 0, FAHRE, KALIBRIEREN, NULLPUNKT, ENA_EIN, ENA_AUS, PARAM, PRESSEN };
@@ -96,7 +108,7 @@ struct Ereignis {
   Stopp       grund = Stopp::KEIN;
   int32_t     a = 0, b = 0, c = 0;
   // KAL_FERTIG:    a = Kontakttiefe ab Start, b = Überlauf, c = Kraft (Counts über Tara)
-  // PRESSE_FERTIG: grund = ZIEL oder KRAFT (Ende des Pressens), a = Position am Ende des Pressens
+  // PRESSE_FERTIG: grund = ZIEL, KRAFT oder ANSCHLAG (Ende des Pressens), a = Position am Ende des Pressens
   // PRESSE_FEHLER: grund = Abbruchursache, a = Position, b = 1: zur Startposition zurückgefahren
   // SENSOR:        a = SensorWaechter::Art (0 = wieder in Ordnung), b = letzter Rohwert
 };

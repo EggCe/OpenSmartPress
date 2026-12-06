@@ -364,6 +364,8 @@ body:not(.entw) .nurEntw{display:none!important}
         <input type="number" id="pAnfahrt" min="0" max="45" step="0.1"><span>mm</span>
         <label for="pKalRueck" title="Nach dem Hub-Kalibrieren so weit über den Endpunkt zurückfahren – dort liegt dann die Startposition (höchstens der nutzbare Hub). 0 = zurück zur Position vor dem Kalibrieren">Rückstellweg nach Kalibrieren</label>
         <input type="number" id="pKalRueck" min="0" max="45" step="0.5"><span>mm</span>
+        <label for="pNachg" title="Der Rahmen federt unter der Setzkraft zurück. Mit diesem Wert fährt der Presskopf um Nachgiebigkeit × (Setzkraft − Kraft beim Kalibrieren) tiefer, damit jede Patrone bis zum Endpunkt der Matrize gesetzt wird; ein Anschlag der Matrize beendet das Setzen. Wert aus der Steifigkeitsprüfung. 0 = aus">Nachgiebigkeitsausgleich</label>
+        <input type="number" id="pNachg" min="0" max="50" step="0.001"><span>µm/N</span>
       </div></div>
     <div class="pgr"><div class="etikett">Geschwindigkeit</div>
       <div class="pfeld">
@@ -541,7 +543,7 @@ body:not(.entw) .nurEntw{display:none!important}
 "use strict";
 const $=id=>document.getElementById(id);
 const STUFE=0.02;
-const GRUND=["-","Endpunkt erreicht","Kontakt","Maximalkraft","Alarm vom Treiber","STOPP-Taster","Stopp-Befehl","keine Messwerte","kein Kontakt","Sensorfehler"];
+const GRUND=["-","Endpunkt erreicht","Kontakt","Maximalkraft","Alarm vom Treiber","STOPP-Taster","Stopp-Befehl","keine Messwerte","kein Kontakt","Sensorfehler","Anschlag der Matrize"];
 const STATUS=["abgeschlossen","Abbruch","Kraft im Eilgang"];
 const PRESS_GELOESCHT=3;                                      // Grabstein im Index (src/sitzungen.h)   // 0 = ohne Abbruch beendet (keine Gut/Schlecht-Aussage)
 let S=null,online=false,ln=null,logRest="",offlineSeit=Date.now();
@@ -2451,6 +2453,7 @@ $("sim").onchange=async e=>{
 // [Feld, mp-Name, Wert aus S.par, Anzeige -> Pico-Einheit]; Kräfte: Anzeige in der gewählten Einheit, Pico in Gramm
 const G_PRO_N=1/0.00980665;
 const PFELD=[["pAnfahrt","anfahrt",p=>p.anfahrt,v=>v],["pKalRueck","kalrueck",p=>p.kalrueck,v=>v],
+  ["pNachg","nachg",p=>p.nachg,v=>v],
   ["pVanfahrt","vanfahrt",p=>p.vanfahrt,v=>v],["pVpress","vpress",p=>p.vpress,v=>v],["pVrueck","vrueck",p=>p.vrueck,v=>v],
   ["pKontakt","kontakt",p=>+kr(p.kontakt).toFixed(E.d+1),v=>Math.round(v/E.f*G_PRO_N)],
   ["pFmax","fmax",p=>+kr(p.fmax).toFixed(E.d),v=>Math.round(v/E.f*G_PRO_N)],

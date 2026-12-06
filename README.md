@@ -355,7 +355,7 @@ Stop at any time with `x`, the Esc key in the browser, the STOP button or the ST
 | `mot ab <mm>` / `mot auf <mm>` / `mot s <n>` | jog mode (`ab` = down, `auf` = up, `s` = steps) |
 | `mot null` / `mot ein` / `mot aus` | set position 0, motor current on/off |
 | `mot stop` | stop (also `x` and the STOP push-button) |
-| `mp` / `mp <name> <value>` | show/set parameters: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt` |
+| `mp` / `mp <name> <value>` | show/set parameters: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt nachg` |
 | `einr` | state of the setup (WLAN, scale, drive, drive checked, stroke, completed) |
 | `einr antrieb ok` | mark direction and travel of the drive as checked (required for `mot kal` and pressing; then `s`) |
 | `einr fertig` / `einr neu` | complete the setup (only when everything is done) / reset it (assistant again, drive check again); then `s` |
@@ -374,6 +374,9 @@ below it. The setup assistant (Settings › Start setup, `/einrichtung`) walks t
 4. **Insert the cartridge, START** (button on the page, START push-button or `pr`): with `vanfahrt` (default 3 mm/s) to `anfahrt` mm
    (default 5, at most 45 mm, as close above the workpiece as possible) above the
    tool end point, with `vpress` to the **calibrated end point** (earlier at `fmax`), hold for `halt` ms, return with `vrueck` (default 3 mm/s).
+   With **compliance compensation** (`mp nachg <µm/N>`, value from the stiffness check) the end point moves deeper by
+   the frame deflection at the current force (compliance × (force − force at calibration)), so every cartridge is
+   seated down to the die end point; a die stop (force rising as steeply as on the frame) ends seating earlier.
 
 Each press is drawn as a **force over path** curve and saved to flash immediately (about 200 presses).
 All presses of a session are overlaid; clicking a curve or table row shows peak force, final force, contact,

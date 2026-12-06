@@ -118,7 +118,10 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.st
 ### Press process and sessions
 - **Core 1** (`Antrieb.cpp`, `BefehlTyp::PRESSEN`): states `PR_ANFAHRT` (rapid to `presseAnfahrt`) → `PR_DRUECKEN`
   (`vPressMmS` to `presseEnde` = `mot.kalEnde`, max force ends early) → `PR_HALTEN` → `PR_ZURUECK`; events
-  `PRESSE_FERTIG`/`PRESSE_FEHLER`. During pressing/holding `messwertIsr()` pushes `{t, pos, load counts, phase}` into an
+  `PRESSE_FERTIG`/`PRESSE_FEHLER`. Compliance compensation (`mp nachg` µm/N in `Einstellungen::nachg1000`, 0 = off):
+  core 0 sends `Param::ausgleich*`/`block*`/`presseEndeMax` (`ausgleichSetzen()` in `motor.cpp`); `messwertIsr()` stops
+  `PR_DRUECKEN` where `pos − (last − kalKraft) × compliance ≥ presseEnde` (`Stopp::ZIEL`) or on a frame-steep force
+  rise within 0.1 mm of it (`Stopp::ANSCHLAG`). The recording range runs to `motorPresseEndeMax()`. During pressing/holding `messwertIsr()` pushes `{t, pos, load counts, phase}` into an
   SPSC ring (`aufzeichnungHolen()`), so force and position come from the same ISR.
 - **Core 0** (`src/presse.cpp`): start checks (`presseBereit()` — includes "stroke calibrated this power cycle",
   `motorEndpunktAktuell()`), bins samples into ≤ `PRESSE_PUNKTE_MAX` path segments, computes per-press statistics

@@ -88,6 +88,36 @@ double motorMaxKraftG() {
   return (mot.maxKraftG < NENNLAST_G) ? mot.maxKraftG : NENNLAST_G;   // nie über Nennlast
 }
 
+float motorNachgiebigkeit() {
+  const float n = cfg.nachg1000 * 0.001f;
+  return n <= NACHG_MAX_UM_N ? n : NACHG_MAX_UM_N;
+}
+
+// Nachgiebigkeitsausgleich beim Setzen: Der Rahmen (Spindel, Wägezelle, Matrize) federt unter der Setzkraft
+// zurück, bei 2,6 µm/N und 250 N um 0,65 mm. Beim Kalibrieren stand am Endpunkt kalKraftG an, also wird das
+// Ziel um (Kraft - kalKraftG) x Nachgiebigkeit tiefer gelegt; Kern 1 rechnet das je Messwert nach. Dazu die
+// Anschlagerkennung: steigt die Kraft kurz vor dem Ziel auf 0,02 mm so steil wie am Rahmen (halbe
+// Steifigkeit), steht der Presskopf auf der Matrize.
+static void ausgleichSetzen(antrieb::Param &p) {
+  p.ausgleichQ20 = 0;
+  p.presseEndeMax = mot.kalEnde;
+  const double fa = fabs((double)cfg.faktor);
+  const double nachg = motorNachgiebigkeit();
+  if (!(nachg > 0.0) || !(fa > 0.0) || !(mot.schritteProMm > 0.0f) || !mot.kalGueltig) return;
+  const double sProCount = nachg * 1e-3 * mot.schritteProMm * N_PRO_GRAMM / fa;   // Schritte je Count
+  const double q = sProCount * 1048576.0;
+  if (!(q >= 1.0) || q > 2.0e9) return;
+  p.ausgleichQ20 = (int32_t)lround(q);
+  p.ausgleichRef = (int32_t)lround(mot.kalKraftG * fa);
+  const long mehr = lround((double)(p.maxCounts - p.ausgleichRef) * sProCount) + 1;
+  if (mehr > 0) p.presseEndeMax = mot.kalEnde + (int32_t)mehr;
+  long w = lround(0.02 * mot.schritteProMm);
+  w = constrain(w, 2L, 32L);
+  p.blockFenster = (int32_t)w;
+  p.blockCounts  = (int32_t)lround(0.5 * (double)w / sProCount);
+  p.blockBereich = (int32_t)lround(0.1 * mot.schritteProMm);
+}
+
 // Parameter für Kern 1; Kraftgrenzen aus aktueller Tara und Faktor in Counts umgerechnet
 static antrieb::Param antriebParam() {
   antrieb::Param p;
@@ -115,6 +145,7 @@ static antrieb::Param antriebParam() {
   p.vAnfahrtMmS   = pres.vAnfahrtMmS;
   p.vRueckMmS     = pres.vRueckMmS;
   p.haltMs        = pres.haltMs;
+  ausgleichSetzen(p);
   p.simulation     = simulation ? 1 : 0;
   p.countsProGramm = (float)fa;
   p.simWerkzeugMm  = sim.werkzeugMm;
@@ -126,6 +157,8 @@ static antrieb::Param antriebParam() {
   p.simSpitze      = sim.spitzeProzent / 100.0f;
   return p;
 }
+
+int32_t motorPresseEndeMax() { return antriebParam().presseEndeMax; }
 
 bool antriebSenden(antrieb::BefehlTyp t, int32_t schritte) {
   const uint32_t start = millis();
@@ -362,6 +395,8 @@ void motorParameter(const char *name, const char *wert) {
                 pres.anfahrtMm, PRESSWEG_MAX_MM);
     meld.printf("#  vpress  %10.3f  mm/s Pressgeschwindigkeit\n", pres.vPressMmS);
     meld.printf("#  halt    %10lu  ms Haltezeit am Endpunkt\n", (unsigned long)pres.haltMs);
+    meld.printf("#  nachg   %10.3f  um/N Nachgiebigkeitsausgleich beim Setzen (Steifigkeitspruefung, 0 = aus, max. %.0f)\n",
+                motorNachgiebigkeit(), NACHG_MAX_UM_N);
     meld.printf("#  vanfahrt %9.2f  mm/s Pressen: Anfahrt bis zum Anfahrpunkt\n", pres.vAnfahrtMmS);
     meld.printf("#  vrueck  %10.2f  mm/s Pressen: Rueckfahrt\n", pres.vRueckMmS);
     if (mot.schritteProMm > 0.0f) {
@@ -393,6 +428,7 @@ void motorParameter(const char *name, const char *wert) {
   else if (strcmp(name, "vpress") == 0)  { ok = ok && w >= 0.01f && w <= 20.0f;   if (ok) pres.vPressMmS = w; }
   else if (strcmp(name, "halt") == 0)    { ok = ok && w >= 0.0f && w <= 60000.0f; if (ok) pres.haltMs = (uint32_t)lroundf(w); }
   else if (strcmp(name, "vanfahrt") == 0) { ok = ok && w >= PRESSE_V_MIN_MMS && w <= PRESSE_V_MAX_MMS; if (ok) pres.vAnfahrtMmS = w; }
+  else if (strcmp(name, "nachg") == 0)   { ok = ok && w >= 0.0f && w <= NACHG_MAX_UM_N; if (ok) cfg.nachg1000 = (uint16_t)lroundf(w * 1000.0f); }
   else if (strcmp(name, "vrueck") == 0)  { ok = ok && w >= PRESSE_V_MIN_MMS && w <= PRESSE_V_MAX_MMS; if (ok) pres.vRueckMmS = w; }
   else { meld.printf("# Unbekannter Parameter '%s' ('mp' zeigt alle).\n", name); return; }
   if (!ok) { meld.printf("# Ungueltiger Wert fuer '%s' ('mp' zeigt die Bereiche).\n", name); return; }

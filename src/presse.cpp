@@ -107,7 +107,8 @@ bool presseStarten(const char *quelle) {
   // Pressbereich wie auf Kern 1: ab Anfahrpunkt bzw. ab der aktuellen Position
   const int32_t anfahrt = -(int32_t)lroundf(pres.anfahrtMm * spmm);
   startSchritt = (s.position < anfahrt && anfahrt < mot.kalEnde) ? anfahrt : s.position;
-  const uint32_t weg = (uint32_t)(mot.kalEnde - startSchritt);
+  // Mit Nachgiebigkeitsausgleich fährt Kern 1 bis zu motorPresseEndeMax() (bei Maximalkraft)
+  const uint32_t weg = (uint32_t)(motorPresseEndeMax() - startSchritt);
   abschnittSchritte = (weg + PRESSE_PUNKTE_MAX - 1) / PRESSE_PUNKTE_MAX;
   if (abschnittSchritte < 1) abschnittSchritte = 1;
   abschnitte = (uint16_t)((weg + abschnittSchritte - 1) / abschnittSchritte);
@@ -127,8 +128,9 @@ bool presseStarten(const char *quelle) {
   aktiv = true;
   startMs = millis();
   liveId++;
-  meld.printf("# Pressung %lu gestartet (%s): bis %.3f mm mit %.2f mm/s%s%s.\n",
-              (unsigned long)(sitzungAktivAnzahl() + 1), quelle, mot.kalEnde / spmm, pres.vPressMmS,
+  meld.printf("# Pressung %lu gestartet (%s): bis %.3f mm%s mit %.2f mm/s%s%s.\n",
+              (unsigned long)(sitzungAktivAnzahl() + 1), quelle, mot.kalEnde / spmm,
+              motorNachgiebigkeit() > 0.0f ? " + Nachgiebigkeitsausgleich" : "", pres.vPressMmS,
               startSchritt > s.position ? ", davor Eilgang" : "", motorSimulation() ? " - SIMULATION" : "");
   return true;
 }

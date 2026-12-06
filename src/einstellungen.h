@@ -34,7 +34,8 @@ struct Einstellungen {
   uint8_t  drateCode;     // DRATE-Register
   uint8_t  modus;         // Ausgabemodus
   uint8_t  einrichtung;   // Erstinbetriebnahme: Bits EINR_* (0 in älteren Blöcken = nichts erledigt)
-  uint8_t  reserviert[2];
+  uint16_t nachg1000;     // Nachgiebigkeit von Rahmen + Matrize in 0,001 µm/N für den Ausgleich beim Setzen
+                          // ('mp nachg', 0 = aus; 0 in älteren Blöcken)
   uint32_t crc;
 };
 static_assert(sizeof(Einstellungen) == 32, "Einstellungen muessen 32 Byte gross sein");

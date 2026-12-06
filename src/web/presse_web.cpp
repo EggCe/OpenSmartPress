@@ -85,6 +85,7 @@ static void webPresseStatus() {
   jsonZahl("vrueck", pres.vRueckMmS, 2);
   jsonZahl("kalrueck", mot.kalRueck100 * 0.01f, 2);
   jsonf("\"halt\":%lu,", (unsigned long)pres.haltMs);
+  jsonZahl("nachg", motorNachgiebigkeit(), 3);
   jsonZahl("fmax", (float)(motorMaxKraftG() * N_PRO_GRAMM), 1);
   jsonZahl("kontakt", mot.kontaktG * N_PRO_GRAMM, 2);
   jsonZahl("vfahrt", mot.vFahrtMmS, 2);

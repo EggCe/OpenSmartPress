@@ -64,6 +64,8 @@ constexpr float    PRESSE_V_MAX_MMS      = 50.0f;
 // Hub kalibrieren: nach dem Endpunkt so weit über den Werkzeug-Endpunkt zurückfahren ('mp kalrueck', 0 = zurück
 // zur Startposition). Höchstens der nutzbare Hub ('mp hub'), auch wenn das über der Startposition liegt.
 constexpr float    KAL_RUECK_MAX_MM      = 45.0f;
+// Nachgiebigkeitsausgleich beim Setzen ('mp nachg' in µm/N, 0 = aus): Obergrenze (gespeichert in 0,001 µm/N, uint16)
+constexpr float    NACHG_MAX_UM_N        = 50.0f;
 
 // Startwert für den Kalibrierfaktor, solange nicht kalibriert wurde:
 // 1,5 mV/V * 5 V = 7,5 mV bei 50 kg; 1 Count = 9,313 nV  ->  ca. 16,1 Counts/g

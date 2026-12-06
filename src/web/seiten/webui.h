@@ -159,7 +159,7 @@ static const char WEBUI_HTML[] = R"WEBUI(<!doctype html>
     <button class="primaer" id="sfStart">Prüfung starten</button>
     <button class="stopp" id="sfStopp" title="Taste Esc">STOPP</button>
     <button id="sfCsv" disabled>CSV speichern</button>
-    <button id="sfUebernehmen" disabled title="Belastungskurve in diesem Browser speichern: die Setzseite zieht damit die Nachgiebigkeit der Maschine vom Weg ab">Für die Setzseite übernehmen</button>
+    <button id="sfUebernehmen" disabled title="Belastungskurve in diesem Browser speichern (die Setzseite zieht damit die Nachgiebigkeit der Maschine vom Weg ab) und die Nachgiebigkeit als Ausgleich beim Setzen auf dem Pico speichern">Für die Setzseite übernehmen</button>
     <button id="sfZu">Schließen</button>
   </div>
 </dialog>
@@ -647,12 +647,17 @@ $("sfCsv").onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 };
 // Belastungsast für die Nachgiebigkeitskorrektur der Pressseite (localStorage wz_nachgiebigkeit, Format siehe presse.h)
-$("sfUebernehmen").onclick=()=>{
+// Außerdem die Nachgiebigkeit (1 / Steigung der Geraden) als Ausgleich beim Setzen auf dem Pico speichern ('mp nachg', 's')
+$("sfUebernehmen").onclick=async()=>{
   const punkte=sf.punkte.filter(p=>p.ph==="belasten").map(p=>[+p.x.toFixed(5),+p.kr.toFixed(2)]);
   if(punkte.length<3)return;
   try{localStorage.setItem("wz_nachgiebigkeit",JSON.stringify({an:true,zeit:Date.now(),quelle:"",punkte}));
     meldung(T("Übernommen – die Setzseite zieht die Nachgiebigkeit jetzt vom Weg ab (abschaltbar unter Einstellungen › Auswertung)."));}
   catch(e){meldung(T("Speichern im Browser nicht möglich."),"fehler");}
+  const k=sf.erg?sf.erg.k*0.00980665:0,n=k>0?1000/k:0;      // N/mm -> µm/N
+  if(!(n>0&&n<=50)){meldung(T("Nachgiebigkeit außerhalb 0–50 µm/N – Ausgleich beim Setzen nicht gesetzt."),"fehler");return;}
+  if(await befehl("mp nachg "+n.toFixed(3))&&await befehl("s"))
+    meldung(T("Nachgiebigkeitsausgleich beim Setzen: {0} µm/N auf dem Pico gespeichert.",n.toLocaleString(LOC(),{maximumFractionDigits:3})));
 };
 window.addEventListener("resize",sfZeichnen);
 

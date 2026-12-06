@@ -16,6 +16,8 @@ void motorBefehl(const char *a1, const char *a2);             // Befehl 'mot'
 void motorParameter(const char *name, const char *wert);      // Befehl 'mp'
 double motorMaxKraftG();                                      // wirksame Maximalkraft (<= Nennlast)
 bool motorEndpunktAktuell();                                  // Hub seit dem Einschalten kalibriert
+float motorNachgiebigkeit();                                  // Nachgiebigkeitsausgleich in µm/N (0 = aus)
+int32_t motorPresseEndeMax();                                 // weiteste Fahrt beim Setzen (Schritte, mit Ausgleich)
 bool motorSimulation();                                       // Simulation ohne Motor aktiv
 void motorSimulationSetzen(bool an);                          // Befehl 'sim an|aus'
 void motorSimParameter(const char *name, const char *wert);    // Befehl 'sim <name> <wert>' bzw. 'sim par'

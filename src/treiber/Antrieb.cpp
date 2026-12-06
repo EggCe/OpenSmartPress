@@ -99,6 +99,14 @@ static volatile uint32_t  probenKopf = 0, probenEnde = 0;
 static volatile uint32_t  probenVerloren = 0;
 static volatile uint8_t   aufzeichnungPhase = 0;         // 0 = aus, sonst PHASE_*
 
+// Nachgiebigkeitsausgleich und Anschlagerkennung beim Drücken (nur im ADC-Interrupt benutzt,
+// vor dem Start der Fahrt in presseDruecken() zurückgesetzt)
+static const int32_t      BLOCK_N = 64;                  // Zweierpotenz, > Param::blockFenster
+static volatile bool      ausgleichAktiv = false;
+static int32_t            blockLast[BLOCK_N];            // Last (Mittel über 4) beim Erreichen der Position
+static int32_t            blockPos = 0;                  // letzte eingetragene Position
+static int32_t            blockAnzahl = 0;               // eingetragene Positionen seit Beginn des Drückens
+
 // Simulation (Kern 1; Modell wird im ADC-Interrupt gelesen)
 static const float SIM_WERKZEUG_G_PRO_SCHRITT = 20.0f;   // Steifigkeit des virtuellen Werkzeugs
 static int32_t     simWerkzeug = 0;                      // Position der Werkzeugoberkante (Schritte)
@@ -369,7 +377,16 @@ static void presseRueckfahrt() {
 static void presseDruecken() {
   zustand = Zustand::PR_DRUECKEN;
   aufzeichnungPhase = PHASE_DRUECKEN;
-  if (!starten(P.presseEnde - pos, P.vPressMmS)) presseAbbruch(stoppGrund);
+  int32_t ende = P.presseEnde;
+  if (P.ausgleichQ20 > 0 && P.presseEndeMax > P.presseEnde) {
+    // Ausgleich: die Fahrt reicht bis zum größten Ausgleich, messwertIsr() hält am ausgeglichenen Ziel
+    blockPos = pos;
+    blockAnzahl = 0;
+    __dmb();
+    ausgleichAktiv = true;
+    ende = P.presseEndeMax;
+  }
+  if (!starten(ende - pos, P.vPressMmS)) { ausgleichAktiv = false; presseAbbruch(stoppGrund); }
 }
 
 // Reaktion auf das Ende einer Teilfahrt
@@ -440,7 +457,8 @@ static void ablauf() {
       break;
 
     case Zustand::PR_DRUECKEN:
-      if (g == Stopp::ZIEL || g == Stopp::KRAFT) {
+      ausgleichAktiv = false;
+      if (g == Stopp::ZIEL || g == Stopp::KRAFT || g == Stopp::ANSCHLAG) {
         presseGrund = g;
         presseEndPos = pos;
         if (P.haltMs > 0) {
@@ -664,6 +682,26 @@ void schritt() {
   ablauf();
 }
 
+// Drücken mit Nachgiebigkeitsausgleich (aus messwertIsr, Abwärtsfahrt): am ausgeglichenen Ziel oder bei
+// einem Kraftanstieg so steil wie am Rahmen kurz davor (Anschlag der Matrize) anhalten. m = Last (Mittel über 4).
+static inline __attribute__((always_inline)) void ausgleichPruefen(int32_t m) {
+  const int32_t p = pos;
+  const int32_t komp = (int32_t)(((int64_t)(m - P.ausgleichRef) * P.ausgleichQ20) >> 20);
+  const int32_t rest = P.presseEnde + komp - p;              // Schritte bis zum ausgeglichenen Ziel
+  if (rest <= 0) { anhalten(Stopp::ZIEL); return; }
+  if (p != blockPos) {                                       // neue Position(en): Last eintragen
+    int32_t q = blockPos;
+    if (p - q > BLOCK_N) q = p - BLOCK_N;
+    while (q < p) { q++; blockLast[q & (BLOCK_N - 1)] = m; }
+    blockAnzahl += p - blockPos;
+    blockPos = p;
+  }
+  if (P.blockCounts > 0 && rest <= P.blockBereich && blockAnzahl > P.blockFenster &&
+      m - blockLast[(p - P.blockFenster) & (BLOCK_N - 1)] >= P.blockCounts) {
+    anhalten(Stopp::ANSCHLAG);
+  }
+}
+
 void __not_in_flash_func(messwertIsr)(uint32_t tMikros, int32_t counts) {
   letzterMesswertUs = tMikros;
   messwerteDa = true;
@@ -702,6 +740,8 @@ void __not_in_flash_func(messwertIsr)(uint32_t tMikros, int32_t counts) {
     } else if (kontaktScharf && m - kontaktReferenz >= P.kontaktCounts) {
       kontaktScharf = false;
       anhalten(Stopp::KONTAKT);
+    } else if (ausgleichAktiv) {
+      ausgleichPruefen(m);
     }
   }
 }
@@ -795,6 +835,7 @@ const char *stoppText(Stopp s) {
     case Stopp::MESSWERTE:    return "keine Messwerte";
     case Stopp::KEIN_KONTAKT: return "kein Kontakt im Hub gefunden";
     case Stopp::SENSOR:       return "Sensorfehler (Messwert uebersteuert/eingefroren)";
+    case Stopp::ANSCHLAG:     return "Anschlag der Matrize";
   }
   return "?";
 }
