@@ -78,6 +78,14 @@ Einstellungen › **Entwicklermodus** (je Browser gespeichert) zeigt zusätzlich
 **Waage & Antrieb** (`/geraet`) und das Protokoll mit Befehlszeile. Ohne ihn sehen Bediener nur, was die Produktion
 braucht; `/geraet` leitet zu den Einstellungen um. Gedacht für Inbetriebnahme, Fehlersuche und Rauschmessungen.
 
+### Firmware aktualisieren
+
+Einstellungen › **Firmware** zeigt die installierte Version. Neue Versionen erscheinen als `.uf2`-Datei unter
+[GitHub-Releases](https://github.com/EggCe/OpenSmartPress/releases). Aufspielen ohne Arduino IDE: Antrieb steht (am sichersten: 24 V des Treibers aus),
+**BOOTSEL** am Pico gedrückt halten, USB anschließen, Datei auf das Laufwerk **RP2350** ziehen – der Pico startet
+von selbst neu. Lose und Einstellungen bleiben im Dateisystem des Flashs; wichtige Lose trotzdem vorher
+exportieren. Details: [README](README.de.md#firmware-aufspielen-uf2).
+
 ---
 
 ## Signalweg

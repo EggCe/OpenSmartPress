@@ -11,6 +11,7 @@
 #include "motor.h"
 #include "geber.h"
 #include "watchdog.h"
+#include "version.h"
 #include "presse.h"
 #include "sitzungen.h"
 #include "web/livedaten.h"
@@ -117,6 +118,7 @@ static void einrBefehl(const char *a1, const char *a2) {
 
 static void zeigeInfo() {
   meld.println(F("# ---------------- Status ----------------"));
+  meld.printf("# Firmware:       %s (übersetzt %s)\n", FW_VERSION, fwDatum());
   // Stepping aus der ROM-Version (2 = A2, 3 = A3, 4 = A4); A2 hat das GPIO-Erratum E9 (siehe docs/hardware.md)
   meld.printf("# Prozessor:      RP2350 A%u (ARM), %lu MHz\n", (unsigned)rp2350_rom_version(),
               (unsigned long)(rp2040.f_cpu() / 1000000UL));

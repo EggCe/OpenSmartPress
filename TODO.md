@@ -51,6 +51,17 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 
 Vorher am alten Pico W: Sitzungen als CSV/JSON exportieren, Einstellungen (`i`, `mp`) notieren — sie wandern nicht mit.
 
+## Firmware als UF2 über GitHub-Releases
+
+Übergang bis zum Update über die Weboberfläche: Tag `v*` → CI baut, Release mit `.uf2` (README „Firmware aufspielen
+(UF2)“).
+
+- [ ] Erstes Release taggen (z. B. `v0.9.0-rc1`) und prüfen, dass der Job `release` die Dateien anhängt
+- [ ] An der Hardware prüfen: UF2 aus dem Release per BOOTSEL aufspielen; Lose, Einstellungen und `/wlan.bin`
+      bleiben erhalten; Version in Einstellungen › Firmware, `i` und `#CFG`
+- [ ] Motorausgänge (PUL/DIR/ENA) im BOOTSEL-Modus und beim Neustart: kein Schritt, ENA aus? Danach den Hinweis
+      „24 V des Treibers aus“ in README/help ggf. abschwächen
+
 ## Steuerplatine v1.1
 
 Entwurf fertig (2026-12-05), **ungetestet – nicht bestellen**: feste KF301-Schraubklemmen, Power-LED blau, LED 5VA, fünf lila Status-LEDs; die 24 V des
@@ -71,7 +82,7 @@ sendet `Access-Control-Allow-Origin: *`). Repo `EggCe/OpenSmartPress` ist öffen
 - [ ] Entscheiden: Schlüsselpaar erzeugen, Private Key als GitHub-Secret (Verlust = nur noch USB-Flash möglich);
       Update für alle Bediener (mit Rückfrage) oder nur im Entwicklermodus; eigener Branch von `main`
 - [ ] Core-Version angleichen (CI und CLAUDE.md: 6.3.2, auf dem Entwicklungsrechner 6.4.0)
-- [ ] `FW_VERSION` (aus dem Git-Tag, lokal `dev-<Datum>`) statt `__DATE__` in `/presse/status`, MCP `geraet_status`, `#CFG`
+- [x] `FW_VERSION` (aus dem Git-Tag, lokal `dev-<Datum>`) statt `__DATE__` in `/presse/status`, MCP `geraet_status`, `#CFG`
 - [ ] CI-Job bei Tag `v*`: bauen, gzip, signieren, GitHub-Release mit `waegezelle-<version>.bin.gz.signed`,
       `firmware/latest.json` (Version, Größe, SHA-256, Änderungstext, Mindestversion). Vorher im Updater-Code
       prüfen, ob die Signatur über die gepackte Datei geprüft wird (erst packen, dann signieren)

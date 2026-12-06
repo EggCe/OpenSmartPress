@@ -42,10 +42,10 @@
 #include "../sitzungen.h"
 #include "../verarbeitung.h"
 #include "../jsonlesen.h"
+#include "../version.h"
 
 static WebServer *srv = nullptr;
 
-static const char FIRMWARE_STAND[] = __DATE__;
 static const char *const PROTOKOLLE[] = {"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"};
 static const char PROTOKOLL_STANDARD[] = "2025-06-18";
 
@@ -234,8 +234,8 @@ static void wStatus() {
   const double spmm = mot.schritteProMm > 0.0f ? mot.schritteProMm : NAN;
 
   werkzeugStart();
-  jsonf("{\"zeit_unix\":%lu,\"laufzeit_s\":%lu,\"firmware\":\"%s\",\"bereit\":%s,", (unsigned long)zeitJetzt(),
-        (unsigned long)(millis() / 1000), FIRMWARE_STAND, jaNein(bereit));
+  jsonf("{\"zeit_unix\":%lu,\"laufzeit_s\":%lu,\"firmware\":\"%s\",\"firmware_datum\":\"%s\",\"bereit\":%s,",
+        (unsigned long)zeitJetzt(), (unsigned long)(millis() / 1000), FW_VERSION, fwDatum(), jaNein(bereit));
   textFeld("grund", grund);
   jsonf("\"antrieb\":{\"zustand\":\"%s\",\"beschaeftigt\":%s,\"alarm\":%s,\"referenziert\":%s,\"letzter_stopp\":\"%s\",",
         antrieb::zustandText(s.zustand), jaNein(antrieb::beschaeftigt()), jaNein(s.alarm), jaNein(s.referenziert),
@@ -698,7 +698,7 @@ static void initialisieren(const JsonStelle &anfrage) {
   ergebnisStart();
   jsonf("{\"protocolVersion\":\"%s\",\"capabilities\":{\"tools\":{\"listChanged\":false}},", version);
   jsonf("\"serverInfo\":{\"name\":\"waegezelle\",\"title\":\"Waegezelle Presse\",\"version\":\"%s\"},\"instructions\":\"",
-        FIRMWARE_STAND);
+        FW_VERSION);
   jsonMaskierung(true);
   jsonText(ANLEITUNG, sizeof(ANLEITUNG) - 1);
   jsonMaskierung(false);

@@ -22,6 +22,7 @@ Datenraten von 2,5 bis 30 000 Messungen pro Sekunde lassen sich im Betrieb umsch
   - [Anschlüsse](#anschlüsse)
   - [Antrieb](#antrieb)
 - [Software einrichten](#software-einrichten)
+  - [Firmware aufspielen (UF2)](#firmware-aufspielen-uf2)
 - [Bedienung](#bedienung)
   - [Weboberfläche](#weboberfläche)
   - [Erste Inbetriebnahme (Einrichtungs-Assistent)](#erste-inbetriebnahme-einrichtungs-assistent)
@@ -173,6 +174,9 @@ einem Rauschvergleich messen.
 
 ## Software einrichten
 
+Um die Firmware nur aufzuspielen oder zu aktualisieren, braucht man keine Arduino IDE: siehe
+[Firmware aufspielen (UF2)](#firmware-aufspielen-uf2). Die folgenden Schritte übersetzen sie selbst (Entwicklung).
+
 1. **Arduino IDE** installieren und den Core **„Raspberry Pi Pico/RP2040/RP2350“ von Earle Philhower**
    über den Boardverwalter hinzufügen (entwickelt mit Version 6.3.2). Weitere Bibliotheken sind nicht nötig.
 2. Repository klonen. Der Ordner muss `Waegezelle_Test` heißen, damit die Arduino IDE
@@ -196,6 +200,28 @@ einem Rauschvergleich messen.
    # WLAN verbunden: http://192.168.x.x  bzw. http://waegezelle.local
    ```
    Ohne Zugangsdaten erscheint stattdessen der Name des Einrichtungs-Hotspots.
+
+### Firmware aufspielen (UF2)
+
+Jedes [Release auf GitHub](https://github.com/EggCe/OpenSmartPress/releases) enthält die fertige Firmware als `waegezelle-<version>-pico2w.uf2`, übersetzt
+von der GitHub-Action mit den Board-Einstellungen oben und ohne `wlan_zugang.h`.
+
+1. Die `.uf2`-Datei herunterladen (optional: SHA-256 mit der `.sha256`-Datei daneben vergleichen).
+2. Der Antrieb muss stehen. Solange der Pico im BOOTSEL-Modus ist oder neu startet, steuert die Firmware die
+   Ausgänge zum HB808C nicht – auch der STOPP-Taster wird nicht gelesen. Am sichersten: 24 V des Treibers aus.
+3. **BOOTSEL**-Taste am Pico gedrückt halten, per USB mit dem PC verbinden, Taste loslassen. Ein Laufwerk
+   **RP2350** erscheint.
+4. Die `.uf2`-Datei auf dieses Laufwerk ziehen. Der Pico schreibt sie und startet von selbst neu (das Laufwerk
+   verschwindet).
+5. Version prüfen: Weboberfläche *Einstellungen › Firmware*, serieller Befehl `i` oder Schlüssel `fw` der
+   `#CFG`-Zeile.
+
+Lose, Einstellungen und WLAN-Zugangsdaten liegen im Dateisystem-Teil des Flashs, den eine UF2-Datei nicht
+berührt, solange die Flash-Aufteilung („4MB (Sketch: 2MB, FS: 2MB)“) gleich bleibt. An der Hardware ist das noch
+nicht geprüft – wichtige Lose vorher exportieren (Archiv `.wza`).
+
+Eine lokal übersetzte Firmware meldet die Version `dev`; Builds der GitHub-Action aus gewöhnlichen Commits melden
+`dev-<commit>` und lassen sich als Artefakt des Action-Laufs herunterladen.
 
 ## Bedienung
 
@@ -489,7 +515,7 @@ und Einheiten.
 
 | Werkzeug | Inhalt |
 |---|---|
-| `geraet_status` | Bereitschaft (sonst Grund), Zustand des Antriebs, Position, aktuelle Kraft, Sensorwächter, Simulation, Einrichtung, Hub kalibriert, aktives Los, Speicher, WLAN |
+| `geraet_status` | Firmware-Version und Übersetzungsdatum, Bereitschaft (sonst Grund), Zustand des Antriebs, Position, aktuelle Kraft, Sensorwächter, Simulation, Einrichtung, Hub kalibriert, aktives Los, Speicher, WLAN |
 | `geraet_konfiguration` | technische Parameter: ADC (Takt, Datenrate, PGA, µV/Count), Waage (Tara, Faktor, Empfindlichkeit in mV/V, Auflösung N/Count, Glättung, Grenzen), Antrieb, Hub-Kalibrierung, Pressvorgang, Simulation, Datenblattwerte der Wägezelle |
 | `messkette_diagnose` | Rauschen live (letzte Sekunden bei voller Datenrate), letzte Rauschanalyse (`n`) und letzter Rauschvergleich (`nv`), **Nullpunkt in Ruhe** zwischen den Pressungen (je 2 min ein Eintrag über bis zu 8 h: Mittel, Streuung, Ruhezeit; lineare Drift in N/h – Temperaturdrift und Kriechen nach Last), **Steifigkeit** (N/mm, Nachgiebigkeit µm/N) aus der gespeicherten [Steifigkeitsprüfung](#steifigkeitsprüfung-bis-20-kg) mit Linearität, Hysterese, Nullpunktrückkehr und – mit `verlauf` – allen Messpunkten, sonst aus der Hub-Kalibrierung, wenn sie mindestens 0,05 mm und 20 N über den Kontakt fährt (sonst `ermittelt: false` mit Grund), verlorene Messwerte. Argument `verlauf` (Standard true) |
 | `lose_auflisten` | alle Lose (Sitzungen) mit Name, Notiz, Anzahl Pressungen |
@@ -619,7 +645,9 @@ Waegezelle_Test/
 | 7 | CRC-8 (Polynom 0x07, Startwert 0x00) über Byte 2–6 |
 
 Textmeldungen beginnen immer mit `#` und können zwischen den Rahmen stehen. Die Zeile `#CFG …` enthält alle
-Umrechnungsgrößen (Datenrate, µV pro Count, Tara, Faktor) und wird nach jeder Änderung gesendet:
+Umrechnungsgrößen (Datenrate, µV pro Count, Tara, Faktor) und wird nach jeder Änderung gesendet. Dazu kommen
+`fw` (Firmware-Version: Release-Tag, `dev-<commit>` aus der GitHub-Action, `dev` bei lokalem Übersetzen) und
+`fw_datum` (Übersetzungsdatum, `JJJJ-MM-TT`):
 
 ```
 Gramm = (Counts − tara) / faktor
@@ -637,7 +665,7 @@ Gramm = (Counts − tara) / faktor
 | `GET /stil.css` / `GET /sprache.js` | gemeinsames Stylesheet / Sprachwahl mit den englischen Texten beider Seiten (gzip, 5 min zwischengespeichert) |
 | `GET /daten?p=<punkt>&l=<log>` | JSON: Konfiguration (`cfg.einr` = Einrichtungs-Bits: 1 Antrieb geprüft, 2 abgeschlossen), Diagrammpunkte (Zeit, Mittel, Min, Max, geglättet), Statistik, Antrieb, neue Protokollzeilen |
 | `POST /cmd` mit `c=<befehl>` | führt einen Befehl aus (Kopfzeile `X-Waegezelle: 1` nötig, siehe unten) |
-| `GET /presse/status` | JSON: Bereitschaft, Antrieb, Einrichtungs-Bits (`einr`), aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
+| `GET /presse/status` | JSON: Firmware-Version (`fw`, Übersetzungsdatum `fwd`), Bereitschaft, Antrieb, Einrichtungs-Bits (`einr`), aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
 | `GET /presse/roh?id=&ab=` | binär: jede Probe der laufenden/letzten Pressung ab Probe `ab` (Kopf 48 Byte + 8 Byte je Probe, Format in `src/web/presse_web.cpp` und `src/presse.h`) |
 | `GET /sitzungen` | JSON: alle Sitzungen und Speicherbelegung |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/sitzungen.h`) |
@@ -699,6 +727,10 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
   übersetzt die Firmware; sie schlägt bei Compiler-Warnungen, mehr als 410 000 Byte statischem RAM, veralteten
   gzip-Seiten (`python tools/seiten_packen.py --pruefen`) oder einem Aufruf in den Flash aus Interrupt-Code fehl (`python tools/ram_pruefen.py <build-ordner>` nach
   `arduino-cli compile --build-path <build-ordner>`).
+- **Releases:** Ein Tag `v<version>` auf `main` (`git tag v1.0.0`, `git push origin v1.0.0`) lässt die Action die
+  Firmware mit dieser Version übersetzen (`fw_version.h`, siehe `src/version.h`), alle Prüfungen ausführen und ein
+  GitHub-Release mit `waegezelle-<version>-pico2w.uf2` und dessen SHA-256 anlegen. Ein Tag mit Bindestrich
+  (`v1.0.0-rc1`) wird zur Vorabversion. Jeder andere Lauf behält die `.uf2` als Artefakt.
 
 ## Lizenz
 

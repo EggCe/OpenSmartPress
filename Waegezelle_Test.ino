@@ -59,6 +59,7 @@
 #include "src/sitzungen.h"
 #include "src/treiber/Antrieb.h"
 #include "src/geber.h"
+#include "src/version.h"
 
 // Kern 1 bekommt einen eigenen 8-KB-Stack (statt 4 KB geteilt mit Kern 0)
 bool core1_separate_stack = true;
@@ -79,6 +80,7 @@ void setup() {
   meld.println();
   meld.println(F("# ================================================="));
   meld.println(F("#  Waegezellen-Test: ADS1256 + Raspberry Pi Pico 2 W"));
+  meld.printf("#  Firmware %s (%s)\n", FW_VERSION, fwDatum());
   meld.println(F("# ================================================="));
 
   sitzungenStarten();              // Dateisystem (LittleFS) mit den Sitzungen
