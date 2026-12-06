@@ -584,8 +584,7 @@ Der Programmcode liegt in `src/`; die Arduino IDE übersetzt diesen Ordner autom
 Waegezelle_Test/
 ├── Waegezelle_Test.ino        setup/loop (Kern 0) und setup1/loop1 (Kern 1)
 ├── wlan_zugang.beispiel.h     Vorlage für wlan_zugang.h (optionale WLAN-Vorgabe für die Entwicklung)
-├── LICENSE                    GPL-3.0-or-later (Software, Doku)
-├── LICENSE-HARDWARE           CERN-OHL-S-2.0 (Platine, 3D-Druckteile)
+├── LICENSE                    CC BY-NC-SA 4.0 (gesamtes Projekt)
 ├── src/
 │   ├── konfig.h               Pins, Referenz, Nennlast, Grenzwerte
 │   ├── adc.*                  ADS1256-Objekt, Postfach Kern 0 → Kern 1, Init, Datenrate
@@ -734,10 +733,16 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
 
 ## Lizenz
 
-- **Software** (Firmware `Waegezelle_Test.ino`, `src/`, `tools/`, `tests/`, `pcb/werkzeug/`): GNU General Public
-  License v3.0 oder neuer (`GPL-3.0-or-later`), siehe [LICENSE](LICENSE).
-- **Hardware** (Steuerplatine `pcb/steuerplatine/`, 3D-Druckteile `3dprint/`): CERN Open Hardware Licence v2 –
-  Strongly Reciprocal (`CERN-OHL-S-2.0`), siehe [LICENSE-HARDWARE](LICENSE-HARDWARE).
-- **Dokumentation** (`*.md`, `docs/`): wie die Software, GPL-3.0-or-later.
+Das gesamte Projekt (Firmware, Werkzeuge, Tests, Steuerplatine `pcb/`, 3D-Druckteile `3dprint/` und Dokumentation)
+steht unter der Lizenz [Creative Commons Namensnennung – Nicht kommerziell – Weitergabe unter gleichen Bedingungen 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.de)
+(`CC-BY-NC-SA-4.0`), siehe [LICENSE](LICENSE):
+
+- **Namensnennung:** Urheber nennen, Lizenz verlinken und Änderungen kenntlich machen.
+- **Nicht kommerziell:** keine kommerzielle Nutzung – insbesondere kein Verkauf der Firmware, Platinen, Geräte,
+  Bausätze oder Teile aus diesem Projekt. Für eine kommerzielle Lizenz bitte den Autor kontaktieren.
+- **Weitergabe unter gleichen Bedingungen:** veränderte Fassungen müssen unter derselben Lizenz veröffentlicht werden.
+
+Vor dieser Änderung veröffentlichte Stände (bis `v0.9.0-rc1` und `steuerplatine-v1.0`) bleiben unter ihren
+bisherigen Lizenzen (GPL-3.0-or-later / CERN-OHL-S-2.0) verfügbar.
 
 Copyright © 2026 EggCe

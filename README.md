@@ -581,8 +581,7 @@ code are German.
 Waegezelle_Test/
 ├── Waegezelle_Test.ino        setup/loop (core 0) and setup1/loop1 (core 1)
 ├── wlan_zugang.beispiel.h     template for wlan_zugang.h (optional WLAN default for development)
-├── LICENSE                    GPL-3.0-or-later (software, docs)
-├── LICENSE-HARDWARE           CERN-OHL-S-2.0 (board, 3D-printed parts)
+├── LICENSE                    CC BY-NC-SA 4.0 (whole project)
 ├── src/
 │   ├── konfig.h               pins, reference, rated load, limits
 │   ├── adc.*                  ADS1256 object, mailbox core 0 → core 1, init, data rate
@@ -731,10 +730,16 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
 
 ## Licence
 
-- **Software** (firmware `Waegezelle_Test.ino`, `src/`, `tools/`, `tests/`, `pcb/werkzeug/`): GNU General Public
-  License v3.0 or later (`GPL-3.0-or-later`), see [LICENSE](LICENSE).
-- **Hardware** (control board `pcb/steuerplatine/`, 3D-printed parts `3dprint/`): CERN Open Hardware Licence v2 –
-  Strongly Reciprocal (`CERN-OHL-S-2.0`), see [LICENSE-HARDWARE](LICENSE-HARDWARE).
-- **Documentation** (`*.md`, `docs/`): same as the software, GPL-3.0-or-later.
+The whole project (firmware, tools, tests, control board `pcb/`, 3D-printed parts `3dprint/` and documentation) is
+licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+licence (`CC-BY-NC-SA-4.0`), see [LICENSE](LICENSE):
+
+- **Attribution:** give credit, link the licence and state your changes.
+- **NonCommercial:** no commercial use – in particular no selling of the firmware, boards, devices, kits or parts
+  built from this project. For a commercial licence, contact the author.
+- **ShareAlike:** modified versions must be published under the same licence.
+
+Versions published before this change (up to `v0.9.0-rc1` and `steuerplatine-v1.0`) remain available under their
+previous licences (GPL-3.0-or-later / CERN-OHL-S-2.0).
 
 Copyright © 2026 EggCe
