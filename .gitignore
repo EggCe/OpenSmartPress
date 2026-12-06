@@ -1,6 +1,9 @@
 # Persönliche WLAN-Zugangsdaten (Vorlage: wlan_zugang.beispiel.h)
 wlan_zugang.h
 
+# Von der CI beim Release erzeugt (src/version.h)
+fw_version.h
+
 # Aufzeichnungen der Weboberfläche
 waegezelle_*.csv
 

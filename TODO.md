@@ -51,6 +51,17 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 
 Vorher am alten Pico W: Sitzungen als CSV/JSON exportieren, Einstellungen (`i`, `mp`) notieren — sie wandern nicht mit.
 
+## Firmware als UF2 über GitHub-Releases
+
+Übergang bis zum Update über die Weboberfläche: Tag `v*` → CI baut, Release mit `.uf2` (README „Firmware aufspielen
+(UF2)“).
+
+- [ ] Erstes Release taggen (z. B. `v0.9.0-rc1`) und prüfen, dass der Job `release` die Dateien anhängt
+- [ ] An der Hardware prüfen: UF2 aus dem Release per BOOTSEL aufspielen; Lose, Einstellungen und `/wlan.bin`
+      bleiben erhalten; Version in Einstellungen › Firmware, `i` und `#CFG`
+- [ ] Motorausgänge (PUL/DIR/ENA) im BOOTSEL-Modus und beim Neustart: kein Schritt, ENA aus? Danach den Hinweis
+      „24 V des Treibers aus“ in README/help ggf. abschwächen
+
 ## Steuerplatine v1.1 (künftig)
 
 Andere Steckverbinder, andere LED-Farbe, mehr Status-LEDs, 24 V für den HB808C über das Board (eigene 2-polige Buchse, nicht J1, max. 5 A) – Details in `pcb/README.md` („Nächste Version (v1.1)“).

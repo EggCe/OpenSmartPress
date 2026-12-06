@@ -66,6 +66,11 @@ translation (see "Bilingual docs and UI" above).
   `<Arduino.h>` and put new pure logic there with a test. `.github/workflows/firmware.yml` runs the tests and the
   compile check (no warnings, RAM limit, `ram_pruefen.py`). Everything else is verified on hardware via the serial monitor (newline
   line ending; `h` = help, `i` = status) or the web UI at `http://waegezelle.local/`.
+- **Releases:** a tag `v*` makes `.github/workflows/firmware.yml` write `fw_version.h` (git-ignored, sketch root,
+  read by `src/version.h`: `FW_VERSION`, else `"dev"`; CI commits get `dev-<sha7>`) and publish
+  `waegezelle-<tag>-pico2w.uf2` + `.sha256` as a GitHub release (hyphen in the tag = pre-release). The version goes
+  out in the boot banner, `i`, `#CFG fw=/fw_datum=`, `/presse/status` (`fw`, `fwd`), MCP `geraet_status` and
+  `serverInfo.version`. Flashing a UF2 keeps LittleFS as long as the flash layout stays the same.
 - Production use is web-only: there are no desktop/PC programs. `tools/` holds only build/CI helpers and the
   `motortest` bring-up sketch.
 

@@ -7,6 +7,11 @@
 #    (wie ein ausgeliefertes Gerät): ohne Compiler-Warnungen und mit höchstens RAM_MAX Byte statischem RAM (Reserve
 #    für Heap und Stapel, siehe CLAUDE.md)
 #  - Interrupt-Routinen rufen nichts im Flash auf (tools/ram_pruefen.py)
+#  - die übersetzte Firmware (.uf2) liegt bei jedem Lauf als Artefakt bereit (Version dev-<Commit>)
+#
+# Bei einem Tag v* (z. B. v1.2.0) bekommt die Firmware diese Version (fw_version.h, siehe src/version.h) und der Job
+# "release" legt ein GitHub-Release mit waegezelle-<tag>-pico2w.uf2 und der SHA-256-Prüfsumme an. Ein Tag mit
+# Bindestrich (v1.2.0-rc1) wird als Vorabversion markiert. Aufspielen: README, Abschnitt "Firmware aufspielen (UF2)".
 name: Firmware
 
 on:
@@ -48,6 +53,14 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install rp2040:rp2040@${CORE_VERSION}
 
+      - name: Firmware-Version festlegen
+        working-directory: Waegezelle_Test
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then v="${GITHUB_REF_NAME}"; else v="dev-${GITHUB_SHA::7}"; fi
+          printf '#define FW_VERSION "%s"\n' "$v" > fw_version.h
+          echo "FW_VERSION=$v" >> "$GITHUB_ENV"
+          echo "Firmware-Version: $v"
+
       - name: Uebersetzen
         working-directory: Waegezelle_Test
         run: |
@@ -75,3 +88,48 @@ jobs:
       - name: Interrupt-Routinen ohne Aufrufe in den Flash
         working-directory: Waegezelle_Test
         run: python3 tools/ram_pruefen.py "$RUNNER_TEMP/build"
+
+      - name: UF2-Datei bereitstellen
+        run: |
+          mkdir -p "$RUNNER_TEMP/fw"
+          cp "$RUNNER_TEMP/build/Waegezelle_Test.ino.uf2" "$RUNNER_TEMP/fw/waegezelle-${FW_VERSION}-pico2w.uf2"
+          cd "$RUNNER_TEMP/fw" && sha256sum *.uf2 > "waegezelle-${FW_VERSION}-pico2w.uf2.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ env.FW_VERSION }}
+          path: ${{ runner.temp }}/fw/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: [host-tests, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-${{ github.ref_name }}
+          path: fw
+
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          vorab=""
+          case "$TAG" in *-*) vorab="--prerelease" ;; esac
+          cat > hinweis.md <<EOT
+          Firmware ${TAG} für den Raspberry Pi Pico 2 W (RP2350, ARM, Flash 4 MB mit 2 MB Dateisystem).
+
+          **Aufspielen:** BOOTSEL-Taste am Pico gedrückt halten, USB einstecken, \`waegezelle-${TAG}-pico2w.uf2\` auf
+          das Laufwerk **RP2350** ziehen. Der Pico startet danach von selbst neu.
+
+          **Flashing:** hold the BOOTSEL button on the Pico, plug in USB and drag \`waegezelle-${TAG}-pico2w.uf2\` onto
+          the **RP2350** drive. The Pico restarts by itself.
+
+          Details: README, „Firmware aufspielen (UF2)“ / “Flashing the firmware (UF2)”.
+          EOT
+          gh release create "$TAG" fw/* --repo "$GITHUB_REPOSITORY" --title "Firmware $TAG" \
+            --notes-file hinweis.md --generate-notes $vorab

@@ -22,6 +22,7 @@ Data rates from 2.5 to 30 000 samples per second can be switched during operatio
   - [Connectors](#connectors)
   - [Drive](#drive)
 - [Software setup](#software-setup)
+  - [Flashing the firmware (UF2)](#flashing-the-firmware-uf2)
 - [Operation](#operation)
   - [Web interface](#web-interface)
   - [First start-up (setup assistant)](#first-start-up-setup-assistant)
@@ -166,6 +167,9 @@ noise comparison.
 
 ## Software setup
 
+To only install or update the firmware you don't need the Arduino IDE: see
+[Flashing the firmware (UF2)](#flashing-the-firmware-uf2). The steps below build it yourself (development).
+
 1. Install the **Arduino IDE** and add the core **"Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower**
    via the boards manager (developed with version 6.3.2). No other libraries are needed.
 2. Clone the repository. The folder must be named `Waegezelle_Test` so that the
@@ -191,6 +195,26 @@ noise comparison.
 
 Serial monitor messages and commands are German (e.g. `wlan aus` = WLAN off, `sit neu` = new session); the tables
 below explain each command in English.
+
+### Flashing the firmware (UF2)
+
+Every [release on GitHub](https://github.com/EggCe/OpenSmartPress/releases) contains the finished firmware as `waegezelle-<version>-pico2w.uf2`, built by
+the GitHub action with the board settings above and without `wlan_zugang.h`.
+
+1. Download the `.uf2` file (optional: compare its SHA-256 with the `.sha256` file next to it).
+2. Make sure the drive is at rest. While the Pico is in BOOTSEL mode or restarting, its outputs to the HB808C are
+   not driven by the firmware – the STOP button is not read either. Safest: switch off the 24 V of the driver.
+3. Hold the **BOOTSEL** button on the Pico, connect it to the PC via USB, release the button. A drive named
+   **RP2350** appears.
+4. Drag the `.uf2` file onto this drive. The Pico writes it and restarts by itself (the drive disappears).
+5. Check the version: web interface *Settings › Firmware*, serial command `i` or key `fw` of the `#CFG` line.
+
+Sessions, settings and WLAN credentials are in the file system part of the flash, which a UF2 file does not
+touch as long as the flash layout ("4MB (Sketch: 2MB, FS: 2MB)") stays the same. This has not been checked on
+the hardware yet – export important batches (archive `.wza`) beforehand.
+
+A firmware built locally reports the version `dev`; builds of the GitHub action from ordinary commits report
+`dev-<commit>` and can be downloaded as an artifact of the action run.
 
 ## Operation
 
@@ -480,7 +504,7 @@ names are German (like the JSON export). The server's `instructions` explain the
 
 | Tool | Content |
 |---|---|
-| `geraet_status` | readiness (otherwise the reason), drive state, position, current force, sensor monitor, simulation, setup, stroke calibrated, active batch, storage, WLAN |
+| `geraet_status` | firmware version and build date, readiness (otherwise the reason), drive state, position, current force, sensor monitor, simulation, setup, stroke calibrated, active batch, storage, WLAN |
 | `geraet_konfiguration` | technical parameters: ADC (clock, data rate, PGA, µV/count), scale (tare, factor, sensitivity in mV/V, resolution N/count, smoothing, limits), drive, stroke calibration, press process, simulation, load cell datasheet values |
 | `messkette_diagnose` | live noise (last seconds at full data rate), last noise analysis (`n`) and noise comparison (`nv`), **zero point at rest** between presses (one entry per 2 min for up to 8 h: mean, scatter, time at rest; linear drift in N/h – temperature drift and creep after load), **stiffness** (N/mm, compliance µm/N) from the saved [stiffness check](#stiffness-check-up-to-20-kg) with linearity, hysteresis, zero return and – with `verlauf` – all measuring points, otherwise from the stroke calibration if it goes at least 0.05 mm and 20 N beyond the contact (else `ermittelt: false` with the reason), lost samples. Argument `verlauf` (default true) |
 | `lose_auflisten` | all batches (sessions) with name, note, number of presses |
@@ -610,7 +634,9 @@ Waegezelle_Test/
 | 7 | CRC-8 (polynomial 0x07, initial value 0x00) over bytes 2–6 |
 
 Text messages always start with `#` and can appear between the frames. The `#CFG …` line contains all
-conversion values (data rate, µV per count, tare, factor) and is sent after every change:
+conversion values (data rate, µV per count, tare, factor) and is sent after every change. It also carries
+`fw` (firmware version: release tag, `dev-<commit>` from the GitHub action, `dev` when built locally) and
+`fw_datum` (build date, `YYYY-MM-DD`):
 
 ```
 grams = (counts − tara) / faktor
@@ -628,7 +654,7 @@ grams = (counts − tara) / faktor
 | `GET /stil.css` / `GET /sprache.js` | shared stylesheet / language switch with the English texts of both pages (gzip, cached for 5 min) |
 | `GET /daten?p=<point>&l=<log>` | JSON: configuration (`cfg.einr` = setup bits: 1 drive checked, 2 completed), chart points (time, mean, min, max, smoothed), statistics, drive, new log lines |
 | `POST /cmd` with `c=<command>` | executes a command (header `X-Waegezelle: 1` required, see below) |
-| `GET /presse/status` | JSON: readiness, drive, setup bits (`einr`), active session, live curve, raw data status, new log lines |
+| `GET /presse/status` | JSON: firmware version (`fw`, build date `fwd`), readiness, drive, setup bits (`einr`), active session, live curve, raw data status, new log lines |
 | `GET /presse/roh?id=&ab=` | binary: every sample of the running/last press from sample `ab` (header 48 bytes + 8 bytes per sample, format in `src/web/presse_web.cpp` and `src/presse.h`) |
 | `GET /sitzungen` | JSON: all sessions and storage usage |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binary: headers of all presses / one press (format in `src/sitzungen.h`) |
@@ -690,6 +716,10 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
   compiles the firmware; it fails on compiler warnings, more than 410 000 bytes of static RAM, outdated gzip pages
   (`python tools/seiten_packen.py --pruefen`) or a call into flash from interrupt code (`python tools/ram_pruefen.py <build-folder>` after
   `arduino-cli compile --build-path <build-folder>`).
+- **Releases:** a tag `v<version>` on `main` (`git tag v1.0.0`, `git push origin v1.0.0`) makes the action build
+  the firmware with this version (`fw_version.h`, see `src/version.h`), run all checks and create a GitHub release
+  with `waegezelle-<version>-pico2w.uf2` and its SHA-256. A tag with a hyphen (`v1.0.0-rc1`) becomes a
+  pre-release. Every other run keeps the `.uf2` as an artifact.
 
 ## Licence
 
