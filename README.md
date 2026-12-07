@@ -1,5 +1,7 @@
 # OpenSmartPress
 
+![OpenSmartPress: press with stepper motor and load cell next to a laptop showing the web UI with seating curves](docs/osp.jpeg)
+
 **English** · [Deutsch](README.de.md)
 
 Precise force and weight measurement with a 50 kg load cell, a 24-bit **ADS1256** ADC and a

@@ -1,5 +1,7 @@
 # OpenSmartPress
 
+![OpenSmartPress: Presse mit Schrittmotor und Wägezelle neben einem Laptop mit der Weboberfläche und Setzkurven](docs/osp.jpeg)
+
 [English](README.md) · **Deutsch**
 
 Präzise Kraft- und Gewichtsmessung mit einer 50-kg-Wägezelle, einem 24-Bit-ADC **ADS1256** und einem
