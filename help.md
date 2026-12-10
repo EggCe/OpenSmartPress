@@ -685,10 +685,18 @@ per-step data lives only in the browser (IndexedDB) and is not part of the archi
 shows the Pico curve.
 
 **Additional data from the range:** **Import additional data …** reads the file `los_NNNN_zusatz.json` of the
-smartphone companion (planned, see `begleiter/README.md`) and takes MV, flyers, remarks, case numbers and load data
+smartphone companion (see below) and takes MV, flyers, remarks, case numbers and load data
 into their batch – found by its creation time, even if the batch got a new number through an archive import.
 Only what was changed in the companion is taken over; entries made on the Pico in the meantime stay. If a field
 was changed differently on both sides, the dialog lists it and you choose whether the file or the Pico wins.
+
+**Companion on the smartphone (range):** open `https://eggce.github.io/OpenSmartPress/` on the phone (Android:
+"Install app"; iPhone: Share → "Add to Home Screen") – after that it works without network. At home, tap
+"Archive" in the batch list on the phone and load the `.wza` with **Open batch …** in the companion. At the range
+the curves, sorting and statistics work as on the Pico; MV, flyer, remark and the chronograph import go into the
+cartridge details as usual. Back home: **Export additional data** (share menu or download), then on the press page
+**Import additional data …**. Opening the same batch again later (e.g. with more cartridges) keeps the entries
+made in the companion. Details: `begleiter/README.md`.
 
 **Delete a single press:** select the press, click "Delete press" under "Management" in the details and
 confirm (or `sit pl <no> ja` for the active session). The press then no longer appears in the chart, table,

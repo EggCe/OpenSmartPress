@@ -436,7 +436,7 @@ body:not(.entw) .nurEntw{display:none!important}
   <div class="sub">Zum Üben ohne Motor. Gespeicherte Patronen werden als simuliert markiert; nach einem Neustart ist die Simulation aus.</div>
 </div>
 
-<div class="karte verweis">
+<div class="karte verweis" id="bWlan">
   <div><div class="titel" style="margin:0">WLAN</div><p>Netz, Passwort und Gerätename.</p></div>
   <a class="knopf" href="/wlan">WLAN einstellen</a>
 </div>
@@ -669,7 +669,7 @@ async function zSenden(){
   zStand();
 }
 function zStand(){
-  const t=!zSit?"":zOffen?T("noch nicht gespeichert …"):T("auf dem Pico gespeichert");
+  const t=!zSit?"":zOffen?T("noch nicht gespeichert …"):window.BEGLEITER?T("im Begleiter gespeichert"):T("auf dem Pico gespeichert");
   document.querySelectorAll(".zstand").forEach(e=>{e.textContent=t;e.classList.toggle("warn",zOffen);});
 }
 // Ladedaten: [Schlüssel, Beschriftung, Typ, Platzhalter]

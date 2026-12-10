@@ -1,0 +1,14 @@
+/* begleiter.css - Begleiter: gerätegebundene Teile der Pressseite ausblenden, Leiste des Begleiters */
+.live,.steuer > .karte:not(.ergebnis):not(.ladkurz),#stoppleiste,#simBanner,#offlineBanner,#status,
+#bEinrichtung,#bParameter,#bSimulation,#bWlan,#bFirmware,#bEntwickler,#bProtokoll,
+#neu,#schliessen,#importieren,#zImportieren,#neuName,#neuNotiz,#sitzungen > .sub,
+#sitzDlg > .sub:first-of-type,#sitzDlg > .form,
+a[href^="/sitzung/export"],.details .einr{display:none!important}
+.begleiste{margin-top:0;margin-bottom:20px}
+.begkopf{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+.begkopf .knoepfe{margin:0}
+.begleiste .sub{margin-top:8px}
+/* Setzen ohne Steuerung: die Kurve braucht nicht die volle Bildschirmhöhe */
+.buehne{height:auto;min-height:0}
+.plotfl{min-height:320px;height:58vh}
+@media (max-width:700px){.begkopf .knoepfe{width:100%}.begkopf .knoepfe button{flex:1 1 auto}}

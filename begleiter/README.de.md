@@ -2,7 +2,10 @@
 
 *English: [README.md](README.md)*
 
-**Stand: Konzept, Phase 1 fertig (Rückweg auf dem Pico). Die Begleiter-App selbst gibt es noch nicht.**
+**Stand: Phasen 1 und 2 fertig – der Begleiter öffnet Lose offline und exportiert die Zusatzdaten. Phase 3
+(Schießstand-Ansicht fürs Handy) ist offen. Noch nicht auf einem echten Handy ausprobiert.**
+
+Adresse (nach der ersten Veröffentlichung aus `main`): `https://eggce.github.io/OpenSmartPress/`
 
 Der Begleiter ist eine Web-App fürs Smartphone (Android und iPhone). Ein Los kommt auf dem Handy mit zum
 Schießstand; dort lassen sich Kurven und Statistik offline ansehen, je Patrone Geschwindigkeit, Flieger und
@@ -32,7 +35,7 @@ Ein erneuter Import des ganzen `.wza` würde ein zweites Los anlegen (der Archiv
 - **Keine direkte Verbindung Begleiter ↔ Pico:** eine HTTPS-Seite darf nicht von `http://` laden (Mixed Content).
   Der Rückweg ist eine Datei, die auf der Pressseite des Pico hochgeladen wird. Robust und ohne zusätzliche
   Firmware-Unterstützung.
-- **Wiederverwenden statt neu schreiben:** ein Build-Skript (geplant: `tools/begleiter_bauen.py`) nimmt HTML/JS aus
+- **Wiederverwenden statt neu schreiben:** ein Build-Skript (`tools/begleiter_bauen.py`) nimmt HTML/JS aus
   `presse.h`, `webstil.h` und `sprache.h` und ergänzt eine fetch-Weiche, die `/sitzungen`, `/sitzung/index`,
   `/sitzung/presse` und `/sitzung/zusatz` aus der IndexedDB beantwortet; gerätegebundene Teile (Pressen,
   Einstellungen, Simulation, Protokoll) werden ausgeblendet. `/cmd`, `/presse/status`, `/presse/roh`, `/zeit`
@@ -79,16 +82,44 @@ Name: `los_NNNN_zusatz.json`. UTF-8-JSON:
   gewinnt. Ein in der Datei entferntes Feld wird auf dem Pico entfernt (wenn dort noch der alte Wert stand).
 - Das Ergebnis muss in `SITZUNG_ZUSATZ_MAX` (16 KB) passen; Fotos bleiben deshalb auf dem Handy.
 
+## Dateien und Bauen
+
+| Datei | Zweck |
+|---|---|
+| `weiche.js` | wird vor der Pressseite geladen: beantwortet ihre Pico-Anfragen aus der IndexedDB (`wz_begleiter`, je Los ein Datensatz mit dem unveränderten `.wza`), liest das `.wza`, öffnet/ersetzt Lose, exportiert die Zusatzdaten-Datei, meldet den Service Worker an |
+| `leiste.html` | Leiste des Begleiters (Los öffnen, Export, Installieren, Hinweise); wird hinter `<main id="oben">` eingesetzt |
+| `begleiter.css` | blendet die gerätegebundenen Teile der Pressseite über ihre ids aus |
+| `sw.js` | Service Worker: erst das Netz (höchstens 3 s), sonst der Cache – läuft am Schießstand offline |
+| `manifest.webmanifest`, `icon*.svg/png` | installierbare App |
+| `dist/` | Ergebnis des Bauens (nicht in git) |
+
+```
+python tools/begleiter_bauen.py                       # -> begleiter/dist/
+python -m http.server -d begleiter/dist 8000          # http://localhost:8000/ (sicherer Kontext: offline + Installieren gehen)
+```
+
+Die Pressseite wird nicht von Hand kopiert: jedes Bauen nimmt die aktuellen `presse.h`, `webstil.h` und
+`sprache.h`. Bei Änderungen an der Pressseite beachten: neue Pico-Routen, die sie abruft, brauchen eine Antwort in
+`weiche.js` (sonst 404), umbenannte ids gerätegebundener Karten müssen in `begleiter.css` nachgezogen werden, und
+neue Texte des Begleiters brauchen einen `WOERTER`-Eintrag (`tools/sprache_pruefen.py` prüft auch `leiste.html` und
+`tx("…")` in `weiche.js`). Die CI (`.github/workflows/begleiter.yml`) baut bei jedem Push und veröffentlicht `main`
+über GitHub Pages (einmalig: Repository-Einstellungen → Pages → Source „GitHub Actions“).
+
+Wird ein Los erneut geöffnet (gleiche Erstellzeit und gleicher Name, z. B. nachdem zu Hause weitere Patronen
+gesetzt wurden), ersetzt das neue Archiv das alte; im Begleiter geänderte Zusatzdaten werden mit demselben
+Dreiwege-Abgleich (`zZusammenfuehren()`) übernommen. Lose lassen sich im Begleiter umbenennen und löschen (nur auf
+dem Handy); einzelne Patronen löschen oder Lose anlegen wird abgelehnt.
+
 ## Phasen
 
 1. **Rückweg auf dem Pico** – fertig: „Zusatzdaten importieren …“ mit Dreiwege-Abgleich, unbekannte Schlüssel in
    `zusatz.json` bleiben erhalten, `/sitzungen` liefert die Erstellzeit `et`.
-2. **Begleiter als Betrachter**: `.wza` in JS lesen (Aufbau im README, `src/archiv.h`), Build-Skript mit
-   fetch-Weiche, Service Worker + Manifest, Veröffentlichung über GitHub Pages aus der CI; Plattformpunkte aus der
-   Tabelle oben.
+2. **Begleiter als Betrachter** – fertig: `.wza`-Leser, fetch-Weiche, Build-Skript, Service Worker + Manifest,
+   GitHub Pages aus der CI, Export der Zusatzdaten-Datei (Teilen-Menü, sonst Download), Installationshinweis fürs
+   iPhone, Anfrage nach dauerhaftem Speicher.
 3. **Schießstand-Ansicht**: kompakte Handy-Ansicht (aktuelle Patrone, Klasse, kleine Kurve, v0-Eingabe,
-   Flieger-Schalter, Bemerkung, weiter/zurück), Schießstanddaten (`stand`), Chronograph-CSV-Import (vorhandenes
-   `chronoLesen()`), Export der Zusatzdaten-Datei.
+   Flieger-Schalter, Bemerkung, weiter/zurück), Schießstanddaten (`stand`); Chronograph-CSV-Import und Eingaben je
+   Patrone gehen schon über die Details und Dialoge der Pressseite.
 
 Test: Android auf dem eigenen Handy; die iPhone-Punkte (Dateiauswahl, Teilen-Export, Speicher) einmal auf einem
 beliebigen iPhone.
