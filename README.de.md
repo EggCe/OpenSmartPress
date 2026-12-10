@@ -180,7 +180,7 @@ Um die Firmware nur aufzuspielen oder zu aktualisieren, braucht man keine Arduin
 [Firmware aufspielen (UF2)](#firmware-aufspielen-uf2). Die folgenden Schritte übersetzen sie selbst (Entwicklung).
 
 1. **Arduino IDE** installieren und den Core **„Raspberry Pi Pico/RP2040/RP2350“ von Earle Philhower**
-   über den Boardverwalter hinzufügen (entwickelt mit Version 6.3.2). Weitere Bibliotheken sind nicht nötig.
+   über den Boardverwalter hinzufügen (entwickelt mit Version 6.4.0). Weitere Bibliotheken sind nicht nötig.
 2. Repository klonen. Der Ordner muss `Waegezelle_Test` heißen, damit die Arduino IDE
    den Sketch öffnet.
    ```

@@ -5,7 +5,7 @@
  * und mit freiem Weg benutzen (Motor am besten von der Spindel abgekuppelt).
  * Stopp: 'x' (bzw. jede Eingabe während der Fahrt), STOPP-Taster an GP7, Alarm (ALM) mit 'alm 1|2'.
  *
- * Board wie das Hauptprogramm ("Raspberry Pi Pico 2W", ARM, Core 6.3.2), eigener Sketch-Ordner.
+ * Board wie das Hauptprogramm ("Raspberry Pi Pico 2W", ARM, Core 6.4.0), eigener Sketch-Ordner.
  * Bedienung: Serieller Monitor oder Eingabezeile des seriellen Plotters (Arduino IDE 2),
  * Zeilenende "Neue Zeile". Der Plotter zeigt Soll (Schritte), Enc (Encoder-Zählschritte),
  * Fehler (Encoder) und ALM (Pegel GP5).

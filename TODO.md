@@ -47,16 +47,13 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 - [ ] Langsamer Client (Handy am Rand des WLAN) lädt die Pressseite während einer Pressung: nichts geht verloren
 - [ ] Pressung mit vollen 1984 Punkten (z. B. 45 mm Pressweg) speichern: Speichern dauert < 1 s (Kern 1 angehalten,
       Watchdog 1 s), Kurve, CSV- und JSON-Export vollständig
-- [ ] Freier Heap (`i`) nach längerem Betrieb mit WLAN noch deutlich über 0 (statischer RAM jetzt ca. 402 KB)
-
-Vorher am alten Pico W: Sitzungen als CSV/JSON exportieren, Einstellungen (`i`, `mp`) notieren — sie wandern nicht mit.
+- [ ] Freier Heap (`i`) nach längerem Betrieb mit WLAN noch deutlich über 0 (statischer RAM jetzt ca. 406 KB)
 
 ## Firmware als UF2 über GitHub-Releases
 
 Übergang bis zum Update über die Weboberfläche: Tag `v*` → CI baut, Release mit `.uf2` (README „Firmware aufspielen
-(UF2)“).
+(UF2)“). Erstes Release `v0.9.0-rc1` ist veröffentlicht.
 
-- [ ] Erstes Release taggen (z. B. `v0.9.0-rc1`) und prüfen, dass der Job `release` die Dateien anhängt
 - [ ] An der Hardware prüfen: UF2 aus dem Release per BOOTSEL aufspielen; Lose, Einstellungen und `/wlan.bin`
       bleiben erhalten; Version in Einstellungen › Firmware, `i` und `#CFG`
 - [ ] Motorausgänge (PUL/DIR/ENA) im BOOTSEL-Modus und beim Neustart: kein Schritt, ENA aus? Danach den Hinweis
@@ -77,12 +74,10 @@ HB808C laufen nicht über die Platine. Details in `pcb/README.md` („Nächste V
 Plan vom 2026-12-06. Der Core bringt alles mit: OTA-Bootloader (12 KB, auch RP2350 ARM; Abbild als Datei im
 LittleFS, beim Neustart kopiert, stromausfallsicher), gzip-Abbilder, Signaturprüfung (`public.key`/`private.key`).
 Der Browser lädt von GitHub und reicht die Datei an den Pico weiter (kein TLS auf dem Pico; `raw.githubusercontent.com`
-sendet `Access-Control-Allow-Origin: *`). Repo `EggCe/OpenSmartPress` ist öffentlich, noch ohne Releases.
+sendet `Access-Control-Allow-Origin: *`). Erstes Release: `v0.9.0-rc1` (UF2 über CI).
 
 - [ ] Entscheiden: Schlüsselpaar erzeugen, Private Key als GitHub-Secret (Verlust = nur noch USB-Flash möglich);
       Update für alle Bediener (mit Rückfrage) oder nur im Entwicklermodus; eigener Branch von `main`
-- [ ] Core-Version angleichen (CI und CLAUDE.md: 6.3.2, auf dem Entwicklungsrechner 6.4.0)
-- [x] `FW_VERSION` (aus dem Git-Tag, lokal `dev-<Datum>`) statt `__DATE__` in `/presse/status`, MCP `geraet_status`, `#CFG`
 - [ ] CI-Job bei Tag `v*`: bauen, gzip, signieren, GitHub-Release mit `waegezelle-<version>.bin.gz.signed`,
       `firmware/latest.json` (Version, Größe, SHA-256, Änderungstext, Mindestversion). Vorher im Updater-Code
       prüfen, ob die Signatur über die gepackte Datei geprüft wird (erst packen, dann signieren)

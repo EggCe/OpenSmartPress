@@ -181,7 +181,7 @@ To only install or update the firmware you don't need the Arduino IDE: see
 [Flashing the firmware (UF2)](#flashing-the-firmware-uf2). The steps below build it yourself (development).
 
 1. Install the **Arduino IDE** and add the core **"Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower**
-   via the boards manager (developed with version 6.3.2). No other libraries are needed.
+   via the boards manager (developed with version 6.4.0). No other libraries are needed.
 2. Clone the repository. The folder must be named `Waegezelle_Test` so that the
    Arduino IDE opens the sketch.
    ```

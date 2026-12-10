@@ -44,7 +44,7 @@ translation (see "Bilingual docs and UI" above).
 - Arduino sketch; the folder must be named `Waegezelle_Test`. All code except `setup/loop/setup1/loop1` lives in `src/`,
   which Arduino compiles recursively. The `.ino` includes headers as `"src/..."`; files inside `src/` include each other
   with relative paths (`"../adc.h"` from `src/web/`).
-- Core: "Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower **6.3.2**, board "Raspberry Pi Pico 2W", CPU
+- Core: "Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower **6.4.0**, board "Raspberry Pi Pico 2W", CPU
   Architecture **"ARM"**, Flash Size **"4MB (Sketch: 2MB, FS: 2MB)"** (LittleFS holds the sessions; the EEPROM sector
   is the same in every partition option). No extra libraries.
 - `wlan_zugang.h` (git-ignored, sketch root) is optional (`__has_include`): development defaults used while no
@@ -161,7 +161,7 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.st
   (firmware reasons are mapped for display in `DE_TEXT`). Colour scheme: `wz_thema` = "" (system) / "hell" / "dunkel",
   tokens in `webstil.h` (light values exist twice: `[data-thema="hell"]` and the `prefers-color-scheme` block; canvas
   code reads `--akzent`, `--ar`, `--wr`, `--fr`, `--hell` etc., keep those names). Charts in a hidden view are skipped
-  (`sichtbar()`). The previous UI is kept in `backup/web-v1/` (not compiled).
+  (`sichtbar()`).
 - **First start-up and developer mode:** `Einstellungen::einrichtung` (former reserve byte) holds `EINR_ANTRIEB_GEPRUEFT`
   (direction and steps/mm confirmed, `einr antrieb ok`; without it `mot kal` and `presseBereit()` refuse unless
   simulating; `mp spmm/dir/inv` with a new value clears it) and `EINR_FERTIG` (`einr fertig`); both go out as `einr`

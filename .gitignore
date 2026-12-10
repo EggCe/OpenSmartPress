@@ -18,6 +18,7 @@ build/
 
 # KiCad-Sperrdateien und -Sicherungen
 *.lck
+*.kicad_prl
 *-backups/
 fp-info-cache
 

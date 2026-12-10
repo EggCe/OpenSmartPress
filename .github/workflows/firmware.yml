@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FQBN: rp2040:rp2040:rpipico2w:arch=arm,flash=4194304_2097152
-      CORE_VERSION: 6.3.2
+      CORE_VERSION: 6.4.0
       RAM_MAX: 410000
     steps:
       - uses: actions/checkout@v4
