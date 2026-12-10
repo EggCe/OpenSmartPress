@@ -5,7 +5,7 @@ begleiter_bauen.py - baut den Begleiter (Smartphone-Web-App) aus der Pressseite 
 Nimmt die Raw-String-Literale aus src/web/seiten/presse.h (Seite), webstil.h (stil.css) und sprache.h
 (sprache.js) und schreibt mit den Dateien aus begleiter/ eine statische Web-App nach begleiter/dist/:
   index.html    Pressseite mit relativen Pfaden, weiche.js vor allen anderen Skripten, Leiste (leiste.html)
-                hinter <main id="oben">, Manifest und Symbole
+                hinter <main id="oben">, Manifest und Symbole, <body class="begleiter"> (Ansicht Schießstand)
   stil.css, sprache.js, weiche.js, begleiter.css, manifest.webmanifest, icon.svg, icon-192.png, icon-512.png
   sw.js         Service Worker mit VERSION = Prüfsumme aller Dateien (neuer Cache bei jeder Änderung)
 Die CI veröffentlicht begleiter/dist/ über GitHub Pages (.github/workflows/begleiter.yml).
@@ -58,6 +58,7 @@ def main():
                      '<script src="weiche.js"></script><script src="sprache.js"></script>')
     leiste = (QUELLE / "leiste.html").read_text(encoding="utf-8")
     seite = ersetzen(seite, '<main id="oben">', '<main id="oben">\n' + leiste)
+    seite = ersetzen(seite, "</style></head><body>", '</style></head><body class="begleiter">')
 
     dateien = {
         "index.html": seite.encode("utf-8"),

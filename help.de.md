@@ -691,8 +691,13 @@ wählt, ob die Datei oder der Pico gewinnt.
 **Begleiter auf dem Smartphone (Schießstand):** `https://eggce.github.io/OpenSmartPress/` auf dem Handy öffnen
 (Android: „App installieren“; iPhone: Teilen → „Zum Home-Bildschirm“) – danach läuft er ohne Netz. Zu Hause auf
 dem Handy in der Los-Liste „Archiv“ antippen und das `.wza` im Begleiter mit **Los öffnen …** laden. Am
-Schießstand funktionieren Kurven, Sortierung und Statistik wie auf dem Pico; v0, Flieger, Bemerkung und der
-Chronograph-Import gehen wie gewohnt in die Details der Patrone. Wieder zu Hause: **Zusatzdaten exportieren**
+Schießstand öffnet der Begleiter die Ansicht **Schießstand**: eine Patrone nach der anderen mit Klasse und Kurve;
+v0 eintippen und Enter speichert und springt zur nächsten Patrone, **Flieger** markiert einen Schuss abseits der
+Gruppe, dazu eine Bemerkung. Die Reihenfolge folgt Patronen-Nr., Hülsen-Nr. oder Klasse (A zuerst), wahlweise nur
+Patronen ohne v0. Darunter: Geschwindigkeit je Klasse (lohnt das Sortieren?), Standdaten (Datum, Ort, Waffe,
+Entfernung, Temperatur, Luftdruck, Wind) und Gruppen (Patronen z. B. `1-5`, Streukreis in mm → MOA, v0-Streuung und
+Klassen der Gruppe). Der Chronograph-Import geht dort ebenfalls; Kurven, Sortierung und Statistik funktionieren wie
+auf dem Pico. Wieder zu Hause: **Zusatzdaten exportieren**
 (Teilen-Menü oder Download), dann auf der Pressseite **Zusatzdaten importieren …**. Wird dasselbe Los später erneut
 geöffnet (z. B. mit weiteren Patronen), bleiben die Eingaben aus dem Begleiter erhalten. Einzelheiten:
 `begleiter/README.de.md`.

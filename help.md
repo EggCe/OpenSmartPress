@@ -693,8 +693,12 @@ was changed differently on both sides, the dialog lists it and you choose whethe
 **Companion on the smartphone (range):** open `https://eggce.github.io/OpenSmartPress/` on the phone (Android:
 "Install app"; iPhone: Share → "Add to Home Screen") – after that it works without network. At home, tap
 "Archive" in the batch list on the phone and load the `.wza` with **Open batch …** in the companion. At the range
-the curves, sorting and statistics work as on the Pico; MV, flyer, remark and the chronograph import go into the
-cartridge details as usual. Back home: **Export additional data** (share menu or download), then on the press page
+the companion opens in the **Range** view: one cartridge at a time with its class and curve; type the MV and press
+Enter to save it and jump to the next cartridge, tap **Flyer** for a shot away from the group, add a remark. The
+order can follow cartridge number, case number or class (A first), optionally only cartridges without MV. Below:
+velocity per class (does sorting pay off?), range data (date, place, rifle, distance, temperature, air pressure,
+wind) and groups (cartridges e.g. `1-5`, group size in mm → MOA, MV spread and classes of the group). The chronograph
+import works there too; curves, sorting and statistics work as on the Pico. Back home: **Export additional data** (share menu or download), then on the press page
 **Import additional data …**. Opening the same batch again later (e.g. with more cartridges) keeps the entries
 made in the companion. Details: `begleiter/README.md`.
 

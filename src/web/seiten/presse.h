@@ -6,6 +6,8 @@
  *   Setzen        - Setzkurve, Ergebnis der letzten Patrone, Bereitschaft (Tara, Hub, Los), START/STOPP,
  *                   Ladedaten kurz, Patronen-Tabelle und Details der Auswahl
  *   Auswertung    - Sortierung, Verteilung, v0-Korrelation, Serien, Trend, Statistik, Ladedaten, Vergleich, Lose
+ *   Schießstand   - nur im Begleiter (body.begleiter, begleiter/README.md): Patrone für Patrone v0, Flieger,
+ *                   Bemerkung, Geschwindigkeit je Klasse, Standdaten und Gruppen (Zusatzdaten "stand")
  *   Einstellungen - Einrichtung (/einrichtung), Setzablauf (mp …), Auswertung, Darstellung, WLAN, Entwicklermodus;
  *                   nur im Entwicklermodus (localStorage "wz_entwickler", Klasse .nurEntw): Simulation,
  *                   Waage & Antrieb (/geraet), Protokoll mit Befehlszeile
@@ -150,6 +152,22 @@ td.unters{color:var(--warn)}
 .achsgitter input,.achsgitter select{width:100%;min-width:0}
 .achsgitter input:disabled{opacity:.45}
 #achsOeffnen.angepasst{border-color:var(--akzent2);color:var(--akzent)}
+/* Schießstand: nur im Begleiter (body.begleiter), für das Handy */
+body:not(.begleiter) .nurBegl{display:none!important}
+.stgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.stgrid{grid-template-columns:minmax(0,1fr)}}
+.stgrid .karte{margin-top:0}
+.stnr{font-size:22px;font-weight:700;color:var(--text)}
+#stKurve{width:100%;height:170px;display:block;margin-top:12px}
+.stfelder{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;align-items:center;margin-top:14px}
+.stfelder input{width:100%;min-height:48px;font-size:18px}
+#stV{font-size:28px;font-weight:700;text-align:right}
+.stflieger{width:100%;min-height:48px;margin-top:10px}
+.stflieger[aria-pressed="true"]{background:var(--klC);color:var(--klCText);border-color:var(--klCRand)}
+.stnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.stnav button{min-height:56px;font-size:18px}
+#stGrTab input{width:100%;min-width:60px}
+#stGrTab td{vertical-align:middle}
 /* Einstellungen; Entwicklermodus: .nurEntw nur mit body.entw */
 body:not(.entw) .nurEntw{display:none!important}
 .pgruppen{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 28px}
@@ -170,6 +188,7 @@ body:not(.entw) .nurEntw{display:none!important}
   <a class="marke" href="#setzen"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" fill="#283A44"/><path d="M11 22V12l3-5 3 5v10z" stroke="#9CC3A4" stroke-width="1.8" stroke-linejoin="round" fill="none"/><path d="M11 16h6" stroke="#E0894A" stroke-width="1.8"/></svg>
     <span>Wägezelle<small>OpenSmartPress</small></span></a>
   <nav class="haupt" aria-label="Hauptnavigation">
+    <a class="nurBegl" href="#stand" data-seite="stand">Schießstand</a>
     <a href="#setzen" data-seite="setzen">Setzen</a>
     <a href="#auswertung" data-seite="auswertung">Auswertung</a>
     <a href="#einstellungen" data-seite="einstellungen">Einstellungen</a>
@@ -343,6 +362,54 @@ body:not(.entw) .nurEntw{display:none!important}
   </div>
   <div class="sub">Speicher voll? Ein Los mit „Archiv“ verlustfrei auf dem PC sichern, dann löschen – später per Import zurückholen.</div>
   <div class="scroll"><table id="liste"></table></div>
+</div>
+</section>
+
+<!-- ======================= Schießstand (nur im Begleiter) ======================= -->
+<section class="seite nurBegl" id="seiteStand" data-seite="stand">
+<div class="stgrid">
+  <div class="karte" id="stPatrone">
+    <div class="urteil"><div class="kl" id="stKl">–</div>
+      <div class="ut"><div class="etikett" id="stPos">–</div><div class="stnr" id="stNr">–</div><div id="stWert"></div></div></div>
+    <canvas id="stKurve"></canvas>
+    <div class="stfelder">
+      <label for="stV" id="stVl">v0</label><input id="stV" data-f="v" inputmode="decimal" autocomplete="off" enterkeyhint="next">
+      <label for="stB">Bemerkung</label><input id="stB" data-f="b" maxlength="60" autocomplete="off">
+    </div>
+    <button class="stflieger" id="stF" aria-pressed="false" title="Schuss lag im Ziel abseits der Gruppe">Flieger</button>
+    <div class="stnav"><button id="stZurueck">◀ Zurück</button><button class="primaer" id="stWeiter">Weiter ▶</button></div>
+    <div class="leiste" style="margin-top:12px">
+      <label>Reihenfolge <select id="stOrdnung"><option value="nr">Patronen-Nr.</option><option value="h">Hülsen-Nr.</option>
+        <option value="kl">Klasse (A zuerst)</option></select></label>
+      <label><input type="checkbox" id="stOffen"> nur ohne v0</label>
+    </div>
+  </div>
+  <div>
+    <div class="karte" id="stSerie">
+      <div class="plotkopf"><div class="titel">Geschwindigkeit</div><div class="sub zstand"></div></div>
+      <div class="scroll" id="stZahlen"></div>
+      <div class="knoepfe"><button id="stChrono" title="CSV-Datei eines Chronographen einlesen und die Schüsse den Patronen zuordnen">Chronograph importieren …</button></div>
+    </div>
+    <div class="karte" id="stDaten">
+      <div class="titel">Schießstand</div>
+      <div class="ladgitter">
+        <label class="ladf">Datum<input type="date" data-s="datum"></label>
+        <label class="ladf">Ort<input type="text" data-s="ort" maxlength="40"></label>
+        <label class="ladf">Waffe<input type="text" data-s="waffe" maxlength="40"></label>
+        <label class="ladf">Entfernung [m]<input type="number" data-s="dist" min="0" step="1" inputmode="decimal"></label>
+        <label class="ladf">Temperatur [°C]<input type="number" data-s="temp" step="0.5" inputmode="decimal"></label>
+        <label class="ladf">Luftdruck [hPa]<input type="number" data-s="druck" step="1" inputmode="decimal"></label>
+        <label class="ladf">Wind<input type="text" data-s="wind" maxlength="30" placeholder="z. B. 3 m/s von 9 Uhr"></label>
+        <label class="ladf">Notiz<input type="text" data-s="notiz" maxlength="120"></label>
+      </div>
+    </div>
+    <div class="karte" id="stGruppen">
+      <div class="titel">Gruppen</div>
+      <div class="sub">Patronen je Gruppe als Liste, z. B. 1-5 oder 6,7,9. Streukreis = größter Abstand zweier Treffer (Mitte zu Mitte).</div>
+      <div class="scroll"><table id="stGrTab"></table></div>
+      <div class="knoepfe"><button id="stGrNeu">Gruppe hinzufügen</button></div>
+    </div>
+  </div>
 </div>
 </section>
 
@@ -1346,7 +1413,7 @@ let aktTimer=null;
 function spaeterAktualisieren(){clearTimeout(aktTimer);aktTimer=setTimeout(anzeigenAktualisieren,150);}
 function anzeigenAktualisieren(){
   clearTimeout(aktTimer);sortBerechnen();
-  for(const f of [tabelle,statistik,details,sortZeigen,urteilZeigen,serienZeigen,korrZeigen,vergleichZeigen,ladKurzZeigen])
+  for(const f of [tabelle,statistik,details,sortZeigen,urteilZeigen,serienZeigen,korrZeigen,vergleichZeigen,ladKurzZeigen,standZeigen])
     try{f();}catch(e){console.error(e);}                    // ein Fehler in einem Teil darf die anderen nicht blockieren
   neuZeichnen=true;
 }
@@ -1494,7 +1561,8 @@ function tabelle(){
     tr.onclick=()=>waehlen(nr);
   });
 }
-function waehlen(nr){auswahl=nr;detailsSpaeter=false;if($("details").contains(document.activeElement))document.activeElement.blur();details();tabelle();neuZeichnen=true;}
+function waehlen(nr){auswahl=nr;detailsSpaeter=false;if($("details").contains(document.activeElement))document.activeElement.blur();details();tabelle();
+  try{standZeigen();}catch(e){console.error(e);}neuZeichnen=true;}
 let detailsSpaeter=false;                                    // neu aufbauen, sobald kein Eingabefeld der Details mehr den Fokus hat
 $("details").addEventListener("focusout",()=>setTimeout(()=>{
   if(detailsSpaeter&&!$("details").contains(document.activeElement)){detailsSpaeter=false;details();}},0));
@@ -1803,17 +1871,20 @@ $("entw").onchange=e=>entwSetzen(e.target.checked);
 entwSetzen(entwickler());
 
 // ---------- Ansichten Setzen / Auswertung / Einstellungen (Hash; Sprungziele in einer Ansicht öffnen diese) ----------
-const SEITEN=["setzen","auswertung","einstellungen"];
+const SEITEN=["stand","setzen","auswertung","einstellungen"];
+const START=document.body.classList.contains("begleiter")?"stand":"setzen";   // Startansicht: im Begleiter der Schießstand
 function seiteZeigen(name){
+  if(name==="stand"&&START!=="stand")name="setzen";           // Schießstand gibt es nur im Begleiter
   document.querySelectorAll("section.seite").forEach(s=>s.classList.toggle("aktiv",s.dataset.seite===name));
   document.querySelectorAll("nav.haupt a").forEach(a=>a.classList.toggle("aktiv",a.dataset.seite===name));
   neuZeichnen=true;
+  if(name==="stand")setTimeout(()=>{try{standZeigen();}catch(e){console.error(e);}},0);
 }
 function hashAnwenden(){
   const h=decodeURIComponent(location.hash.slice(1));
-  if(!h||SEITEN.includes(h)){seiteZeigen(h||"setzen");if(h)window.scrollTo(0,0);return;}
+  if(!h||SEITEN.includes(h)){seiteZeigen(h||START);if(h)window.scrollTo(0,0);return;}
   const el=document.getElementById(h),s=el&&el.closest("section.seite");
-  seiteZeigen(s?s.dataset.seite:"setzen");
+  seiteZeigen(s?s.dataset.seite:START);
   if(el)setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"start"}),0);
 }
 window.addEventListener("hashchange",hashAnwenden);
@@ -2085,6 +2156,178 @@ $("chOk").onclick=()=>{
   meldung(T("{0} Geschwindigkeiten übernommen.",n),"");
 };
 
+// ---------- Schießstand (nur im Begleiter): Patrone für Patrone v0, Flieger, Bemerkung; Standdaten, Gruppen ----------
+// Zusatzdaten "stand": {datum, ort, waffe, dist [m], temp [°C], druck [hPa], wind, notiz,
+//                       gruppen: [{n: Patronen-Nummern "1-5,7", g: Streukreis [mm], b: Bemerkung}]}
+// Die aktuelle Patrone ist die Auswahl der Seite (auswahl); Eingaben gehen über patroneSetzen() wie in den Details.
+var stLos=-1;                                                 // Los, für das die erste Patrone schon gewählt wurde
+function stFelder(){return [["datum",T("Datum")],["ort",T("Ort")],["waffe",T("Waffe")],["dist",T("Entfernung [m]")],
+  ["temp",T("Temperatur [°C]")],["druck",T("Luftdruck [hPa]")],["wind",T("Wind")],["notiz",T("Notiz")]];}
+// Funktionen statt const: seiteZeigen() kann sie beim Start aufrufen, bevor dieser Teil des Skripts gelaufen ist
+var ST_ZAHL=new Set(["dist","temp","druck"]);
+function stD(){return Z.stand&&typeof Z.stand==="object"&&!Array.isArray(Z.stand)?Z.stand:{};}
+function stAktiv(){return $("seiteStand").classList.contains("aktiv");}
+function vAnzeige(v){return Z.ve==="fps"?v*FPS_PRO_MS:v;}
+function stFolge(){
+  const o=$("stOrdnung").value,KO={A:0,B:1,C:2},ko=p=>{const k=klasse(p);return k in KO?KO[k]:3;};
+  let l=[...pressen.values()].filter(p=>p.k.status===0);
+  if($("stOffen").checked)l=l.filter(p=>!endlich(zp(p.k.nr).v)||p.k.nr===auswahl);
+  return l.sort((a,b)=>{
+    if(o==="h"){const x=zp(a.k.nr).h||"",y=zp(b.k.nr).h||"";
+      if(x!==y)return !x?1:!y?-1:x.localeCompare(y,undefined,{numeric:true});}
+    else if(o==="kl"&&ko(a)!==ko(b))return ko(a)-ko(b);
+    return a.k.nr-b.k.nr;});
+}
+function stAktuell(){const p=pressen.get(auswahl);return p&&p.k.status===0?p:null;}
+function stGehe(schritt){
+  const l=stFolge();if(!l.length)return;
+  const i=l.findIndex(p=>p.k.nr===auswahl),j=i<0?0:i+schritt;
+  if(j<0||j>=l.length){meldung(j<0?T("Das ist die erste Patrone."):T("Das ist die letzte Patrone."),"");return;}
+  waehlen(l[j].k.nr);
+}
+function standZeigen(){
+  if(!document.body.classList.contains("begleiter"))return;
+  const l=stFolge();
+  if(stLos!==sitId&&l.length&&stAktiv()){                     // neues Los: bei der ersten Patrone ohne v0 beginnen
+    stLos=sitId;const p=l.find(q=>!endlich(zp(q.k.nr).v))||l[0];
+    if(p.k.nr!==auswahl){waehlen(p.k.nr);return;}
+  }
+  const p=stAktuell(),i=p?l.indexOf(p):-1,z=p?zp(p.k.nr):{},ae=document.activeElement;
+  $("stPos").textContent=!l.length?T("keine Patronen"):i>=0?T("Patrone {0} von {1}",i+1,l.length):T("{0} Patronen",l.length);
+  $("stNr").textContent=p?T("Nr. {0}",p.k.nr)+(z.h?" · "+T("Hülse {0}",z.h):""):"–";
+  const kl=p?klasse(p):"";
+  $("stKl").className="kl "+kl;$("stKl").textContent=kl==="C"?"✕":kl||"–";
+  let w="";
+  if(p&&SI&&SI.m){const m=SI.m,v=m[4](p);
+    if(endlich(v)){w=esc(m[1])+' <b>'+fmt(istF(m[2])?v*E.f:v,kstellen(m))+'</b> '+keinheit(m[2]);
+      if(SI.ok)w+=' ('+(v>=SI.ref?"+":"")+fmt(100*(v-SI.ref)/Math.abs(SI.ref),1)+' %)';}}
+  $("stWert").innerHTML=w;
+  $("stVl").textContent=T("v0 [{0}]",Z.ve);
+  if(ae!==$("stV"))$("stV").value=endlich(z.v)?zahlEin(vAnzeige(z.v),1):"";
+  if(ae!==$("stB"))$("stB").value=z.b||"";
+  for(const id of ["stV","stB","stF"])$(id).disabled=!p||!zSit;
+  $("stF").setAttribute("aria-pressed",z.f?"true":"false");$("stF").textContent=z.f?T("Flieger ✓"):T("Flieger");
+  $("stZurueck").disabled=i<=0;$("stWeiter").disabled=i<0||i>=l.length-1;
+  $("stChrono").disabled=!zSit;
+  stZahlenZeigen();stDatenZeigen();stGruppenZeigen();
+  if(stAktiv())stKurveZeichnen(p);
+}
+// Geschwindigkeit je Klasse: lohnt sich das Sortieren? (n, Mittel, SD, ES in der Anzeigeeinheit)
+function stZahlenZeigen(){
+  const gueltig=[...pressen.values()].filter(q=>q.k.status===0);
+  const zeile=(name,l)=>{const s=kurzStat(l.map(q=>zp(q.k.nr).v).filter(endlich).map(vAnzeige));
+    return s?'<tr><td>'+name+'</td><td>'+s.n+'</td><td><b>'+fmt(s.mw,1)+'</b></td><td>'+fmt(s.s,1)+'</td><td>'+fmt(s.es,1)+'</td></tr>':'';};
+  let h=zeile(T("alle"),gueltig);
+  for(const k of ["A","B","C"])h+=zeile(klChip(k),gueltig.filter(q=>klasse(q)===k));
+  const fl=gueltig.filter(q=>zp(q.k.nr).f).length,offen=gueltig.filter(q=>!endlich(zp(q.k.nr).v)).length;
+  $("stZahlen").innerHTML=(h?'<table><thead><tr><th>'+T("Klasse")+'</th><th>n</th><th>'+T("Mittel")+' '+Z.ve+'</th><th>SD</th><th>ES</th></tr></thead><tbody>'+h+'</tbody></table>':
+    '<div class="sub">'+T("Noch keine Geschwindigkeiten eingetragen.")+'</div>')+
+    '<div class="sub">'+T("{0} ohne v0",offen)+(fl?' · '+T("{0} Flieger",fl):'')+'</div>';
+}
+function stSetzen(st){
+  if(!zSit){meldung(T("Kein Los aktiv."),"warn");return;}
+  if(Object.keys(st).length)Z.stand=st;else delete Z.stand;
+  zSpeichern();standZeigen();
+}
+function stDatenZeigen(){
+  const d=stD();
+  $("stDaten").querySelectorAll("[data-s]").forEach(el=>{
+    if(document.activeElement!==el){const v=d[el.dataset.s];el.value=v===undefined||v===null?"":ST_ZAHL.has(el.dataset.s)?zahlEin(v,2):v;}
+    el.disabled=!zSit;});
+}
+$("stDaten").querySelectorAll("[data-s]").forEach(el=>el.onchange=()=>{
+  const st=Object.assign({},stD()),k=el.dataset.s,v=ST_ZAHL.has(k)?zahl(el.value):el.value.trim();
+  if(ST_ZAHL.has(k)?isFinite(v):v)st[k]=v;else delete st[k];
+  stSetzen(st);
+});
+// Gruppen: Nummernliste "1-5, 7" -> [1,2,3,4,5,7]
+function stNummern(t){
+  const s=new Set();
+  for(const teil of String(t||"").split(/[,;\s]+/)){
+    const m=/^(\d+)(?:-(\d+))?$/.exec(teil);if(!m)continue;
+    const a=+m[1],b=m[2]?+m[2]:a;
+    for(let i=Math.min(a,b);i<=Math.max(a,b)&&s.size<1000;i++)s.add(i);
+  }
+  return [...s];
+}
+function stGruppenZeigen(){
+  const tab=$("stGrTab");if(tab.contains(document.activeElement))return;
+  const d=stD(),gr=Array.isArray(d.gruppen)?d.gruppen:[],moa=+d.dist>0?+d.dist*0.29089:0;   // 1 MOA = 0,29089 mm je m
+  $("stGrNeu").disabled=!zSit;
+  if(!gr.length){tab.innerHTML="";return;}
+  let h='<thead><tr><th>'+T("Patronen")+'</th><th>'+T("Streukreis [mm]")+'</th><th>'+T("Bemerkung")+'</th><th>'+T("Auswertung")+'</th><th></th></tr></thead><tbody>';
+  gr.forEach((g,i)=>{
+    const nrs=stNummern(g.n).filter(nr=>pressen.has(nr)),s=kurzStat(nrs.map(nr=>zp(nr).v).filter(endlich).map(vAnzeige));
+    const kl=klZaehlenVon(nrs),mm=+g.g;
+    const aus=[T("{0} Patronen",nrs.length)];
+    if(mm>0&&moa)aus.push(fmt(mm/moa,2)+" MOA");
+    if(s)aus.push("v0 "+fmt(s.mw,1)+" · SD "+fmt(s.s,1)+" · ES "+fmt(s.es,1)+" "+Z.ve);
+    if(kl)aus.push(kl);
+    h+='<tr><td><input data-i="'+i+'" data-g="n" value="'+esc(g.n||"")+'" placeholder="1-5"></td>'+
+      '<td><input data-i="'+i+'" data-g="g" inputmode="decimal" value="'+(mm>0?zahlEin(mm,1):"")+'"></td>'+
+      '<td><input data-i="'+i+'" data-g="b" maxlength="60" value="'+esc(g.b||"")+'"></td>'+
+      '<td class="sub">'+aus.join(" · ")+'</td><td><button data-i="'+i+'" data-weg="1" title="'+T("Gruppe entfernen")+'">✕</button></td></tr>';
+  });
+  tab.innerHTML=h+'</tbody>';
+  tab.querySelectorAll("input,button").forEach(el=>el.disabled=!zSit);
+}
+function klZaehlenVon(nrs){
+  const c={A:0,B:0,C:0};for(const nr of nrs){const p=pressen.get(nr),k=p?klasse(p):"";if(k)c[k]++;}
+  return ["A","B","C"].filter(k=>c[k]).map(k=>c[k]+"× "+klName(k)).join(", ");
+}
+function stGruppeAendern(f){
+  const st=Object.assign({},stD()),gr=(Array.isArray(st.gruppen)?st.gruppen:[]).map(x=>Object.assign({},x));
+  f(gr);
+  if(gr.length)st.gruppen=gr;else delete st.gruppen;
+  stSetzen(st);
+}
+$("stGrTab").addEventListener("change",e=>{
+  const el=e.target,i=+el.dataset.i,f=el.dataset.g;if(!f)return;
+  stGruppeAendern(gr=>{const o=gr[i]||{},v=f==="g"?zahl(el.value):el.value.trim();
+    if(f==="g"?isFinite(v)&&v>0:v)o[f]=f==="g"?Math.round(v*10)/10:v;else delete o[f];gr[i]=o;});
+  el.blur();
+});
+$("stGrTab").addEventListener("click",e=>{const b=e.target.closest("button[data-weg]");if(b)stGruppeAendern(gr=>gr.splice(+b.dataset.i,1));});
+$("stGrNeu").onclick=()=>stGruppeAendern(gr=>{                // nächste Gruppe schließt an die letzte an (gleiche Größe)
+  const l=gr.length?stNummern(gr[gr.length-1].n):[],n=l.length||5,a=l.length?Math.max(...l)+1:1;
+  gr.push({n:a+"-"+(a+n-1)});});
+// Kurve der aktuellen Patrone über den anderen gültigen Patronen (Weg ab Kontakt)
+function stKurveZeichnen(p){
+  const cv=$("stKurve"),ctx=cv.getContext("2d"),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const st=getComputedStyle(document.documentElement),farbe=n=>st.getPropertyValue(n).trim();
+  const l=[...pressen.values()].filter(q=>q.k.status===0&&q.x),ab=q=>q.k.kontakt?q.k.kontaktMm:0;
+  if(!l.length)return;
+  let x1=0,y1=0;
+  for(const q of l){const o=ab(q);for(let i=0;i<q.x.length;i++)if(isFinite(q.y[i])){x1=Math.max(x1,q.x[i]-o);y1=Math.max(y1,q.y[i]);}}
+  const x0=-0.2;if(!(x1>x0)||!(y1>0))return;
+  const px=x=>6+(x-x0)/(x1-x0)*(W-12),py=y=>H-6-y/y1*(H-12);
+  const linie=(q,f,b)=>{ctx.strokeStyle=f;ctx.lineWidth=b;ctx.beginPath();let an=false;const o=ab(q);
+    for(let i=0;i<q.x.length;i++){if(!isFinite(q.y[i])||q.x[i]-o<x0){an=false;continue;}
+      if(an)ctx.lineTo(px(q.x[i]-o),py(q.y[i]));else{ctx.moveTo(px(q.x[i]-o),py(q.y[i]));an=true;}}
+    ctx.stroke();};
+  ctx.globalAlpha=0.35;for(const q of l)if(q!==p)linie(q,farbe("--akzent"),1);
+  ctx.globalAlpha=1;if(p&&p.x)linie(p,farbe("--hell"),2.5);
+}
+$("stWeiter").onclick=()=>stGehe(1);
+$("stZurueck").onclick=()=>stGehe(-1);
+$("stOrdnung").value=lsLesen("wz_st_ordnung","nr");
+$("stOrdnung").onchange=()=>{lsSchreiben("wz_st_ordnung",$("stOrdnung").value);standZeigen();};
+$("stOffen").onchange=standZeigen;
+$("stV").onchange=$("stB").onchange=e=>{const p=stAktuell();if(p)patroneSetzen(p.k.nr,e.target);};
+// Enter im v0-Feld: speichern und zur nächsten Patrone, das Feld bleibt für die nächste Eingabe
+$("stV").onkeydown=e=>{
+  if(e.key!=="Enter")return;
+  e.preventDefault();
+  const p=stAktuell();if(p)patroneSetzen(p.k.nr,$("stV"));
+  $("stV").blur();stGehe(1);$("stV").focus();$("stV").select();
+};
+$("stB").onkeydown=e=>{if(e.key==="Enter")$("stB").blur();};
+$("stF").onclick=()=>{const p=stAktuell();if(p)patroneSetzen(p.k.nr,{dataset:{f:"f"},checked:!zp(p.k.nr).f});};
+$("stChrono").onclick=()=>$("chronoOeffnen").click();
+window.addEventListener("resize",()=>{if(stAktiv())stKurveZeichnen(stAktuell());});
+
 // ---------- Vergleich zweier Sitzungen ----------
 // Kennwerte der Vergleichssitzung mit deren Zusatzdaten (v0) berechnen: Z kurz austauschen
 let V={id:0,name:"",pressen:new Map(),z:null,token:0,laed:false,ges:0},vglKurven=null;
@@ -2241,6 +2484,9 @@ $("awCsv").onclick=()=>{
   if(SI.ok){const f=istF(SI.m[2])?E.f:1,d=kstellen(SI.m)+1;
     zeilen.push(csvZeile([T("Sortierung"),SI.m[1]+" ["+keinheit(SI.m[2])+"]",T("Bezug"),z(SI.ref*f,d),"A",z(SI.aLo*f,d),z(SI.aHi*f,d),"B",z(SI.bLo*f,d),z(SI.bHi*f,d)]));}
   for(const [k,l] of ladFelder())if(Z.lad[k])zeilen.push(csvZeile([l,Z.lad[k]]));
+  const sd=stD();                                             // Schießstand (Begleiter)
+  for(const [k,l] of stFelder())if(sd[k]!==undefined&&sd[k]!=="")zeilen.push(csvZeile([T("Schießstand")+": "+l,ST_ZAHL.has(k)?z(sd[k],1):sd[k]]));
+  if(Array.isArray(sd.gruppen))sd.gruppen.forEach((g,i)=>zeilen.push(csvZeile([T("Gruppe {0}",i+1),g.n||"",+g.g>0?z(+g.g,1)+" mm":"",g.b||""])));
   zeilen.push(csvZeile([T("Nachgiebigkeit abgezogen"),ngAktiv()?T("ja")+" ("+(NG.quelle||new Date(NG.zeit).toLocaleString(LOC()))+", "+
     T("{0} mm bei {1}",z(ngD(NGT.fmax),3),fk(NGT.fmax))+")":T("nein")]));
   zeilen.push("");

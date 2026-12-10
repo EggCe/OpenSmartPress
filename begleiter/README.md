@@ -2,8 +2,8 @@
 
 *Deutsch: [README.de.md](README.de.md)*
 
-**Status: phases 1 and 2 done – the companion opens batches offline and exports the additional data. Phase 3 (range
-view for the phone) is open. Not yet tried on a real phone.**
+**Status: phases 1–3 done – the companion opens batches offline, has a range view for the phone and exports the
+additional data. Not yet tried on a real phone.**
 
 Address (after the first deployment from `main`): `https://eggce.github.io/OpenSmartPress/`
 
@@ -69,8 +69,10 @@ Name: `los_NNNN_zusatz.json`. UTF-8 JSON:
   changed through an archive import; with several matches the name decides); with `erstellt = 0` (Pico had no
   clock) number + name must match. `n` (presses) is informative.
 - `basis` / `zusatz`: the format of `zusatz.json` (load data `lad`, sorting `sort`, next case `nh`, MV unit `ve`,
-  per press number `p` = `{h, v, c, f, b}`, see the README). Additional keys (e.g. `stand` for range data:
-  date, place, temperature, distance, groups) are allowed; the press page keeps unknown keys.
+  per press number `p` = `{h, v, c, f, b}`, see the README) plus the range data of the companion:
+  `stand` = `{datum, ort, waffe, dist [m], temp [°C], druck [hPa], wind, notiz, gruppen: [{n, g, b}]}` (group: cartridge
+  numbers as text "1-5,7", group size [mm] centre to centre, remark). Further keys are allowed; the press page keeps
+  unknown keys.
 - **Merge** (`zZusammenfuehren()` in `presse.h`), per leaf field (objects are descended, arrays and values are
   leaves): changed only in the file → taken; changed only on the Pico or not at all → Pico value stays;
   changed differently on both sides → conflict, the dialog lists them and asks whether the file or the Pico wins.
@@ -112,8 +114,10 @@ batches is refused.
 2. **Companion as viewer** – done: `.wza` reader, fetch shim, build script, service worker + manifest, GitHub Pages
    from CI, export of the additional data file (share menu, else download), install hint for iPhone, persistent
    storage request.
-3. **Range view**: compact phone view (current round, class, short curve, MV entry, flyer toggle, remark,
-   next/back), range data (`stand`); chronograph CSV import and per-round entries already work through the press
-   page's details and dialogs.
+3. **Range view** – done: view "Schießstand" (companion only, start view): current cartridge with class, sorting
+   value and its curve over the others, MV entry (Enter = save and next), flyer button, remark, back/next, order by
+   cartridge number, case number or class, "only without MV"; velocity per class (n, mean, SD, ES); range data and
+   groups (cartridges, group size, MOA from the distance, MV and classes of the group); chronograph import. The range
+   data also goes into the analysis CSV.
 
 Testing: Android on the own phone; the iPhone items (file picker, share export, storage) once on any iPhone.

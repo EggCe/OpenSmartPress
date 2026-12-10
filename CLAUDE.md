@@ -146,7 +146,7 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.st
   i+1 and numbers are never reused (new nr = entries + 1). Page, export and session counts skip tombstones.
   `zusatz.json` (≤ `SITZUNG_ZUSATZ_MAX` 16 KB, `GET/POST /sitzung/zusatz`, `sitzungZusatzSchreiben()` atomic via
   `zusatz.neu`) is owned by the press page: load data, sorting limits, next case number, per press nr
-  `{h case, v MV [m/s], c CBTO, f flyer, b remark}`. The Pico only checks the `{ }` frame and embeds it as
+  `{h case, v MV [m/s], c CBTO, f flyer, b remark}`, range data `stand` (companion). The Pico only checks the `{ }` frame and embeds it as
   `sitzung.zusatz` in the JSON export; the body arrives as arg `plain` and sits in the heap twice, hence the cap.
 - **Batch archive** (`.wza`, `src/archiv.h`): `GET /sitzung/archiv?id=` streams every file of `/s/<id>/` unchanged
   (header + name/size/content/CRC-32 per file), `POST /sitzung/import` takes it as a raw body (`webImportDaten()`, the
@@ -160,7 +160,7 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.st
 - **Flash writes pause core 1** (ADC ISR, step counting). All writes go through `sitzungen.cpp`, which refuses while
   `antrieb::beschaeftigt()`, and call `watchdogWarten()` + `messTimeoutNeustart()` afterwards.
 - Web UI layout: `/` (also `/presse`) is the main page `presse.h` with three hash views (`#setzen`, `#auswertung`,
-  `#einstellungen`; `hashAnwenden()` opens the view containing any other anchor), `/einrichtung` is `einrichtung.h`
+  `#einstellungen`; plus `#stand` = range view, only with `body.begleiter` in the companion, class `nurBegl`; `hashAnwenden()` opens the view containing any other anchor), `/einrichtung` is `einrichtung.h`
   (setup assistant, see below), `/geraet` is `webui.h` (scale & drive, developer mode only), `/wlan` is
   `wlan_seite.h`. The UI uses
   reloading terms (press = Patrone, session = Los, tool = Matrize, plateau force = Halsdruck, insertion peak =

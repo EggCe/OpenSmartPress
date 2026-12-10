@@ -2,8 +2,8 @@
 
 *English: [README.md](README.md)*
 
-**Stand: Phasen 1 und 2 fertig – der Begleiter öffnet Lose offline und exportiert die Zusatzdaten. Phase 3
-(Schießstand-Ansicht fürs Handy) ist offen. Noch nicht auf einem echten Handy ausprobiert.**
+**Stand: Phasen 1–3 fertig – der Begleiter öffnet Lose offline, hat eine Schießstand-Ansicht fürs Handy und
+exportiert die Zusatzdaten. Noch nicht auf einem echten Handy ausprobiert.**
 
 Adresse (nach der ersten Veröffentlichung aus `main`): `https://eggce.github.io/OpenSmartPress/`
 
@@ -73,9 +73,10 @@ Name: `los_NNNN_zusatz.json`. UTF-8-JSON:
   durch einen Archiv-Import geändert haben; bei mehreren Treffern entscheidet der Name); bei `erstellt = 0` (Pico
   hatte keine Uhrzeit) müssen Nummer und Name passen. `n` (Pressungen) ist nur zur Information.
 - `basis` / `zusatz`: Format von `zusatz.json` (Ladedaten `lad`, Sortierung `sort`, nächste Hülse `nh`,
-  v0-Einheit `ve`, je Pressungsnummer `p` = `{h, v, c, f, b}`, siehe README). Weitere Schlüssel (z. B. `stand` für
-  Schießstanddaten: Datum, Ort, Temperatur, Entfernung, Gruppen) sind erlaubt; die Pressseite erhält unbekannte
-  Schlüssel.
+  v0-Einheit `ve`, je Pressungsnummer `p` = `{h, v, c, f, b}`, siehe README) und die Schießstanddaten des
+  Begleiters: `stand` = `{datum, ort, waffe, dist [m], temp [°C], druck [hPa], wind, notiz, gruppen: [{n, g, b}]}`
+  (Gruppe: Patronennummern als Text „1-5,7“, Streukreis [mm] Mitte zu Mitte, Bemerkung). Weitere Schlüssel sind
+  erlaubt; die Pressseite erhält unbekannte Schlüssel.
 - **Abgleich** (`zZusammenfuehren()` in `presse.h`), je Blattfeld (in Objekte wird hineingegangen, Arrays und Werte
   sind Blätter): nur in der Datei geändert → übernommen; nur auf dem Pico oder gar nicht geändert → Pico-Wert
   bleibt; auf beiden Seiten verschieden geändert → Konflikt, der Dialog listet sie auf und fragt, ob Datei oder Pico
@@ -117,9 +118,11 @@ dem Handy); einzelne Patronen löschen oder Lose anlegen wird abgelehnt.
 2. **Begleiter als Betrachter** – fertig: `.wza`-Leser, fetch-Weiche, Build-Skript, Service Worker + Manifest,
    GitHub Pages aus der CI, Export der Zusatzdaten-Datei (Teilen-Menü, sonst Download), Installationshinweis fürs
    iPhone, Anfrage nach dauerhaftem Speicher.
-3. **Schießstand-Ansicht**: kompakte Handy-Ansicht (aktuelle Patrone, Klasse, kleine Kurve, v0-Eingabe,
-   Flieger-Schalter, Bemerkung, weiter/zurück), Schießstanddaten (`stand`); Chronograph-CSV-Import und Eingaben je
-   Patrone gehen schon über die Details und Dialoge der Pressseite.
+3. **Schießstand-Ansicht** – fertig: Ansicht „Schießstand“ (nur im Begleiter, Startansicht): aktuelle Patrone mit
+   Klasse, Sortierwert und ihrer Kurve über den anderen, v0-Eingabe (Enter = speichern und weiter), Flieger-Knopf,
+   Bemerkung, zurück/weiter, Reihenfolge nach Patronen-Nr., Hülsen-Nr. oder Klasse, „nur ohne v0“; Geschwindigkeit
+   je Klasse (n, Mittel, SD, ES); Standdaten und Gruppen (Patronen, Streukreis, MOA aus der Entfernung, v0 und
+   Klassen der Gruppe); Chronograph-Import. Die Standdaten stehen auch in der Auswertungs-CSV.
 
 Test: Android auf dem eigenen Handy; die iPhone-Punkte (Dateiauswahl, Teilen-Export, Speicher) einmal auf einem
 beliebigen iPhone.
