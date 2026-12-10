@@ -684,6 +684,12 @@ the free storage first; if the file is damaged or the connection drops, nothing 
 per-step data lives only in the browser (IndexedDB) and is not part of the archive – after an import the analysis
 shows the Pico curve.
 
+**Additional data from the range:** **Import additional data …** reads the file `los_NNNN_zusatz.json` of the
+smartphone companion (planned, see `begleiter/README.md`) and takes MV, flyers, remarks, case numbers and load data
+into their batch – found by its creation time, even if the batch got a new number through an archive import.
+Only what was changed in the companion is taken over; entries made on the Pico in the meantime stay. If a field
+was changed differently on both sides, the dialog lists it and you choose whether the file or the Pico wins.
+
 **Delete a single press:** select the press, click "Delete press" under "Management" in the details and
 confirm (or `sit pl <no> ja` for the active session). The press then no longer appears in the chart, table,
 statistics, trend and export, its raw data in the browser is removed and its flash block is freed. The number stays
