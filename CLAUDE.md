@@ -71,6 +71,13 @@ translation (see "Bilingual docs and UI" above).
   `waegezelle-<tag>-pico2w.uf2` + `.sha256` as a GitHub release (hyphen in the tag = pre-release). The version goes
   out in the boot banner, `i`, `#CFG fw=/fw_datum=`, `/presse/status` (`fw`, `fwd`), MCP `geraet_status` and
   `serverInfo.version`. Flashing a UF2 keeps LittleFS as long as the flash layout stays the same.
+- **Companion** (`begleiter/`, README.md/README.de.md): smartphone PWA for the range, built by
+  `python tools/begleiter_bauen.py` from `presse.h`/`webstil.h`/`sprache.h` into `begleiter/dist/` (git-ignored,
+  CI publishes `main` via GitHub Pages). `weiche.js` answers the page's Pico routes from IndexedDB – a new route the
+  press page fetches needs an answer there; device-only cards are hidden by id in `begleiter.css`; companion texts
+  (`leiste.html`, `tx("…")` in `weiche.js`) are checked by `sprache_pruefen.py`. Return path =
+  `los_NNNN_zusatz.json`, merged three-way by "Zusatzdaten importieren …" (`zZusammenfuehren()` in `presse.h`, batch
+  found via `/sitzungen` `et`). Keep the file format in both READMEs in sync.
 - Production use is web-only: there are no desktop/PC programs. `tools/` holds only build/CI helpers and the
   `motortest` bring-up sketch.
 

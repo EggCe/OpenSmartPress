@@ -2,7 +2,8 @@
 """
 sprache_pruefen.py - prüft, ob jeder deutsche Text der Weboberfläche eine englische Übersetzung hat.
 
-Liest die Seiten src/web/seiten/webui.h, presse.h, wlan_seite.h und einrichtung.h und sammelt
+Liest die Seiten src/web/seiten/webui.h, presse.h, wlan_seite.h und einrichtung.h sowie die Leiste
+(begleiter/leiste.html) und die Texte tx("...") in begleiter/weiche.js des Begleiters und sammelt
   - statischen Text (Textknoten außerhalb von <script>/<style>/<pre>), title- und placeholder-Attribute,
   - die Schlüssel aller Aufrufe T("...") im Skript sowie die Texte in GRUND, STATUS, FEHLER und TIPP,
 und vergleicht sie mit dem Wörterbuch WOERTER in src/web/seiten/sprache.h.
@@ -100,6 +101,16 @@ def main():
         s.feed(literal(SEITEN / datei))
         for t in s.texte + schluessel_aus_skript("\n".join(s.skripte)):
             benoetigt.setdefault(t, datei)
+    # Begleiter: Leiste (statisches HTML) und Texte der Weiche
+    s = Sammler()
+    s.feed((WURZEL / "begleiter" / "leiste.html").read_text(encoding="utf-8"))
+    for t in s.texte:
+        benoetigt.setdefault(t, "begleiter/leiste.html")
+    weiche = (WURZEL / "begleiter" / "weiche.js").read_text(encoding="utf-8")
+    for m in re.finditer(r"\btx\(\s*(?:" + STRING + r")", weiche):
+        k = m.group(1) if m.group(1) is not None else m.group(2)
+        if BUCHSTABE.search(k):
+            benoetigt.setdefault(k, "begleiter/weiche.js")
     if "--liste" in sys.argv:
         for k, d in benoetigt.items():
             print(f"{d}\t{k}")

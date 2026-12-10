@@ -681,6 +681,22 @@ geht nur im Stillstand und prüft vorher den freien Speicher; ist die Datei besc
 wird nichts Halbes gespeichert. Die Rohdaten je Motorschritt liegen nur im Browser (IndexedDB) und sind nicht im
 Archiv – nach dem Import zeigt die Auswertung die Pico-Kurve.
 
+**Zusatzdaten vom Schießstand:** **Zusatzdaten importieren …** liest die Datei `los_NNNN_zusatz.json` des
+Smartphone-Begleiters (siehe unten) und übernimmt v0, Flieger, Bemerkungen,
+Hülsennummern und Ladedaten in ihr Los – gefunden über die Erstellzeit, auch wenn das Los durch einen Archiv-Import
+eine neue Nummer bekommen hat. Übernommen wird nur, was im Begleiter geändert wurde; was inzwischen auf dem Pico
+eingetragen wurde, bleibt. Wurde ein Feld auf beiden Seiten verschieden geändert, listet der Dialog es auf und man
+wählt, ob die Datei oder der Pico gewinnt.
+
+**Begleiter auf dem Smartphone (Schießstand):** `https://eggce.github.io/OpenSmartPress/` auf dem Handy öffnen
+(Android: „App installieren“; iPhone: Teilen → „Zum Home-Bildschirm“) – danach läuft er ohne Netz. Zu Hause auf
+dem Handy in der Los-Liste „Archiv“ antippen und das `.wza` im Begleiter mit **Los öffnen …** laden. Am
+Schießstand funktionieren Kurven, Sortierung und Statistik wie auf dem Pico; v0, Flieger, Bemerkung und der
+Chronograph-Import gehen wie gewohnt in die Details der Patrone. Wieder zu Hause: **Zusatzdaten exportieren**
+(Teilen-Menü oder Download), dann auf der Pressseite **Zusatzdaten importieren …**. Wird dasselbe Los später erneut
+geöffnet (z. B. mit weiteren Patronen), bleiben die Eingaben aus dem Begleiter erhalten. Einzelheiten:
+`begleiter/README.de.md`.
+
 **Einzelne Pressung löschen:** Pressung auswählen, in den Details unter „Verwaltung“ auf
 „Pressung löschen“ klicken und bestätigen (oder `sit pl <Nr> ja` für die aktive Sitzung). Die Pressung fehlt danach
 in Diagramm, Tabelle, Statistik, Trend und Export, ihre Rohdaten im Browser werden entfernt und ihr Flash-Block

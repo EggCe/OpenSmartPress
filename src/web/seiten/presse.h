@@ -338,6 +338,8 @@ body:not(.entw) .nurEntw{display:none!important}
     <button class="sendet" id="schliessen">Aktives Los schließen</button>
     <button class="sendet" id="importieren" title="Ein gesichertes Los (.wza) wieder auf den Pico laden">Los-Archiv importieren …</button>
     <input type="file" id="importDatei" accept=".wza" hidden>
+    <button class="sendet" id="zImportieren" title="Notizen, v0 und Bemerkungen vom Schießstand (Datei des Begleiters) in ihr Los übernehmen">Zusatzdaten importieren …</button>
+    <input type="file" id="zImportDatei" accept=".json,application/json" hidden>
   </div>
   <div class="sub">Speicher voll? Ein Los mit „Archiv“ verlustfrei auf dem PC sichern, dann löschen – später per Import zurückholen.</div>
   <div class="scroll"><table id="liste"></table></div>
@@ -434,7 +436,7 @@ body:not(.entw) .nurEntw{display:none!important}
   <div class="sub">Zum Üben ohne Motor. Gespeicherte Patronen werden als simuliert markiert; nach einem Neustart ist die Simulation aus.</div>
 </div>
 
-<div class="karte verweis">
+<div class="karte verweis" id="bWlan">
   <div><div class="titel" style="margin:0">WLAN</div><p>Netz, Passwort und Gerätename.</p></div>
   <a class="knopf" href="/wlan">WLAN einstellen</a>
 </div>
@@ -544,6 +546,17 @@ body:not(.entw) .nurEntw{display:none!important}
   </div>
   <div class="knoepfe"><button class="primaer sendet" id="umbOk">Speichern</button><button id="umbZu">Abbrechen</button></div>
 </dialog>
+<dialog id="ziDlg">
+  <div class="titel">Zusatzdaten importieren</div>
+  <div class="sub" id="ziSub"></div>
+  <div class="scroll" id="ziKonflikte"></div>
+  <div id="ziWahl" style="margin-top:10px">
+    <div class="sub">Bei Konflikten (auf dem Pico und in der Datei verschieden geändert):</div>
+    <label><input type="radio" name="ziWahl" id="ziDatei" checked> Werte aus der Datei übernehmen</label><br>
+    <label><input type="radio" name="ziWahl" id="ziPico"> Werte des Pico behalten</label>
+  </div>
+  <div class="knoepfe"><button class="primaer sendet" id="ziOk">Übernehmen</button><button id="ziZu">Abbrechen</button></div>
+</dialog>
 </main>
 <div class="stoppleiste" id="stoppleiste" hidden><span id="stoppText">Antrieb fährt</span>
   <button class="stopp" data-c="x" title="Taste Esc">STOPP</button></div>
@@ -624,6 +637,7 @@ function zusatzUebernehmen(o){
     if(typeof o.nh==="string")z.nh=o.nh;
     if(o.ve==="fps")z.ve="fps";
     if(o.p&&typeof o.p==="object")z.p=o.p;
+    for(const k of Object.keys(o))if(!(k in z))z[k]=o[k];      // unbekannte Schlüssel (z. B. vom Begleiter) erhalten
   }
   return z;
 }
@@ -655,7 +669,7 @@ async function zSenden(){
   zStand();
 }
 function zStand(){
-  const t=!zSit?"":zOffen?T("noch nicht gespeichert …"):T("auf dem Pico gespeichert");
+  const t=!zSit?"":zOffen?T("noch nicht gespeichert …"):window.BEGLEITER?T("im Begleiter gespeichert"):T("auf dem Pico gespeichert");
   document.querySelectorAll(".zstand").forEach(e=>{e.textContent=t;e.classList.toggle("warn",zOffen);});
 }
 // Ladedaten: [Schlüssel, Beschriftung, Typ, Platzhalter]
@@ -2291,6 +2305,98 @@ $("importDatei").onchange=async()=>{
     else meldung(T("Import fehlgeschlagen – Grund im Protokoll"),"fehler");}
   catch(e){meldung(T("Import: keine Verbindung zum Pico"),"fehler");}
   listeLaden();
+};
+// ---------- Zusatzdaten vom Schießstand zurückspielen (Datei des Begleiters, Aufbau: begleiter/README.de.md) ----------
+// {typ:"waegezelle-zusatz",v:1,los:{id,erstellt,name,n},basis:{…},zusatz:{…}}: basis = Zusatzdaten beim Mitnehmen
+// (aus dem Los-Archiv), zusatz = Stand danach. Dreiwege-Abgleich je Feld gegen den Pico: was nur im Begleiter geändert
+// wurde, wird übernommen; auf beiden Seiten verschieden geändert = Konflikt.
+const Z_VERBOTEN=new Set(["__proto__","constructor","prototype"]);
+function zBlaetter(o,pfad,aus){                               // Map JSON(Pfad) -> JSON(Wert); Felder sind Blätter
+  if(o&&typeof o==="object"&&!Array.isArray(o)){
+    for(const k of Object.keys(o))if(!Z_VERBOTEN.has(k))zBlaetter(o[k],pfad.concat(k),aus);}
+  else if(pfad.length&&o!==undefined)aus.set(JSON.stringify(pfad),JSON.stringify(o));
+  return aus;
+}
+function zZusammenfuehren(basis,neu,pico,dateiGewinnt){
+  const B=zBlaetter(basis,[],new Map()),N=zBlaetter(neu,[],new Map()),P=zBlaetter(pico,[],new Map());
+  const erg=new Map(P),konflikte=[];let n=0;
+  for(const k of new Set([...B.keys(),...N.keys(),...P.keys()])){
+    const b=B.get(k),nv=N.get(k),p=P.get(k);
+    if(nv===b||nv===p)continue;                               // im Begleiter nicht geändert oder schon gleich
+    if(p!==b){konflikte.push({pfad:JSON.parse(k),datei:nv,pico:p});if(!dateiGewinnt)continue;}
+    else n++;
+    if(nv===undefined)erg.delete(k);else erg.set(k,nv);
+  }
+  const z={};
+  for(const [k,v] of erg){
+    const pf=JSON.parse(k);let o=z;
+    for(let i=0;i<pf.length-1;i++){if(!o[pf[i]]||typeof o[pf[i]]!=="object")o[pf[i]]={};o=o[pf[i]];}
+    o[pf[pf.length-1]]=JSON.parse(v);
+  }
+  return {z,n,konflikte};
+}
+// Los der Datei auf dem Pico: Erstellzeit (bleibt beim Archiv-Import, die Nummer nicht), ohne Uhr Nummer + Name
+function zLosFinden(los){
+  if(!los||typeof los!=="object")return null;
+  const name=String(los.name||"");
+  if(los.erstellt>0){const l=sitzListe.filter(s=>s.et===los.erstellt);return l.find(s=>s.name===name)||(l.length===1?l[0]:null);}
+  return sitzListe.find(s=>s.id===los.id&&s.name===name)||null;
+}
+function zPfadText(pf){
+  const F={h:T("Hülse"),v:"v0 [m/s]",c:"CBTO [mm]",f:T("Flieger"),b:T("Bemerkung")};
+  if(pf[0]==="p"&&pf.length===3)return T("Patrone {0}",pf[1])+" · "+(F[pf[2]]||pf[2]);
+  if(pf[0]==="lad"){const l=ladFelder().find(([k])=>k===pf[1]);return T("Ladedaten")+" · "+(l?l[1]:pf.slice(1).join(" · "));}
+  if(pf[0]==="sort")return T("Sortierung")+" · "+pf.slice(1).join(" · ");
+  return pf.join(" · ");
+}
+const zWertText=v=>v===undefined?"–":(x=>typeof x==="string"?x:JSON.stringify(x))(JSON.parse(v));
+async function zPicoLesen(id){
+  if(id===zSit&&zOffen)await zSenden();                       // eigene, noch nicht gesendete Änderungen zuerst
+  const r=await fetch("/sitzung/zusatz?id="+id,{cache:"no-store"});
+  if(!r.ok)throw new Error(r.status);
+  return await r.json();
+}
+let ZI=null;                                                  // geladene Datei + Ziel-Los
+$("zImportieren").onclick=()=>$("zImportDatei").click();
+$("zImportDatei").onchange=async()=>{
+  const d=$("zImportDatei").files[0];$("zImportDatei").value="";
+  if(!d)return;
+  let f=null;try{f=JSON.parse(await d.text());}catch(e){}
+  const obj=o=>o&&typeof o==="object"&&!Array.isArray(o);
+  if(!obj(f)||f.typ!=="waegezelle-zusatz"||f.v!==1||!obj(f.basis)||!obj(f.zusatz)){
+    meldung(T("„{0}“ ist keine Zusatzdaten-Datei des Begleiters.",d.name),"fehler");return;}
+  await listeLaden();
+  const s=zLosFinden(f.los);
+  if(!s){meldung(T("Das Los „{0}“ dieser Datei gibt es auf dem Pico nicht (mehr).",String((f.los&&f.los.name)||"?")),"fehler");return;}
+  let pico;
+  try{pico=await zPicoLesen(s.id);}catch(e){meldung(T("Zusatzdaten: keine Verbindung zum Pico"),"fehler");return;}
+  const v=zZusammenfuehren(f.basis,f.zusatz,pico,false);
+  ZI={f,s};
+  $("ziSub").textContent=T("Los {0} „{1}“: {2} Änderungen aus der Datei, {3} Konflikte.",s.id,s.name,v.n,v.konflikte.length);
+  $("ziKonflikte").innerHTML=v.konflikte.length?'<table><thead><tr><th>'+T("Feld")+'</th><th>Pico</th><th>'+T("Datei")+'</th></tr></thead><tbody>'+
+    v.konflikte.map(k=>'<tr><td>'+esc(zPfadText(k.pfad))+'</td><td>'+esc(zWertText(k.pico))+'</td><td>'+esc(zWertText(k.datei))+'</td></tr>').join("")+
+    '</tbody></table>':"";
+  $("ziWahl").hidden=!v.konflikte.length;$("ziDatei").checked=true;
+  $("ziOk").disabled=!v.n&&!v.konflikte.length;
+  $("ziDlg").showModal();
+};
+$("ziZu").onclick=()=>$("ziDlg").close();
+$("ziOk").onclick=async()=>{
+  if(!ZI)return;
+  const {f,s}=ZI;
+  if(S&&(S.bes||S.pr.lauf)){meldung(T("Antrieb fährt – erst im Stillstand importieren."),"warn");return;}
+  let pico;
+  try{pico=await zPicoLesen(s.id);}catch(e){meldung(T("Zusatzdaten: keine Verbindung zum Pico"),"fehler");return;}
+  const z=zusatzUebernehmen(zZusammenfuehren(f.basis,f.zusatz,pico,$("ziDatei").checked).z);
+  const text=JSON.stringify(z),bytes=new TextEncoder().encode(text).length;
+  if(bytes>ZUSATZ_MAX){meldung(T("Zusatzdaten zu groß ({0} Byte, höchstens {1}) – Bemerkungen kürzen oder ein neues Los anlegen.",bytes,ZUSATZ_MAX),"fehler");return;}
+  try{
+    const r=await fetch("/sitzung/zusatz?id="+s.id,{method:"POST",headers:{"X-Waegezelle":"1","Content-Type":"text/plain;charset=utf-8"},body:text});
+    if(!r.ok){meldung(T("Zusatzdaten nicht gespeichert (HTTP {0})",r.status),"fehler");return;}
+  }catch(e){meldung(T("Zusatzdaten: keine Verbindung zum Pico"),"fehler");return;}
+  $("ziDlg").close();ZI=null;
+  meldung(T("Zusatzdaten in Los {0} übernommen.",s.id),"");
+  if(s.id===zSit)zusatzLaden(s.id);
 };
 // Umbenennen
 $("umbZu").onclick=()=>$("umbDlg").close();

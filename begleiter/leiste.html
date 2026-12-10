@@ -1,0 +1,14 @@
+<!-- Leiste des Begleiters: setzt tools/begleiter_bauen.py hinter <main id="oben"> der Pressseite ein -->
+<div class="karte begleiste" id="begLeiste">
+  <div class="begkopf">
+    <div><div class="etikett">Begleiter</div><b id="begLos">kein Los geöffnet</b></div>
+    <div class="knoepfe">
+      <button class="primaer" id="begOeffnen" title="Los-Archiv (.wza) laden, das auf der Pressseite mit „Archiv“ gesichert wurde">Los öffnen …</button>
+      <button id="begExport" disabled title="Notizen, v0 und Bemerkungen als Datei sichern – zu Hause auf der Pressseite mit „Zusatzdaten importieren …“ übernehmen">Zusatzdaten exportieren</button>
+      <button id="begInstall" hidden>App installieren</button>
+    </div>
+  </div>
+  <input type="file" id="begDatei" hidden>
+  <div class="sub" id="begLeer" hidden>Noch kein Los auf diesem Gerät. Auf der Pressseite in der Los-Liste „Archiv“ antippen und die .wza-Datei hier mit „Los öffnen …“ laden.</div>
+  <div class="sub" id="begHinweis" hidden>iPhone: Teilen → „Zum Home-Bildschirm“ – dann läuft der Begleiter offline und die Lose bleiben gespeichert.</div>
+</div>

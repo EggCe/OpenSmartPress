@@ -188,8 +188,10 @@ static void listeEintrag(const SitzungMeta &m, uint32_t anzahl, void *ctx) {
   ListeCtx *c = (ListeCtx *)ctx;
   char t[20];
   zeitText(m.erstellt, t, sizeof(t));
-  jsonf("%s{\"id\":%u,\"name\":\"%s\",\"n\":%lu,\"erst\":\"%s\",\"notiz\":\"", c->erste ? "" : ",", m.id, m.name,
-        (unsigned long)anzahl, t);
+  // et = Erstellzeit als Unix-Zeit: Kennung des Loses für zurückgespielte Zusatzdaten (Begleiter), Nummern ändern sich
+  // beim Archiv-Import
+  jsonf("%s{\"id\":%u,\"name\":\"%s\",\"n\":%lu,\"erst\":\"%s\",\"et\":%lu,\"notiz\":\"", c->erste ? "" : ",", m.id,
+        m.name, (unsigned long)anzahl, t, (unsigned long)m.erstellt);
   for (const char *q = m.notiz; *q; q++) jsonZeichen(*q);
   jsonf("\"}");
   c->erste = false;

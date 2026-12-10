@@ -27,3 +27,6 @@ fp-info-cache
 
 # 3D-Druck-Dateien (Ausnahmen folgen später)
 3dprint/
+
+# Begleiter: erzeugt von tools/begleiter_bauen.py
+begleiter/dist/

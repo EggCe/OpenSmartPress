@@ -431,6 +431,8 @@ Sitzungen lassen sich anlegen, öffnen, umbenennen, löschen und als **CSV** (Ex
 **JSON** exportieren. Abgebrochene Pressungen werden markiert gespeichert und zählen nicht zur Statistik.
 Wird der Speicher knapp, sichert **Archiv** ein Los verlustfrei als `.wza`-Datei auf dem PC; danach kann es gelöscht
 und später mit **Los-Archiv importieren …** (auch auf einem anderen Pico) wieder eingespielt werden.
+**Zusatzdaten importieren …** übernimmt Notizen, v0 und Bemerkungen vom Schießstand in ihr Los (Datei des
+Smartphone-Begleiters, Dreiwege-Abgleich mit dem aktuellen Stand des Loses; siehe [begleiter/README.de.md](begleiter/README.de.md)).
 **Auswertung** (im Browser aus den gespeicherten Kurven, Einstellungen auf der Seite):
 Kurven wahlweise **ab Kontakt** ausgerichtet; **Fügekraft** ohne den Anschlag am Endpunkt; **Einführspitze**;
 **Plateau-Gerade** im einstellbaren Fenster (Steigung, Achsenabschnitt, **Laufruhe** = Streuung um die Gerade, Arbeit);
@@ -628,8 +630,10 @@ Waegezelle_Test/
 ├── tools/ram_pruefen.py       prüft nach dem Übersetzen, dass die Interrupt-Routinen nichts im Flash aufrufen
 ├── tools/seiten_packen.py     erzeugt src/web/seiten/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
 ├── tools/mcp_pruefen.py       prüft, ob die MCP-Werkzeugliste in mcp_web.cpp gültiges JSON ist
+├── tools/begleiter_bauen.py   baut den Smartphone-Begleiter aus der Pressseite nach begleiter/dist/
 ├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
+├── begleiter/                 Smartphone-Begleiter für den Schießstand (Web-App, GitHub Pages; Konzept und Dateiformat)
 ├── docs/                      Hardwaredaten (hardware.de.md / hardware.md), Bildschirmfotos
 └── pcb/                       Steuerplatine (KiCad 10, v1.0): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
 ```
@@ -668,7 +672,7 @@ Gramm = (Counts − tara) / faktor
 | `POST /cmd` mit `c=<befehl>` | führt einen Befehl aus (Kopfzeile `X-Waegezelle: 1` nötig, siehe unten) |
 | `GET /presse/status` | JSON: Firmware-Version (`fw`, Übersetzungsdatum `fwd`), Bereitschaft, Antrieb, Einrichtungs-Bits (`einr`), aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
 | `GET /presse/roh?id=&ab=` | binär: jede Probe der laufenden/letzten Pressung ab Probe `ab` (Kopf 48 Byte + 8 Byte je Probe, Format in `src/web/presse_web.cpp` und `src/presse.h`) |
-| `GET /sitzungen` | JSON: alle Sitzungen und Speicherbelegung |
+| `GET /sitzungen` | JSON: alle Sitzungen (`id`, `name`, `n`, `erst` als Text, `et` Erstellzeit als Unix-Zeit, `notiz`) und Speicherbelegung |
 | `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/sitzungen.h`) |
 | `GET /sitzung/export?id=&f=csv\|json` | Export zum Herunterladen (JSON enthält unter `sitzung.zusatz` die Zusatzdaten) |
 | `GET /sitzung/archiv?id=` | Los-Archiv `los_NNNN.wza`: alle Dateien des Los-Ordners unverändert (Aufbau siehe unten); 409, solange der Antrieb fährt |
