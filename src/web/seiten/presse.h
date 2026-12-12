@@ -2081,9 +2081,23 @@ function chronoLesen(text){
   const teilen=z=>{const o=[];let akt="",q=false;
     for(const ch of z){if(ch==='"'){q=!q;continue;}if(ch===sep&&!q){o.push(akt.trim());akt="";}else akt+=ch;}
     o.push(akt.trim());return o;};
-  const komma=sep!==",";                                     // bei ; oder Tab ist das Komma das Dezimalzeichen
-  const num=s=>{s=String(s===undefined?"":s).replace(/\s/g,"");if(komma)s=s.replace(",",".");return /^[-+]?\d+(\.\d+)?$/.test(s)?parseFloat(s):NaN;};
   const zeilenT=zeilen.map(teilen);
+  // Dezimalzeichen der Datei: aus eindeutigen Zahlen ("1.014,3", "0,8" bzw. "1,014.3", "0.8") abgezählt;
+  // ohne Hinweis bei ; oder Tab das Komma, bei , der Punkt. Garmin Xero (deutsch) schreibt , als Trennzeichen
+  // und "1.014,3" in Anführungszeichen.
+  const roh=s=>String(s===undefined?"":s).replace(/[\s'’]/g,"");
+  let de=0,en=0;
+  for(const r of zeilenT)for(const x of r){
+    const s=roh(x);
+    if(/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s)||/^[-+]?\d+,(\d{1,2}|\d{4,})$/.test(s))de++;
+    else if(/^[-+]?\d{1,3}(,\d{3})+\.\d+$/.test(s)||/^[-+]?\d+\.(\d{1,2}|\d{4,})$/.test(s))en++;
+  }
+  const komma=de>en||(de===en&&sep!==",");                   // true: Komma ist das Dezimalzeichen
+  const num=s=>{
+    s=roh(s);
+    s=komma?s.replace(/\./g,"").replace(",","."):s.replace(/,/g,"");   // Tausendertrennzeichen weg
+    return /^[-+]?\d+(\.\d+)?$/.test(s)?parseFloat(s):NaN;
+  };
   // Schusszeilen: erstes Feld ist die Schussnummer; sonst alle Zeilen mit mindestens einer Zahl
   let daten=zeilenT.filter(r=>r.length>1&&/^\d+$/.test(r[0]));
   if(daten.length<2)daten=zeilenT.filter(r=>r.some(x=>isFinite(num(x))));
@@ -2105,7 +2119,7 @@ function chronoAnalysieren(){
   const sel=$("chSpalte");
   if(!CH){sel.innerHTML="";chronoInfo();return;}
   sel.innerHTML=CH.spalten.map(s=>'<option value="'+s.c+'">'+esc(s.name)+' ('+T("Mittel {0}",fmt(s.mw,1))+')</option>').join("");
-  const v=CH.spalten.find(s=>s.plausibel&&/speed|veloc|geschw|v0|vel|fps|m\/s/i.test(s.name))||CH.spalten.find(s=>s.plausibel&&s.c>0)||CH.spalten[0];
+  const v=CH.spalten.find(s=>s.plausibel&&/speed|veloc|geschw|tempo|v0|vel|fps|mps|m\/s/i.test(s.name))||CH.spalten.find(s=>s.plausibel&&s.c>0)||CH.spalten[0];
   sel.value=String(v.c);
   chronoEinheitRaten();
   const ohne=[...pressen.values()].filter(p=>p.k.status===0&&!endlich(zp(p.k.nr).v)).map(p=>p.k.nr);
@@ -2116,7 +2130,7 @@ function chronoAnalysieren(){
 function chronoEinheitRaten(){
   if(!CH)return;
   const s=CH.spalten.find(x=>x.c===+$("chSpalte").value);if(!s)return;
-  $("chEinheit").value=/fps|ft\/s|ft\b/i.test(s.name)?"fps":/m\/s/i.test(s.name)?"m/s":s.mw>1300?"fps":"m/s";
+  $("chEinheit").value=/fps|ft\/s|ft\b/i.test(s.name)?"fps":/m\/s|mps/i.test(s.name)?"m/s":s.mw>1300?"fps":"m/s";
 }
 function chronoZuordnung(){
   if(!CH)return null;
