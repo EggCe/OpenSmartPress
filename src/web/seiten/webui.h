@@ -19,7 +19,7 @@
 static const char WEBUI_HTML[] = R"WEBUI(<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wägezelle – Waage &amp; Antrieb</title>
+<title>OpenSmartPress – Waage &amp; Antrieb</title>
 <link rel="stylesheet" href="/stil.css">
 <script>try{const t=localStorage.getItem("wz_thema");if(t==="hell"||t==="dunkel")document.documentElement.dataset.thema=t;}catch(e){}</script>
 <script>try{const h=location.hash;if(h==="#assistent"||h==="#kalibrieren")location.replace("/einrichtung");
@@ -39,8 +39,8 @@ static const char WEBUI_HTML[] = R"WEBUI(<!doctype html>
 </style></head><body>
 <div class="banner offline" id="offlineBanner" role="alert" hidden>Keine Verbindung zum Pico – Befehle sind gesperrt, die Seite verbindet sich von selbst neu.</div>
 <header class="kopf"><div class="innen">
-  <a class="marke" href="/#setzen"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" fill="#283A44"/><path d="M11 22V12l3-5 3 5v10z" stroke="#9CC3A4" stroke-width="1.8" stroke-linejoin="round" fill="none"/><path d="M11 16h6" stroke="#E0894A" stroke-width="1.8"/></svg>
-    <span>Wägezelle<small>OpenSmartPress</small></span></a>
+  <a class="marke" href="/#setzen"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><path d="M7.6 2.5H20.8L26 7.75V25.5H2V8.07zM8.9 6.85L6.55 9.28V21.7H21.5V9.28L19.1 6.85z" fill="currentColor" fill-rule="evenodd"/><path d="M11.9 6.85h4.3v8.45h-4.3zM8.15 18.7h11.8v3h-11.8z" class="rot"/></svg>
+    <span>OpenSmart<em>Press</em></span></a>
   <nav class="haupt" aria-label="Hauptnavigation">
     <a href="/#setzen">Setzen</a>
     <a href="/#auswertung">Auswertung</a>

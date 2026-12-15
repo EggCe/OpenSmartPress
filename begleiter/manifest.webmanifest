@@ -1,7 +1,7 @@
 {
-  "name": "Wägezelle – Begleiter",
+  "name": "OpenSmartPress – Begleiter",
   "short_name": "Begleiter",
-  "description": "Lose der Wägezelle offline ansehen und am Schießstand ergänzen",
+  "description": "Lose der OpenSmartPress offline ansehen und am Schießstand ergänzen",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

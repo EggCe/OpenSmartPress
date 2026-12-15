@@ -29,8 +29,8 @@ static const char WLAN_HTML[] = R"WLANSEITE(<!doctype html>
 .wlform label.zeile{flex-direction:row}
 </style></head><body>
 <header class="kopf"><div class="innen">
-  <a class="marke" href="/"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" fill="#283A44"/><path d="M8 12a9 9 0 0 1 12 0M10.5 15a5 5 0 0 1 7 0M12.8 18a2 2 0 0 1 2.4 0" stroke="#9CC3A4" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
-    <span>Wägezelle<small>WLAN-Einrichtung</small></span></a>
+  <a class="marke" href="/"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><path d="M7.6 2.5H20.8L26 7.75V25.5H2V8.07zM8.9 6.85L6.55 9.28V21.7H21.5V9.28L19.1 6.85z" fill="currentColor" fill-rule="evenodd"/><path d="M11.9 6.85h4.3v8.45h-4.3zM8.15 18.7h11.8v3h-11.8z" class="rot"/></svg>
+    <span>OpenSmart<em>Press</em><small>WLAN-Einrichtung</small></span></a>
   <div class="rechts">
     <div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div>
     <a class="knopf" id="zurueck" href="/#einstellungen" hidden>Zurück zur Waage</a>

@@ -15,7 +15,7 @@ static const char WEBUI_CSS[] = R"WEBSTIL(/* ---------- Farben: dunkel (Standard
 --bg:#1F2227;--bg2:#1A1D21;--feld:#1F2227;--karte:#262C32;--karte2:#262C32;--text:#E9EDEA;--text2:#B6BFBA;--leise:#8E9A94;
 --rand:#2F383F;--rand2:#46525B;--akzent:#9CC3A4;--akzent2:#7BA383;--akzentText:#14201A;--glow:rgba(123,163,131,.22);
 --band:rgba(123,163,131,.16);--linie:rgba(233,237,234,.42);--ma:#9CC3A4;--gitter:#2F383F;--warn:#E0894A;--fehler:#EE6B5F;--ok:#7BA383;
---ar:156,195,164;--ar2:123,163,131;--wr:224,137,74;--fr:238,107,95;--hover:#B5D6BC;--hell:#F4F7F5;
+--ar:156,195,164;--ar2:123,163,131;--wr:224,137,74;--fr:238,107,95;--hover:#B5D6BC;--hell:#F4F7F5;--marke:#E5483F;
 --aktion:#B5560F;--aktionHover:#C7651B;--aktionText:#FFFFFF;--stopp:#EE6B5F;--stoppText:#F2938A;
 --kopf:#1A1D21;--menue:rgba(26,29,33,.94);--logBg:#181B1F;--logText:#C8D0CC;--scroll:#46525B;
 --navAktiv:#283A44;--navAktivText:#E9EDEA;--ergebnis:#283A44;--farn:#4A5E50;
@@ -27,7 +27,7 @@ static const char WEBUI_CSS[] = R"WEBSTIL(/* ---------- Farben: dunkel (Standard
 --bg:#F4F5F7;--bg2:#FFFFFF;--feld:#FFFFFF;--karte:#FFFFFF;--karte2:#FFFFFF;--text:#0E1726;--text2:#3D4756;--leise:#5D6776;
 --rand:#E2E5EA;--rand2:#CBD0D8;--akzent:#2F5A3A;--akzent2:#3F6B4A;--akzentText:#FFFFFF;--glow:rgba(63,107,74,.15);
 --band:rgba(63,107,74,.12);--linie:rgba(14,23,38,.4);--ma:#2F5A3A;--gitter:#E7E9EE;--warn:#9A4A0D;--fehler:#B42318;--ok:#3F6B4A;
---ar:47,90,58;--ar2:63,107,74;--wr:181,86,15;--fr:180,35,24;--hover:#3F6B4A;--hell:#0E1726;
+--ar:47,90,58;--ar2:63,107,74;--wr:181,86,15;--fr:180,35,24;--hover:#3F6B4A;--hell:#0E1726;--marke:#BB0000;
 --aktion:#B5560F;--aktionHover:#A04B0C;--aktionText:#FFFFFF;--stopp:#B42318;--stoppText:#B42318;
 --kopf:#FFFFFF;--menue:rgba(255,255,255,.95);--logBg:#F7F8FA;--logText:#1D2B3C;--scroll:#CBD0D8;
 --navAktiv:#E3EAEE;--navAktivText:#283A44;--ergebnis:#E7EFEA;--farn:#9DB8A4;
@@ -38,7 +38,7 @@ static const char WEBUI_CSS[] = R"WEBSTIL(/* ---------- Farben: dunkel (Standard
 --bg:#F4F5F7;--bg2:#FFFFFF;--feld:#FFFFFF;--karte:#FFFFFF;--karte2:#FFFFFF;--text:#0E1726;--text2:#3D4756;--leise:#5D6776;
 --rand:#E2E5EA;--rand2:#CBD0D8;--akzent:#2F5A3A;--akzent2:#3F6B4A;--akzentText:#FFFFFF;--glow:rgba(63,107,74,.15);
 --band:rgba(63,107,74,.12);--linie:rgba(14,23,38,.4);--ma:#2F5A3A;--gitter:#E7E9EE;--warn:#9A4A0D;--fehler:#B42318;--ok:#3F6B4A;
---ar:47,90,58;--ar2:63,107,74;--wr:181,86,15;--fr:180,35,24;--hover:#3F6B4A;--hell:#0E1726;
+--ar:47,90,58;--ar2:63,107,74;--wr:181,86,15;--fr:180,35,24;--hover:#3F6B4A;--hell:#0E1726;--marke:#BB0000;
 --aktion:#B5560F;--aktionHover:#A04B0C;--aktionText:#FFFFFF;--stopp:#B42318;--stoppText:#B42318;
 --kopf:#FFFFFF;--menue:rgba(255,255,255,.95);--logBg:#F7F8FA;--logText:#1D2B3C;--scroll:#CBD0D8;
 --navAktiv:#E3EAEE;--navAktivText:#283A44;--ergebnis:#E7EFEA;--farn:#9DB8A4;
@@ -72,6 +72,8 @@ code,.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size
 .marke{display:flex;align-items:center;gap:10px;font-weight:650;font-size:16px;color:var(--text);white-space:nowrap}
 .marke:hover{text-decoration:none}
 .marke svg{flex:none}
+.marke .rot{fill:var(--marke)}
+.marke em{font-style:normal;color:var(--marke)}
 .marke small{display:block;font-size:11px;font-weight:500;color:var(--leise);line-height:1.1}
 nav.haupt{display:flex;gap:4px;flex-wrap:wrap}
 nav.haupt a{min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:8px;color:var(--text2);font-weight:500}

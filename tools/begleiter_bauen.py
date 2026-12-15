@@ -48,7 +48,7 @@ def main():
     ziel.mkdir(parents=True)
 
     seite = literal("presse.h")
-    seite = ersetzen(seite, "<title>Wägezelle – Setzen</title>", "<title>Wägezelle – Begleiter</title>")
+    seite = ersetzen(seite, "<title>OpenSmartPress – Setzen</title>", "<title>OpenSmartPress – Begleiter</title>")
     seite = ersetzen(seite, '<link rel="stylesheet" href="/stil.css">',
                      '<link rel="stylesheet" href="stil.css"><link rel="stylesheet" href="begleiter.css">\n'
                      '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#283A44">\n'
