@@ -34,10 +34,10 @@ ADS1256 mit PGA 64. Verdrahtung, Datenformate und Dateiaufbau stehen in der [REA
 
 ### WLAN einrichten
 
-Ohne gespeichertes Netz öffnet die Waage das offene WLAN **`Waegezelle-XXXX`**. Damit verbinden, die
+Ohne gespeichertes Netz öffnet die Waage das offene WLAN **`OpenSmartPress-XXXX`**. Damit verbinden, die
 Einrichtungsseite öffnet sich von selbst (sonst `http://192.168.42.1/wlan`): **Netze suchen**, Netz wählen,
 Passwort eingeben, **Speichern und verbinden**. Steht die Verbindung, schließt der Hotspot nach 60 s; die Waage ist
-dann unter `http://waegezelle.local` (bzw. dem eingestellten Gerätenamen) erreichbar.
+dann unter `http://opensmartpress.local` (bzw. dem eingestellten Gerätenamen) erreichbar.
 
 - **Netz wechseln:** Einstellungen › **WLAN einstellen** (Seite `/wlan`).
 - **Hotspot erzwingen**, z. B. wenn das alte Netz nicht mehr da ist: beim Einschalten START und STOPP gedrückt
@@ -51,7 +51,7 @@ dann unter `http://waegezelle.local` (bzw. dem eingestellten Gerätenamen) errei
 
 ### Erste Inbetriebnahme
 
-Bei der ersten Inbetriebnahme führt der **Einrichtungs-Assistent** (`http://waegezelle.local/einrichtung`) durch
+Bei der ersten Inbetriebnahme führt der **Einrichtungs-Assistent** (`http://opensmartpress.local/einrichtung`) durch
 alles, was die Presse braucht. Solange die Einrichtung nicht abgeschlossen ist, öffnet ihn die Hauptseite von
 selbst; **Später** schließt ihn für diesen Browser-Tab. Das Setzen sperrt die Firmware, bis Waage und Antrieb
 eingerichtet sind – das Überspringen des Assistenten umgeht das nicht. Erneut durchlaufen (neue Wägezelle, andere
@@ -110,7 +110,7 @@ Tara ist der Nullpunkt in Counts, der Faktor sind Counts pro Gramm (zuletzt etwa
 
 ### Aufbau der Oberfläche
 
-Die Hauptseite `http://waegezelle.local/` hat drei Ansichten (Navigation oben):
+Die Hauptseite `http://opensmartpress.local/` hat drei Ansichten (Navigation oben):
 
 - **Setzen** – Setzkurve, Ergebnis der letzten Patrone (Klasse, Halsdruck, Lage im Toleranzfeld, Losfortschritt),
   Bereitschaft als Checkliste (Matrize tariert, Hub kalibriert, Los gewählt), nächste Hülse Nr., START/STOPP,

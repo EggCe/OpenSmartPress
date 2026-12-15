@@ -30,7 +30,7 @@ Ein erneuter Import des ganzen `.wza` würde ein zweites Los anlegen (der Archiv
 - **Web-App (PWA) statt nativer App:** eine Codebasis für Android und iOS, kein App-Store, und die Auswertung der
   Pressseite (`src/web/seiten/presse.h`) wird wiederverwendet statt neu geschrieben.
 - **Bereitgestellt über GitHub Pages, nicht vom Pico:** Offline-Betrieb und Installation brauchen einen sicheren
-  Kontext (HTTPS); `http://waegezelle.local` ist keiner. Die App ist nur statischer Code – die Lose bleiben auf dem
+  Kontext (HTTPS); `http://opensmartpress.local` ist keiner. Die App ist nur statischer Code – die Lose bleiben auf dem
   Handy.
 - **Keine direkte Verbindung Begleiter ↔ Pico:** eine HTTPS-Seite darf nicht von `http://` laden (Mixed Content).
   Der Rückweg ist eine Datei, die auf der Pressseite des Pico hochgeladen wird. Robust und ohne zusätzliche

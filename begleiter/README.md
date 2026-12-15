@@ -29,7 +29,7 @@ Re-importing the whole `.wza` would create a second batch (the archive import al
 - **Web app (PWA) instead of a native app:** one code base for Android and iOS, no app store, and the analysis of
   the press page (`src/web/seiten/presse.h`) is reused instead of rewritten.
 - **Hosted on GitHub Pages, not on the Pico:** offline use and installing need a secure context (HTTPS);
-  `http://waegezelle.local` is not one. The app is static code only – batches stay on the phone.
+  `http://opensmartpress.local` is not one. The app is static code only – batches stay on the phone.
 - **No direct connection companion ↔ Pico:** an HTTPS page may not fetch from `http://` (mixed content). The return
   path is a file, uploaded on the Pico's press page. Robust, and it needs no firmware support beyond what exists.
 - **Reuse instead of rewrite:** a build script (`tools/begleiter_bauen.py`) takes the HTML/JS out of

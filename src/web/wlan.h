@@ -5,7 +5,7 @@
  * den Einrichtungs-Hotspot oder die Befehle 'wlan netz/pw/name/ok'. Fehlt /wlan.bin, gelten die
  * Werte aus wlan_zugang.h, falls es diese Datei im Sketch-Ordner gibt (Entwicklung).
  *
- * Einrichtungs-Hotspot (offenes WLAN "Waegezelle-XXXX", XXXX = Ende der MAC-Adresse):
+ * Einrichtungs-Hotspot (offenes WLAN "OpenSmartPress-XXXX", XXXX = Ende der MAC-Adresse):
  *   - an, wenn keine Zugangsdaten da sind, das Netz seit dem Einschalten bzw. seit dem Ändern der
  *     Zugangsdaten 2 Minuten lang nicht erreichbar war, START und STOPP beim Einschalten gedrückt
  *     sind oder per 'wlan hotspot' bzw. Knopf auf der Seite /wlan,

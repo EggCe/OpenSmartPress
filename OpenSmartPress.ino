@@ -35,8 +35,8 @@
  *
  * Bedienung:
  *   - Serieller Monitor, Zeilenende "Neue Zeile". Befehl "h" zeigt die Hilfe.
- *   - Weboberfläche: http://waegezelle.local oder die IP aus dem seriellen Monitor.
- *     WLAN einrichten: ohne Zugangsdaten öffnet die Waage den Hotspot "Waegezelle-XXXX" mit der
+ *   - Weboberfläche: http://opensmartpress.local oder die IP aus dem seriellen Monitor.
+ *     WLAN einrichten: ohne Zugangsdaten öffnet die Waage den Hotspot "OpenSmartPress-XXXX" mit der
  *     Seite /wlan (auch: START + STOPP beim Einschalten gedrückt halten). Für die Entwicklung
  *     optional Vorgabewerte in wlan_zugang.h (Vorlage: wlan_zugang.beispiel.h).
  *   Datenformate (USB und HTTP): siehe README.md.
@@ -79,7 +79,7 @@ void setup() {
 
   meld.println();
   meld.println(F("# ================================================="));
-  meld.println(F("#  Waegezellen-Test: ADS1256 + Raspberry Pi Pico 2 W"));
+  meld.println(F("#  OpenSmartPress: ADS1256 + Raspberry Pi Pico 2 W"));
   meld.printf("#  Firmware %s (%s)\n", FW_VERSION, fwDatum());
   meld.println(F("# ================================================="));
 

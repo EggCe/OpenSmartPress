@@ -199,7 +199,7 @@ To only install or update the firmware you don't need the Arduino IDE: see
    ```
 5. Open the serial monitor (line ending "New Line"). After start-up the address of the web interface appears:
    ```
-   # WLAN verbunden: http://192.168.x.x  bzw. http://waegezelle.local
+   # WLAN verbunden: http://192.168.x.x  bzw. http://opensmartpress.local
    ```
    Without credentials the name of the setup hotspot appears instead.
 
@@ -232,12 +232,12 @@ A firmware built locally reports the version `dev`; builds of the GitHub action 
 
 | Address | Content |
 |---|---|
-| `http://waegezelle.local/` | **Main page** with three views: **Seating** (seating curve, result of the last cartridge, readiness, START/STOP, cartridges), **Evaluation** (sorting, distribution, MV, strings, trend, statistics, load data, compare and manage batches), **Settings** (setup, seating sequence, evaluation, appearance, WLAN, developer mode; in developer mode also simulation and log with command line). `/presse` shows the same page. |
-| `http://waegezelle.local/einrichtung` | **Setup assistant** (first start-up, Settings › Start setup): safety, WLAN, scale, drive, drive check, stroke |
-| `http://waegezelle.local/geraet` | **Scale & drive** (service, **developer mode only**): live scale with history, data rate, smoothing, noise tests, jog mode, stroke calibration, stiffness test, log |
-| `http://waegezelle.local/wlan` | WLAN setup: search networks, credentials, device name, hotspot (Settings › WLAN) |
+| `http://opensmartpress.local/` | **Main page** with three views: **Seating** (seating curve, result of the last cartridge, readiness, START/STOP, cartridges), **Evaluation** (sorting, distribution, MV, strings, trend, statistics, load data, compare and manage batches), **Settings** (setup, seating sequence, evaluation, appearance, WLAN, developer mode; in developer mode also simulation and log with command line). `/presse` shows the same page. |
+| `http://opensmartpress.local/einrichtung` | **Setup assistant** (first start-up, Settings › Start setup): safety, WLAN, scale, drive, drive check, stroke |
+| `http://opensmartpress.local/geraet` | **Scale & drive** (service, **developer mode only**): live scale with history, data rate, smoothing, noise tests, jog mode, stroke calibration, stiffness test, log |
+| `http://opensmartpress.local/wlan` | WLAN setup: search networks, credentials, device name, hotspot (Settings › WLAN) |
 
-If `waegezelle.local` does not work, use the IP address from the serial monitor. The pages are stored in the
+If `opensmartpress.local` does not work, use the IP address from the serial monitor. The pages are stored in the
 Pico's flash and need no internet. The "Help" button opens [help.md](help.md) (or the German
 [help.de.md](help.de.md)) on GitHub (this needs internet): every control and figure explained, tuning tips, calibration.
 
@@ -315,11 +315,11 @@ deviation from the mean):
 The credentials are set without new firmware and are stored in `/wlan.bin` in flash (kept across firmware
 updates).
 
-1. If the scale has no credentials, it opens the **open WLAN `Waegezelle-XXXX`** at power-on (XXXX = end of the
+1. If the scale has no credentials, it opens the **open WLAN `OpenSmartPress-XXXX`** at power-on (XXXX = end of the
    MAC address). The same happens if the configured network has not been reachable for 2 minutes since power-on,
    if **START and STOPP are pressed together** at power-on, or with `wlan hotspot` or the button "Open hotspot"
    on the `/wlan` page.
-2. Connect a phone or laptop to `Waegezelle-XXXX`. The setup page opens by itself (sign-in page); otherwise open
+2. Connect a phone or laptop to `OpenSmartPress-XXXX`. The setup page opens by itself (sign-in page); otherwise open
    `http://192.168.42.1/wlan` (the address is also shown in the serial monitor).
 3. **Search networks**, tap a network, enter the password, optionally a device name (e.g. `presse-2`, then
    `http://presse-2.local`; needed when several scales share a network), **Save and connect**.
@@ -405,7 +405,7 @@ Stop at any time with `x`, the Esc key in the browser, the STOP button or the ST
 
 ### Pressing (production)
 
-On the main page `http://waegezelle.local/` (Seating view):
+On the main page `http://opensmartpress.local/` (Seating view):
 
 Readiness is shown on the right as a checklist; while something is open, START is locked and the reason is shown
 below it. The setup assistant (Settings › Start setup, `/einrichtung`) walks through everything once at the first start-up.
@@ -505,7 +505,7 @@ browser, the Pico only checks the `{ }` frame and the size ≤ 12 KB):
 ### AI agents (MCP)
 
 The Pico serves an [MCP](https://modelcontextprotocol.io) server at `http://<IP address>/mcp` (also
-`http://waegezelle.local/mcp`). Any AI agent with MCP support on the same network can use it to read all data
+`http://opensmartpress.local/mcp`). Any AI agent with MCP support on the same network can use it to read all data
 and evaluate it further: trends, relationships between plateau force and muzzle velocity, outliers, the state of
 the measuring chain. The IP address is shown on the WLAN page and by the tool `geraet_status`; use it when the
 agent's computer cannot resolve `.local` names.
@@ -526,19 +526,19 @@ names are German (like the JSON export). The server's `instructions` explain the
 While the drive is moving, `los_uebersicht` and `pressung_kurve` answer with an error (`isError`), the other tools
 always work. **None of the tools changes anything:** pressing, moving and settings stay with the web interface.
 
-Connecting (if `waegezelle.local` does not resolve, use the IP address from the serial monitor):
+Connecting (if `opensmartpress.local` does not resolve, use the IP address from the serial monitor):
 
 ```
-claude mcp add --transport http waegezelle http://waegezelle.local/mcp
+claude mcp add --transport http opensmartpress http://opensmartpress.local/mcp
 ```
 
-Clients with a JSON configuration use `{"mcpServers": {"waegezelle": {"type": "http", "url": "http://waegezelle.local/mcp"}}}`;
-clients that only support stdio can use a bridge such as `npx mcp-remote http://waegezelle.local/mcp --allow-http`.
+Clients with a JSON configuration use `{"mcpServers": {"opensmartpress": {"type": "http", "url": "http://opensmartpress.local/mcp"}}}`;
+clients that only support stdio can use a bridge such as `npx mcp-remote http://opensmartpress.local/mcp --allow-http`.
 Cloud agents (e.g. connectors in a web chat) cannot reach the Pico on the local network; the agent must run on a
 computer in the same network. Do not expose the Pico to the internet (no password, see notes). Test without an agent:
 
 ```
-curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"messkette_diagnose\",\"arguments\":{\"verlauf\":false}}}" http://waegezelle.local/mcp
+curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"messkette_diagnose\",\"arguments\":{\"verlauf\":false}}}" http://opensmartpress.local/mcp
 ```
 
 Protection against DNS rebinding (a foreign web page in the browser that points its name at the Pico's IP): if a
@@ -690,7 +690,7 @@ CORS preflight, which the Pico never allows. So no other web page (link, image, 
 a move. From the command line:
 
 ```
-curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
+curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://opensmartpress.local/cmd
 ```
 
 **Batch archive (`.wza`, `src/archiv.h`):** all files of `/s/<id>/` unchanged (little-endian). Header 16 bytes:
@@ -701,8 +701,8 @@ number) last; a marker left behind by a power failure is cleaned up at the next 
 the command line:
 
 ```
-curl -o los_0007.wza "http://waegezelle.local/sitzung/archiv?id=7"
-curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --data-binary @los_0007.wza http://waegezelle.local/sitzung/import
+curl -o los_0007.wza "http://opensmartpress.local/sitzung/archiv?id=7"
+curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --data-binary @los_0007.wza http://opensmartpress.local/sitzung/import
 ```
 
 ## Notes

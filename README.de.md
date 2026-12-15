@@ -199,7 +199,7 @@ Um die Firmware nur aufzuspielen oder zu aktualisieren, braucht man keine Arduin
    ```
 5. Seriellen Monitor öffnen (Zeilenende „Neue Zeile“). Nach dem Start erscheint die Adresse der Weboberfläche:
    ```
-   # WLAN verbunden: http://192.168.x.x  bzw. http://waegezelle.local
+   # WLAN verbunden: http://192.168.x.x  bzw. http://opensmartpress.local
    ```
    Ohne Zugangsdaten erscheint stattdessen der Name des Einrichtungs-Hotspots.
 
@@ -231,12 +231,12 @@ Eine lokal übersetzte Firmware meldet die Version `dev`; Builds der GitHub-Acti
 
 | Adresse | Inhalt |
 |---|---|
-| `http://waegezelle.local/` | **Hauptseite** mit drei Ansichten: **Setzen** (Setzkurve, Ergebnis der letzten Patrone, Bereitschaft, START/STOPP, Patronen), **Auswertung** (Sortierung, Verteilung, v0, Serien, Trend, Statistik, Ladedaten, Lose vergleichen und verwalten), **Einstellungen** (Einrichtung, Setzablauf, Auswertung, Darstellung, WLAN, Entwicklermodus; im Entwicklermodus zusätzlich Simulation und Protokoll mit Befehlszeile). `/presse` zeigt dieselbe Seite. |
-| `http://waegezelle.local/einrichtung` | **Einrichtungs-Assistent** (erste Inbetriebnahme, Einstellungen › Einrichtung starten): Sicherheit, WLAN, Waage, Antrieb, Antrieb prüfen, Hub |
-| `http://waegezelle.local/geraet` | **Waage & Antrieb** (Service, **nur im Entwicklermodus**): Live-Waage mit Verlauf, Datenrate, Glättung, Rauschtests, Tippbetrieb, Hub kalibrieren, Steifigkeitsprüfung, Protokoll |
-| `http://waegezelle.local/wlan` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Einstellungen › WLAN) |
+| `http://opensmartpress.local/` | **Hauptseite** mit drei Ansichten: **Setzen** (Setzkurve, Ergebnis der letzten Patrone, Bereitschaft, START/STOPP, Patronen), **Auswertung** (Sortierung, Verteilung, v0, Serien, Trend, Statistik, Ladedaten, Lose vergleichen und verwalten), **Einstellungen** (Einrichtung, Setzablauf, Auswertung, Darstellung, WLAN, Entwicklermodus; im Entwicklermodus zusätzlich Simulation und Protokoll mit Befehlszeile). `/presse` zeigt dieselbe Seite. |
+| `http://opensmartpress.local/einrichtung` | **Einrichtungs-Assistent** (erste Inbetriebnahme, Einstellungen › Einrichtung starten): Sicherheit, WLAN, Waage, Antrieb, Antrieb prüfen, Hub |
+| `http://opensmartpress.local/geraet` | **Waage & Antrieb** (Service, **nur im Entwicklermodus**): Live-Waage mit Verlauf, Datenrate, Glättung, Rauschtests, Tippbetrieb, Hub kalibrieren, Steifigkeitsprüfung, Protokoll |
+| `http://opensmartpress.local/wlan` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Einstellungen › WLAN) |
 
-Funktioniert `waegezelle.local` nicht, die IP-Adresse aus dem seriellen Monitor verwenden. Die Seiten liegen
+Funktioniert `opensmartpress.local` nicht, die IP-Adresse aus dem seriellen Monitor verwenden. Die Seiten liegen
 im Flash des Pico und brauchen kein Internet. Der Knopf „Hilfe“ öffnet [help.de.md](help.de.md) (englisch
 [help.md](help.md)) auf GitHub (dafür ist Internet nötig): alle Regler und Kennzahlen erklärt, Einstelltipps,
 Kalibrierablauf.
@@ -315,11 +315,11 @@ den Einstellungen um.
 Die Zugangsdaten werden ohne neue Firmware eingestellt und liegen in `/wlan.bin` im Flash (bleiben bei
 Firmware-Updates erhalten).
 
-1. Hat die Waage keine Zugangsdaten, öffnet sie beim Einschalten das **offene WLAN `Waegezelle-XXXX`**
+1. Hat die Waage keine Zugangsdaten, öffnet sie beim Einschalten das **offene WLAN `OpenSmartPress-XXXX`**
    (XXXX = Ende der MAC-Adresse). Dasselbe passiert, wenn das eingestellte Netz seit dem Einschalten 2 Minuten
    lang nicht erreichbar war, wenn beim Einschalten **START und STOPP gleichzeitig gedrückt** sind, oder mit
    `wlan hotspot` bzw. dem Knopf „Hotspot öffnen“ auf der Seite `/wlan`.
-2. Handy oder Laptop mit `Waegezelle-XXXX` verbinden. Die Einrichtungsseite öffnet sich von selbst
+2. Handy oder Laptop mit `OpenSmartPress-XXXX` verbinden. Die Einrichtungsseite öffnet sich von selbst
    (Anmeldeseite); sonst `http://192.168.42.1/wlan` aufrufen (die Adresse steht auch im seriellen Monitor).
 3. **Netze suchen**, Netz antippen, Passwort eingeben, optional einen Gerätenamen (z. B. `presse-2`, dann
    `http://presse-2.local`; nötig, wenn mehrere Waagen im selben Netz sind), **Speichern und verbinden**.
@@ -406,7 +406,7 @@ Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOP
 
 ### Pressen (Produktion)
 
-Auf der Hauptseite `http://waegezelle.local/` (Ansicht Setzen):
+Auf der Hauptseite `http://opensmartpress.local/` (Ansicht Setzen):
 
 Die Bereitschaft steht rechts als Checkliste; ist etwas offen, ist START gesperrt und der Grund steht darunter.
 Bei der ersten Inbetriebnahme führt der Einrichtungs-Assistent (Einstellungen › Einrichtung starten, `/einrichtung`) einmal durch alles.
@@ -506,7 +506,7 @@ vom Browser geschrieben, der Pico prüft nur den Rahmen `{ }` und die Größe �
 
 ### KI-Agenten (MCP)
 
-Der Pico stellt unter `http://<IP-Adresse>/mcp` (auch `http://waegezelle.local/mcp`) einen
+Der Pico stellt unter `http://<IP-Adresse>/mcp` (auch `http://opensmartpress.local/mcp`) einen
 [MCP](https://modelcontextprotocol.io)-Server bereit. Jeder KI-Agent mit MCP-Unterstützung im selben Netz kann damit
 alle Daten lesen und weiterverarbeiten: Trends, Zusammenhang Halsdruck ↔ Mündungsgeschwindigkeit, Ausreißer, Zustand
 der Messkette. Die IP-Adresse zeigt die WLAN-Seite und das Werkzeug `geraet_status`; sie ist nötig, wenn der Rechner
@@ -530,19 +530,19 @@ Während der Antrieb fährt, antworten `los_uebersicht` und `pressung_kurve` mit
 Werkzeuge gehen immer. **Kein Werkzeug ändert etwas:** Pressen, Fahren und Einstellen bleiben der Weboberfläche
 vorbehalten.
 
-Verbinden (falls `waegezelle.local` nicht aufgelöst wird, die IP-Adresse aus dem seriellen Monitor nehmen):
+Verbinden (falls `opensmartpress.local` nicht aufgelöst wird, die IP-Adresse aus dem seriellen Monitor nehmen):
 
 ```
-claude mcp add --transport http waegezelle http://waegezelle.local/mcp
+claude mcp add --transport http opensmartpress http://opensmartpress.local/mcp
 ```
 
-Programme mit JSON-Konfiguration nehmen `{"mcpServers": {"waegezelle": {"type": "http", "url": "http://waegezelle.local/mcp"}}}`;
-Programme, die nur stdio können, gehen über eine Brücke wie `npx mcp-remote http://waegezelle.local/mcp --allow-http`.
+Programme mit JSON-Konfiguration nehmen `{"mcpServers": {"opensmartpress": {"type": "http", "url": "http://opensmartpress.local/mcp"}}}`;
+Programme, die nur stdio können, gehen über eine Brücke wie `npx mcp-remote http://opensmartpress.local/mcp --allow-http`.
 Cloud-Agenten (z. B. Konnektoren eines Web-Chats) erreichen den Pico im lokalen Netz nicht; der Agent muss auf einem
 Rechner im selben Netz laufen. Den Pico nicht ins Internet stellen (kein Passwort, siehe Hinweise). Test ohne Agent:
 
 ```
-curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"messkette_diagnose\",\"arguments\":{\"verlauf\":false}}}" http://waegezelle.local/mcp
+curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"messkette_diagnose\",\"arguments\":{\"verlauf\":false}}}" http://opensmartpress.local/mcp
 ```
 
 Schutz gegen DNS-Rebinding (eine fremde Webseite im Browser, die ihren Namen auf die IP des Pico umbiegt): Trägt eine
@@ -693,7 +693,7 @@ CORS-Vorabfrage, die der Pico nie erlaubt. So kann keine andere Webseite (Link, 
 eine Fahrt auslösen. Von der Kommandozeile:
 
 ```
-curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://waegezelle.local/cmd
+curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://opensmartpress.local/cmd
 ```
 
 **Los-Archiv (`.wza`, `src/archiv.h`):** alle Dateien von `/s/<id>/` unverändert (little-endian). Kopf 16 Byte:
@@ -704,8 +704,8 @@ Nummer) erst zuletzt an; eine nach Stromausfall stehengebliebene Marke räumt de
 Einspielen von der Kommandozeile:
 
 ```
-curl -o los_0007.wza "http://waegezelle.local/sitzung/archiv?id=7"
-curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --data-binary @los_0007.wza http://waegezelle.local/sitzung/import
+curl -o los_0007.wza "http://opensmartpress.local/sitzung/archiv?id=7"
+curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --data-binary @los_0007.wza http://opensmartpress.local/sitzung/import
 ```
 
 ## Hinweise

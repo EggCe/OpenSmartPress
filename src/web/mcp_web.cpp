@@ -697,7 +697,7 @@ static void initialisieren(const JsonStelle &anfrage) {
 
   ergebnisStart();
   jsonf("{\"protocolVersion\":\"%s\",\"capabilities\":{\"tools\":{\"listChanged\":false}},", version);
-  jsonf("\"serverInfo\":{\"name\":\"waegezelle\",\"title\":\"Waegezelle Presse\",\"version\":\"%s\"},\"instructions\":\"",
+  jsonf("\"serverInfo\":{\"name\":\"opensmartpress\",\"title\":\"OpenSmartPress\",\"version\":\"%s\"},\"instructions\":\"",
         FW_VERSION);
   jsonMaskierung(true);
   jsonText(ANLEITUNG, sizeof(ANLEITUNG) - 1);

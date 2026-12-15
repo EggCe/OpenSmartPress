@@ -129,7 +129,7 @@ async function abfragen(){
   }catch(e){
     ausfall++;
     if(gespeichertUm&&ausfall>2){
-      $("sZustand").textContent=T("Hotspot-Verbindung unterbrochen. Hat die Verbindung geklappt, ist die Waage im gewählten Netz unter http://{0}.local erreichbar.",st?st.name:"waegezelle");
+      $("sZustand").textContent=T("Hotspot-Verbindung unterbrochen. Hat die Verbindung geklappt, ist die Waage im gewählten Netz unter http://{0}.local erreichbar.",st?st.name:"opensmartpress");
     }
   }
   setTimeout(abfragen,1500);

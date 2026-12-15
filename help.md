@@ -38,10 +38,10 @@ page). The log and the Pico's messages stay German; commands are German words (e
 
 ### WLAN setup
 
-Without a saved network the scale opens the open WLAN **`Waegezelle-XXXX`**. Connect to it and the setup page
+Without a saved network the scale opens the open WLAN **`OpenSmartPress-XXXX`**. Connect to it and the setup page
 opens by itself (otherwise `http://192.168.42.1/wlan`): **Search networks**, choose a network, enter the password,
 **Save and connect**. Once connected, the hotspot closes after 60 s; the scale is then reachable at
-`http://waegezelle.local` (or the device name you set).
+`http://opensmartpress.local` (or the device name you set).
 
 - **Change network:** Settings › **Set up Wi-Fi** (page `/wlan`).
 - **Force the hotspot**, e.g. when the old network is gone: hold START and STOPP while switching on. If the
@@ -55,7 +55,7 @@ opens by itself (otherwise `http://192.168.42.1/wlan`): **Search networks**, cho
 
 ### First start-up
 
-At the first start-up the **setup assistant** (`http://waegezelle.local/einrichtung`) guides you through
+At the first start-up the **setup assistant** (`http://opensmartpress.local/einrichtung`) guides you through
 everything the press needs. As long as the setup is not completed, the main page opens it by itself; **Later**
 closes it for this browser tab. Seating stays locked by the firmware until scale and drive are set up – skipping
 the assistant does not bypass that. To run it again (new load cell, other spindle, changed wiring): Settings ›
@@ -114,7 +114,7 @@ Tare is the zero point in counts, the factor is counts per gram (most recently a
 
 ### Layout of the interface
 
-The main page `http://waegezelle.local/` has three views (navigation at the top):
+The main page `http://opensmartpress.local/` has three views (navigation at the top):
 
 - **Seating** – seating curve, result of the last cartridge (class, neck tension, position in the tolerance band,
   batch progress), readiness as a checklist (die tared, stroke calibrated, batch chosen), next case no.,

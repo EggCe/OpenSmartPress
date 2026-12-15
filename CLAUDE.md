@@ -65,7 +65,7 @@ translation (see "Bilingual docs and UI" above).
   `nullpunkt.h` — keep those free of
   `<Arduino.h>` and put new pure logic there with a test. `.github/workflows/firmware.yml` runs the tests and the
   compile check (no warnings, RAM limit, `ram_pruefen.py`). Everything else is verified on hardware via the serial monitor (newline
-  line ending; `h` = help, `i` = status) or the web UI at `http://waegezelle.local/`.
+  line ending; `h` = help, `i` = status) or the web UI at `http://opensmartpress.local/`.
 - **Releases:** a tag `v*` makes `.github/workflows/firmware.yml` write `fw_version.h` (git-ignored, sketch root,
   read by `src/version.h`: `FW_VERSION`, else `"dev"`; CI commits get `dev-<sha7>`) and publish
   `waegezelle-<tag>-pico2w.uf2` + `.sha256` as a GitHub release (hyphen in the tag = pre-release). The version goes
@@ -235,7 +235,7 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.st
 - **WLAN setup** (`src/web/wlan.*`, `wlan_web.cpp`, page `seiten/wlan_seite.h`): credentials in `/wlan.bin`
   (`WlanZugang`, 128 B, `"WLN1"`, saved immediately via `wlanZugangSpeichern()` in `einstellungen.cpp`). Without
   credentials, after 2 min without connection since boot/change, with START+STOPP held at boot, or `wlan hotspot`,
-  an open AP `Waegezelle-XXXX` + `DNSServer` runs (AP_STA). A request hook (`server.addHook`) redirects every
+  an open AP `OpenSmartPress-XXXX` + `DNSServer` runs (AP_STA). A request hook (`server.addHook`) redirects every
   hotspot request except `/wlan*`, `/stil.css`, `/sprache.js` to `/wlan`. arduino-pico's `WiFi.beginNoBlock()`
   actually blocks until the join finishes: timeout is set to 3 s, attempts never run while `antrieb::beschaeftigt()`
   and, with the AP open, only without AP clients. Call `WiFi.mode(WIFI_AP_STA)` before `begin` while the AP runs

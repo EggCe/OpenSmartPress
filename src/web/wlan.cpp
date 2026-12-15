@@ -19,7 +19,7 @@
 #define WLAN_VORGABE 0
 #endif
 
-static const char NAME_STANDARD[] = "waegezelle";
+static const char NAME_STANDARD[] = "opensmartpress";
 
 static constexpr uint32_t VERSUCH_MS        = 3000;    // WiFi-Timeout eines Versuchs (blockiert Kern 0)
 static constexpr uint32_t WIEDERHOLEN_MS    = 20000;   // neuer Versuch ohne Hotspot
@@ -120,7 +120,7 @@ static void hotspotStarten(bool vonHand) {
   hotspotGastMs = millis();
   uint8_t mac[6];
   WiFi.macAddress(mac);
-  snprintf(hotspotSsid, sizeof(hotspotSsid), "Waegezelle-%02X%02X", mac[4], mac[5]);
+  snprintf(hotspotSsid, sizeof(hotspotSsid), "OpenSmartPress-%02X%02X", mac[4], mac[5]);
   if (staAktiv) WiFi.mode(WIFI_AP_STA);
   if (WiFi.beginAP(hotspotSsid) != WL_CONNECTED) {   // ohne Passwort: offen
     meld.println(F("# WLAN: Einrichtungs-Hotspot konnte nicht gestartet werden."));
