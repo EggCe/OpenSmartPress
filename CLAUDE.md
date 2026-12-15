@@ -41,7 +41,7 @@ translation (see "Bilingual docs and UI" above).
 
 ## Build / run
 
-- Arduino sketch; the folder must be named `Waegezelle_Test`. All code except `setup/loop/setup1/loop1` lives in `src/`,
+- Arduino sketch; the folder must be named `OpenSmartPress`. All code except `setup/loop/setup1/loop1` lives in `src/`,
   which Arduino compiles recursively. The `.ino` includes headers as `"src/..."`; files inside `src/` include each other
   with relative paths (`"../adc.h"` from `src/web/`).
 - Core: "Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower **6.4.0**, board "Raspberry Pi Pico 2W", CPU

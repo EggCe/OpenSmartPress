@@ -181,16 +181,16 @@ Um die Firmware nur aufzuspielen oder zu aktualisieren, braucht man keine Arduin
 
 1. **Arduino IDE** installieren und den Core **„Raspberry Pi Pico/RP2040/RP2350“ von Earle Philhower**
    über den Boardverwalter hinzufügen (entwickelt mit Version 6.4.0). Weitere Bibliotheken sind nicht nötig.
-2. Repository klonen. Der Ordner muss `Waegezelle_Test` heißen, damit die Arduino IDE
+2. Repository klonen. Der Ordner muss weiterhin `OpenSmartPress` heißen, damit die Arduino IDE
    den Sketch öffnet.
    ```
-   git clone https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
+   git clone https://github.com/EggCe/OpenSmartPress.git
    ```
 3. *Optional (Entwicklung):* `wlan_zugang.beispiel.h` nach **`wlan_zugang.h`** kopieren und SSID und Passwort
    eintragen (nur 2,4-GHz-Netze). Diese Datei wird nicht ins Repository übernommen; sie gilt nur, solange keine
    Zugangsdaten über die Seite `/wlan` gespeichert sind. Ohne sie startet die Waage im Einrichtungs-Hotspot
    (siehe [WLAN einrichten](#wlan-einrichten)).
-4. `Waegezelle_Test.ino` öffnen, Board **„Raspberry Pi Pico 2W“**, unter *Werkzeuge → CPU Architecture*
+4. `OpenSmartPress.ino` öffnen, Board **„Raspberry Pi Pico 2W“**, unter *Werkzeuge → CPU Architecture*
    **„ARM“** und unter *Werkzeuge → Flash Size* **„4MB (Sketch: 2MB, FS: 2MB)“** wählen, dann hochladen
    (ein anderes Board oder RISC-V bricht das Übersetzen mit einer Meldung ab). Im Dateisystem liegen die
    Sitzungen. Mit arduino-cli:
@@ -585,8 +585,8 @@ WLAN-Code darf im arduino-pico-Core ohne FreeRTOS nur auf Kern 0 laufen, daher d
 Der Programmcode liegt in `src/`; die Arduino IDE übersetzt diesen Ordner automatisch mit.
 
 ```
-Waegezelle_Test/
-├── Waegezelle_Test.ino        setup/loop (Kern 0) und setup1/loop1 (Kern 1)
+OpenSmartPress/
+├── OpenSmartPress.ino        setup/loop (Kern 0) und setup1/loop1 (Kern 1)
 ├── wlan_zugang.beispiel.h     Vorlage für wlan_zugang.h (optionale WLAN-Vorgabe für die Entwicklung)
 ├── LICENSE                    CC BY-NC-SA 4.0 (gesamtes Projekt)
 ├── src/

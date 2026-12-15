@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: Waegezelle_Test          # Arduino verlangt: Ordnername = Sketchname
+          path: OpenSmartPress          # Arduino verlangt: Ordnername = Sketchname
 
       - uses: arduino/setup-arduino-cli@v2
 
@@ -54,7 +54,7 @@ jobs:
           arduino-cli core install rp2040:rp2040@${CORE_VERSION}
 
       - name: Firmware-Version festlegen
-        working-directory: Waegezelle_Test
+        working-directory: OpenSmartPress
         run: |
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then v="${GITHUB_REF_NAME}"; else v="dev-${GITHUB_SHA::7}"; fi
           printf '#define FW_VERSION "%s"\n' "$v" > fw_version.h
@@ -62,13 +62,13 @@ jobs:
           echo "Firmware-Version: $v"
 
       - name: Uebersetzen
-        working-directory: Waegezelle_Test
+        working-directory: OpenSmartPress
         run: |
           set -o pipefail
           arduino-cli compile --fqbn "$FQBN" --warnings all --build-path "$RUNNER_TEMP/build" . 2>&1 | tee build.log
 
       - name: Keine Warnungen
-        working-directory: Waegezelle_Test
+        working-directory: OpenSmartPress
         run: |
           if grep -n "warning:" build.log; then
             echo "::error::Die Firmware muss ohne Compiler-Warnungen uebersetzen."
@@ -76,7 +76,7 @@ jobs:
           fi
 
       - name: Statischer RAM unter RAM_MAX
-        working-directory: Waegezelle_Test
+        working-directory: OpenSmartPress
         run: |
           ram=$(grep -oE 'Global variables use [0-9]+ bytes' build.log | grep -oE '[0-9]+')
           echo "Statischer RAM: ${ram} Byte (Grenze ${RAM_MAX})"
@@ -86,13 +86,13 @@ jobs:
           fi
 
       - name: Interrupt-Routinen ohne Aufrufe in den Flash
-        working-directory: Waegezelle_Test
+        working-directory: OpenSmartPress
         run: python3 tools/ram_pruefen.py "$RUNNER_TEMP/build"
 
       - name: UF2-Datei bereitstellen
         run: |
           mkdir -p "$RUNNER_TEMP/fw"
-          cp "$RUNNER_TEMP/build/Waegezelle_Test.ino.uf2" "$RUNNER_TEMP/fw/waegezelle-${FW_VERSION}-pico2w.uf2"
+          cp "$RUNNER_TEMP/build/OpenSmartPress.ino.uf2" "$RUNNER_TEMP/fw/waegezelle-${FW_VERSION}-pico2w.uf2"
           cd "$RUNNER_TEMP/fw" && sha256sum *.uf2 > "waegezelle-${FW_VERSION}-pico2w.uf2.sha256"
 
       - uses: actions/upload-artifact@v4

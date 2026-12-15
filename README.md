@@ -182,16 +182,16 @@ To only install or update the firmware you don't need the Arduino IDE: see
 
 1. Install the **Arduino IDE** and add the core **"Raspberry Pi Pico/RP2040/RP2350" by Earle Philhower**
    via the boards manager (developed with version 6.4.0). No other libraries are needed.
-2. Clone the repository. The folder must be named `Waegezelle_Test` so that the
+2. Clone the repository. The folder must keep its name `OpenSmartPress` so that the
    Arduino IDE opens the sketch.
    ```
-   git clone https://github.com/EggCe/OpenSmartPress.git Waegezelle_Test
+   git clone https://github.com/EggCe/OpenSmartPress.git
    ```
 3. *Optional (development):* copy `wlan_zugang.beispiel.h` to **`wlan_zugang.h`** and enter SSID and password
    (2.4 GHz networks only). This file is not committed to the repository; it only applies as long as no
    credentials have been saved via the `/wlan` page. Without it the scale starts in the setup hotspot
    (see [WLAN setup](#wlan-setup)).
-4. Open `Waegezelle_Test.ino`, select board **"Raspberry Pi Pico 2W"**, under *Tools → CPU Architecture*
+4. Open `OpenSmartPress.ino`, select board **"Raspberry Pi Pico 2W"**, under *Tools → CPU Architecture*
    **"ARM"** and under *Tools → Flash Size* **"4MB (Sketch: 2MB, FS: 2MB)"**, then upload (any other board or
    RISC-V stops the build with a message). The file system holds the sessions. With arduino-cli:
    ```
@@ -582,8 +582,8 @@ The program code is in `src/`; the Arduino IDE compiles this folder automaticall
 code are German.
 
 ```
-Waegezelle_Test/
-├── Waegezelle_Test.ino        setup/loop (core 0) and setup1/loop1 (core 1)
+OpenSmartPress/
+├── OpenSmartPress.ino        setup/loop (core 0) and setup1/loop1 (core 1)
 ├── wlan_zugang.beispiel.h     template for wlan_zugang.h (optional WLAN default for development)
 ├── LICENSE                    CC BY-NC-SA 4.0 (whole project)
 ├── src/

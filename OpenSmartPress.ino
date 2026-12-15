@@ -1,5 +1,5 @@
 /*
- * Waegezelle_Test.ino
+ * OpenSmartPress.ino
  * Testsoftware für eine 50-kg-Wägezelle am ADS1256 mit Raspberry Pi Pico 2 W / WH (RP2350)
  * und kraftüberwachtem Schrittmotor-Antrieb (HB808C)
  *
