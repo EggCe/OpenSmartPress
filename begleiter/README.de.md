@@ -92,6 +92,7 @@ Name: `los_NNNN_zusatz.json`. UTF-8-JSON:
 | `begleiter.css` | blendet die gerätegebundenen Teile der Pressseite über ihre ids aus |
 | `sw.js` | Service Worker: erst das Netz (höchstens 3 s), sonst der Cache – läuft am Schießstand offline |
 | `manifest.webmanifest`, `icon*.svg/png` | installierbare App |
+| `beispiel.wza` | Beispiel-Los (Kopie von `tests/ppc2785.wza`): wird einmal geöffnet, solange auf dem Gerät kein Los liegt (localStorage `wz_beg_beispiel`); gelöscht kommt es nicht wieder |
 | `dist/` | Ergebnis des Bauens (nicht in git) |
 
 ```

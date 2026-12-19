@@ -2,6 +2,8 @@
 
 ![OpenSmartPress: press with stepper motor and load cell next to a laptop showing the web UI with seating curves](docs/osp.jpeg)
 
+**Try it in the browser:** [companion app](https://eggce.github.io/OpenSmartPress/) – the press page without a Pico, opens with an example batch ([details](begleiter/README.md))
+
 **English** · [Deutsch](README.de.md)
 
 Precise force and weight measurement with a 50 kg load cell, a 24-bit **ADS1256** ADC and a

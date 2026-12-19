@@ -15,6 +15,9 @@
  * Alles andere unter "/" bekommt 404. Aufbau des Archivs: README (Los-Archiv) und src/archiv.h; Format der
  * Zusatzdaten-Datei für den Rückweg: begleiter/README.md.
  *
+ * Liegt auf dem Gerät noch kein Los und wurde das Beispiel noch nie geladen (localStorage wz_beg_beispiel), wird
+ * beispiel.wza (aus tests/ppc2785.wza) als Vorgabe-Los geöffnet; nach dem Löschen kommt es nicht wieder.
+ *
  * Wird ein Los erneut geöffnet (gleiche Erstellzeit und gleicher Name), ersetzt das neue Archiv das alte; im
  * Begleiter geänderte Zusatzdaten werden mit zZusammenfuehren() der Pressseite auf den neuen Stand übertragen.
  */
@@ -25,6 +28,7 @@ const LOSE=new Map();                                          // lid -> {r: Dat
 let aktiv=0,quote=0;
 try{aktiv=+localStorage.getItem("wz_beg_aktiv")||0;}catch(e){}
 const tx=(s,...a)=>typeof T==="function"?T(s,...a):s.replace(/\{(\d)\}/g,(m,i)=>String(a[i]));
+const fetchOriginal=window.fetch.bind(window);
 const melden=(t,art)=>typeof meldung==="function"?meldung(t,art):alert(t);
 
 // ---------- IndexedDB ----------
@@ -44,7 +48,7 @@ const dbLoeschen=lid=>dbAuftrag("readwrite",s=>s.delete(lid));
 const bereit=dbAuftrag("readonly",s=>s.getAll()).then(alle=>{
   for(const r of alle||[]){try{LOSE.set(r.lid,{r,dateien:wzaLesen(r.wza).dateien});}catch(e){console.error(e);}}
   if(!LOSE.has(aktiv))aktiv=0;
-}).catch(e=>console.error(e)).then(()=>{
+}).catch(e=>console.error(e)).then(beispielLaden).then(()=>{
   if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{quote=e.quota||0;}).catch(()=>{});
   leisteZeigen();
 });
@@ -84,9 +88,23 @@ function zusatzText(dateien){                                 // zusatz.json des
 const eintraege=L=>Math.floor(L.dateien.get("index.bin").length/128);   // mit gelöschten (wie /sitzungen des Pico)
 const vorhanden=L=>{const u=L.dateien.get("index.bin");let n=0;for(let o=0;o+128<=u.length;o+=128)if(u[o+17]!==3)n++;return n;};
 
+// Vorgabe-Los: einmalig beispiel.wza öffnen, solange das Gerät leer ist
+async function beispielLaden(){
+  try{
+    if(LOSE.size||localStorage.getItem("wz_beg_beispiel"))return;
+    const r=await fetchOriginal("beispiel.wza");
+    if(!r.ok)return;
+    await losUebernehmen(await r.arrayBuffer());
+    localStorage.setItem("wz_beg_beispiel","1");
+  }catch(e){console.warn(e);}
+}
+
 // Archiv übernehmen: neues Los oder Ersatz für dasselbe Los (Erstellzeit + Name, ohne Uhr Nummer + Name)
 async function losOeffnen(buf){
   await bereit;
+  return losUebernehmen(buf);
+}
+async function losUebernehmen(buf){
   const a=wzaLesen(buf);
   const alt=[...LOSE.values()].find(L=>L.r.qname===a.name&&(a.et>0?L.r.et===a.et:L.r.et===0&&L.r.qid===a.id));
   const basis=zusatzText(a.dateien);
@@ -179,7 +197,6 @@ async function antwort(pfad,q,methode,init){
   if(pfad==="/cmd"||pfad==="/zeit")return new Response("",{status:200});
   return nichts();
 }
-const fetchOriginal=window.fetch.bind(window);
 window.fetch=(eingabe,init)=>{
   if(typeof eingabe==="string"&&eingabe.startsWith("/")){
     const u=new URL(eingabe,"http://pico");

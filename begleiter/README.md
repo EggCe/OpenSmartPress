@@ -88,6 +88,7 @@ Name: `los_NNNN_zusatz.json`. UTF-8 JSON:
 | `begleiter.css` | hides the device-only parts of the press page by their ids |
 | `sw.js` | service worker: network first (max. 3 s), else cache – works offline at the range |
 | `manifest.webmanifest`, `icon*.svg/png` | installable app |
+| `beispiel.wza` | example batch (copy of `tests/ppc2785.wza`): opened once while the device holds no batch (localStorage `wz_beg_beispiel`); once deleted it does not come back |
 | `dist/` | build output (git-ignored) |
 
 ```

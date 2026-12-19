@@ -6,7 +6,8 @@ Nimmt die Raw-String-Literale aus src/web/seiten/presse.h (Seite), webstil.h (st
 (sprache.js) und schreibt mit den Dateien aus begleiter/ eine statische Web-App nach begleiter/dist/:
   index.html    Pressseite mit relativen Pfaden, weiche.js vor allen anderen Skripten, Leiste (leiste.html)
                 hinter <main id="oben">, Manifest und Symbole, <body class="begleiter"> (Ansicht Schießstand)
-  stil.css, sprache.js, weiche.js, begleiter.css, manifest.webmanifest, icon.svg, icon-192.png, icon-512.png
+  stil.css, sprache.js, weiche.js, begleiter.css, manifest.webmanifest, icon.svg, icon-192.png, icon-512.png,
+                beispiel.wza (Beispiel-Los, wird geladen, solange auf dem Gerät noch nie ein Los lag)
   sw.js         Service Worker mit VERSION = Prüfsumme aller Dateien (neuer Cache bei jeder Änderung)
 Die CI veröffentlicht begleiter/dist/ über GitHub Pages (.github/workflows/begleiter.yml).
 
@@ -23,7 +24,8 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parent.parent
 SEITEN = WURZEL / "src" / "web" / "seiten"
 QUELLE = WURZEL / "begleiter"
-KOPIEREN = ["weiche.js", "begleiter.css", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"]
+KOPIEREN = ["weiche.js", "begleiter.css", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png",
+            "beispiel.wza"]
 
 
 def literal(datei):

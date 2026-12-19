@@ -9,7 +9,7 @@
 const VERSION = "__VERSION__";
 const CACHE = "begleiter-" + VERSION;
 const DATEIEN = ["./", "index.html", "stil.css", "sprache.js", "weiche.js", "begleiter.css", "manifest.webmanifest",
-  "icon.svg", "icon-192.png", "icon-512.png"];
+  "icon.svg", "icon-192.png", "icon-512.png", "beispiel.wza"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
