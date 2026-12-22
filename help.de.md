@@ -633,8 +633,9 @@ Setztiefe folgt der Setzkraft. Mit `mp nachg <µm/N>` (Feld „Nachgiebigkeitsau
 übernehmen“ der [Steifigkeitsprüfung](#steifigkeit-prüfen) automatisch) rechnet die Firmware den Endpunkt bei jedem
 Messwert nach: Das Setzen endet, wo Motorposition − (Kraft − Kraft beim Kalibrieren) × Nachgiebigkeit den
 kalibrierten Endpunkt erreicht, also an derselben wahren Lage des Presskopfs wie beim Kalibrieren. Steht der
-Presskopf kurz davor (innerhalb 0,1 mm) auf einem Anschlag der Matrize, steigt die Kraft so steil wie am Rahmen; ab
-der halben Rahmensteifigkeit über 0,02 mm endet das Setzen mit „Anschlag der Matrize“. Die Maximalkraft stoppt
+Presskopf davor auf einem Anschlag der Matrize, steigt die Kraft so steil wie am Rahmen, und das Setzen endet mit
+„Anschlag der Matrize“: bis 0,1 mm vor dem Endpunkt ab der halben Rahmensteifigkeit über 0,02 mm, bis 0,5 mm davor ab
+70 % über 0,08 mm. Die Maximalkraft stoppt
 weiterhin jede Fahrt. Die Kurve behält den Motorweg und endet mit Ausgleich deshalb hinter 0 (positiver Weg); „Nachgiebigkeit abziehen“
 unter Einstellungen › Auswertung zeigt den wahren Weg. `ueber` (Überlauf der Kalibrierung) kann auf dem Standard von
 10 Schritten bleiben. 0 = aus (Setzen bis zur kalibrierten Motorposition wie bisher).

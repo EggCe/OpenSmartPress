@@ -13,7 +13,7 @@
  * Pressvorgang (BefehlTyp::PRESSEN): Eilgang bis presseAnfahrt, mit vPressMmS bis
  * presseEnde (kalibrierter Endpunkt; Maximalkraft beendet früher), Haltezeit, zurück
  * zur Startposition. Mit Nachgiebigkeitsausgleich (ausgleichQ20 > 0) liegt das Ende um die
- * Rahmenfederung bei der aktuellen Kraft tiefer; ein Anschlag der Matrize kurz davor beendet früher. Während Drücken und Halten schreibt messwertIsr() jede Probe
+ * Rahmenfederung bei der aktuellen Kraft tiefer; ein Anschlag der Matrize davor beendet früher (AnschlagWaechter). Während Drücken und Halten schreibt messwertIsr() jede Probe
  * (Position + Last) in einen Ringpuffer, den Kern 0 mit aufzeichnungHolen() leert.
  *
  * Simulation (Param::simulation): ohne Motor laufen die Schrittimpulse ins Leere, die
@@ -35,6 +35,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include "AnschlagWaechter.h"
 
 namespace antrieb {
 
@@ -66,13 +67,12 @@ struct Param {
   // Nachgiebigkeitsausgleich beim Drücken: der Rahmen federt unter der Setzkraft zurück, die
   // Motorposition allein trifft den Endpunkt der Matrize deshalb nicht. Ziel ist die Stelle, an der
   // pos - (last - ausgleichRef) * Nachgiebigkeit = presseEnde ist (gleiche wahre Lage wie beim
-  // Kalibrieren). Ein steiler Kraftanstieg kurz davor (Anschlag der Matrize) beendet das Drücken auch.
+  // Kalibrieren). Ein steiler Kraftanstieg davor (Anschlag der Matrize) beendet das Drücken auch.
   int32_t  ausgleichQ20  = 0;      // Nachgiebigkeit in Schritten je Count x 2^20 (0 = aus)
   int32_t  ausgleichRef  = 0;      // Last am kalibrierten Endpunkt (Counts über Tara)
   int32_t  presseEndeMax = 0;      // weiteste Fahrt beim Drücken (presseEnde + größter Ausgleich)
-  int32_t  blockFenster  = 16;     // Anschlag: Kraftanstieg über so viele Schritte (2..32) ...
-  int32_t  blockCounts   = 0;      // ... von mindestens so vielen Counts (halbe Rahmensteifigkeit)
-  int32_t  blockBereich  = 0;      // Anschlagerkennung erst so viele Schritte vor dem Ziel (ausgeglichen)
+  AnschlagWaechter::Grenze blockKurz;   // Anschlagerkennung: kurzes Fenster dicht am Ziel ...
+  AnschlagWaechter::Grenze blockLang;   // ... und langes Fenster schon weiter davor
   // Simulation ohne Motor und Last: die Kraft wird im ADC-Interrupt aus der Position berechnet
   uint8_t  simulation     = 0;
   float    countsProGramm = 16.1f; // |Faktor|, rechnet die simulierte Kraft in Counts um

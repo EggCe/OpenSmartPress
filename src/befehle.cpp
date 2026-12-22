@@ -342,6 +342,7 @@ void verarbeiteBefehl(char *text) {
     if (!a1 || !isfinite(f) || f == 0.0f) { meld.println(F("# Aufruf: f <Counts pro Gramm>, ungleich 0")); return; }
     cfg.faktor = f;
     cfg.kalibriert = 1;
+    antriebSenden(antrieb::BefehlTyp::PARAM, 0);
     meld.printf("# Kalibrierfaktor gesetzt: %.5f Counts/g (mit 's' speichern)\n", cfg.faktor);
     sendeCfg();
     return;
@@ -359,6 +360,7 @@ void verarbeiteBefehl(char *text) {
     }
     uint8_t modus = cfg.modus;     // Ausgabemodus beibehalten
     standardEinstellungen();
+    antriebSenden(antrieb::BefehlTyp::PARAM, 0);
     filterReset();
     if (adsOk) setzeRate(cfg.drateCode, false);
     pufferSenden();

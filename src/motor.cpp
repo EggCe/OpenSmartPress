@@ -96,8 +96,8 @@ float motorNachgiebigkeit() {
 // Nachgiebigkeitsausgleich beim Setzen: Der Rahmen (Spindel, Wägezelle, Matrize) federt unter der Setzkraft
 // zurück, bei 2,6 µm/N und 250 N um 0,65 mm. Beim Kalibrieren stand am Endpunkt kalKraftG an, also wird das
 // Ziel um (Kraft - kalKraftG) x Nachgiebigkeit tiefer gelegt; Kern 1 rechnet das je Messwert nach. Dazu die
-// Anschlagerkennung: steigt die Kraft kurz vor dem Ziel auf 0,02 mm so steil wie am Rahmen (halbe
-// Steifigkeit), steht der Presskopf auf der Matrize.
+// Anschlagerkennung (treiber/AnschlagWaechter.h): steigt die Kraft vor dem Ziel etwa so steil wie am Rahmen,
+// steht der Presskopf auf der Matrize.
 static void ausgleichSetzen(antrieb::Param &p) {
   p.ausgleichQ20 = 0;
   p.presseEndeMax = mot.kalEnde;
@@ -111,11 +111,8 @@ static void ausgleichSetzen(antrieb::Param &p) {
   p.ausgleichRef = (int32_t)lround(mot.kalKraftG * fa);
   const long mehr = lround((double)(p.maxCounts - p.ausgleichRef) * sProCount) + 1;
   if (mehr > 0) p.presseEndeMax = mot.kalEnde + (int32_t)mehr;
-  long w = lround(0.02 * mot.schritteProMm);
-  w = constrain(w, 2L, 32L);
-  p.blockFenster = (int32_t)w;
-  p.blockCounts  = (int32_t)lround(0.5 * (double)w / sProCount);
-  p.blockBereich = (int32_t)lround(0.1 * mot.schritteProMm);
+  p.blockKurz = AnschlagWaechter::grenzeKurz(sProCount, mot.schritteProMm);
+  p.blockLang = AnschlagWaechter::grenzeLang(sProCount, mot.schritteProMm);
 }
 
 // Parameter für Kern 1; Kraftgrenzen aus aktueller Tara und Faktor in Counts umgerechnet

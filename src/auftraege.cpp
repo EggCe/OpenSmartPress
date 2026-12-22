@@ -6,6 +6,7 @@
 #include "einstellungen.h"
 #include "adc.h"
 #include "filter.h"
+#include "motor.h"
 #include "usb_ausgabe.h"
 #include "verarbeitung.h"
 #include "web/wlan.h"
@@ -122,6 +123,7 @@ static void auftragFertig() {
   if (a == AUFTRAG_TARA) {
     if (auftragClip) { meld.println(F("# Tara NICHT uebernommen.")); return; }
     cfg.tara = stat.roh.mittel;
+    antriebSenden(antrieb::BefehlTyp::PARAM, 0);   // Kraftüberwachung und Lastanzeige sofort mit neuer Tara
     meld.printf("# Tara gesetzt: %.1f Counts (%.3f uV Brueckenoffset), Streuung %.2f Counts\n",
                 cfg.tara, cfg.tara * uvProCount, sigma);
     meld.println(F("# Mit 's' dauerhaft speichern."));
@@ -146,6 +148,7 @@ static void auftragFertig() {
     }
     cfg.faktor = (float)(delta / (double)auftragGewichtG);   // Vorzeichen bleibt erhalten
     cfg.kalibriert = 1;
+    antriebSenden(antrieb::BefehlTyp::PARAM, 0);
     // Plausibilität: daraus berechnete Empfindlichkeit der Zelle in mV/V
     double empf = fabs((double)cfg.faktor) * NENNLAST_G * uvProCount / 1000.0 / ERREGUNG_V;
     meld.printf("# Kalibriert mit %.2f g: Aenderung %.1f Counts (%.3f uV)\n",

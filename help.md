@@ -636,8 +636,8 @@ follows the seating force. With `mp nachg <µm/N>` (field "Compliance compensati
 the seating page" of the [stiffness check](#checking-the-stiffness)) the firmware recalculates the end point for
 every measured value: seating ends where motor position − (force − force at calibration) × compliance reaches the
 calibrated end point, i.e. at the same real position of the press head as during calibration. If the press head
-sits on a die stop shortly before (within 0.1 mm), the force rises as steeply as on the frame; at half the frame
-stiffness over 0.02 mm seating ends with "Die stop reached". The maximum force still stops every move. The curve
+sits on a die stop before that, the force rises as steeply as on the frame and seating ends with "Die stop reached":
+within 0.1 mm of the end point at half the frame stiffness over 0.02 mm, within 0.5 mm at 70 % over 0.08 mm. The maximum force still stops every move. The curve
 keeps the motor path, so with compensation it ends beyond 0 (positive path); "Subtract compliance" under Settings › Evaluation shows
 the real path. `ueber` (overtravel of the calibration) can stay at the default of 10 steps. 0 = off (seating to the
 calibrated motor position as before).

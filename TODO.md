@@ -19,6 +19,9 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 - [ ] `wd`: Stapel-Hochwassermarken beider Kerne werden angezeigt
 - [ ] `nv` bis 30 000 SPS: „Verlorene Werte“ bleibt 0
 - [ ] Motor stoppt bei Kontakt bzw. Maximalkraft (Kraftüberwachung im ADC-Interrupt)
+- [ ] Nachgiebigkeitsausgleich: Setzen auf den Anschlag der Matrize endet mit „Anschlag der Matrize“ statt bei der
+      Maximalkraft (zuerst mit kleinem `mp fmax`); normale Patronen enden weiter am Ziel
+- [ ] Direkt nach einer neuen Tara mit anderer Last `mot kal`: Kontakt erst am Werkzeug, nicht in der Luft
 - [ ] Pressung mit `sim an`, Sitzung speichern (Flash-Schreiben bei angehaltenem Kern 1),
       auf der Pressseite wird die Rohdaten-CSV angeboten (Puffer jetzt 16384 Werte)
 - [ ] WLAN verbinden und Einrichtungs-Hotspot (START + STOPP beim Einschalten)

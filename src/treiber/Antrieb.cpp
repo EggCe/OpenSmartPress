@@ -10,6 +10,8 @@
  * (sende/stopp) und die Ereignis-Warteschlange zu.
  */
 #include "Antrieb.h"
+#include "AnschlagWaechter.h"
+#include "LastFilter.h"
 #include "SensorWaechter.h"
 #include <hardware/pwm.h>
 #include <hardware/gpio.h>
@@ -52,11 +54,8 @@ static float    vIst = 0.0f, vMax = 0.0f, vStart = 0.0f, acc = 100.0f;   // Schr
 static uint32_t letzteRampeUs = 0;
 
 // Kraft (aus dem ADC-Interrupt)
-static int32_t           puf4[4] = {0, 0, 0, 0};
-static uint8_t           pufIndex = 0;
-static int32_t           puf4Summe = 0;
+static LastFilter        lastFilter;                             // Mittel über 4 Werte und langsames Mittel (Bezug für den Kontakt)
 static volatile int32_t  lastMittel = 0;         // Last über Tara, Mittel über 4 Werte
-static volatile int32_t  emaQ4 = 0;              // langsames Mittel (x16) als Bezug für den Kontakt
 static volatile bool     kontaktScharf = false;
 static volatile int32_t  kontaktReferenz = 0;
 static volatile uint32_t letzterMesswertUs = 0;
@@ -101,11 +100,8 @@ static volatile uint8_t   aufzeichnungPhase = 0;         // 0 = aus, sonst PHASE
 
 // Nachgiebigkeitsausgleich und Anschlagerkennung beim Drücken (nur im ADC-Interrupt benutzt,
 // vor dem Start der Fahrt in presseDruecken() zurückgesetzt)
-static const int32_t      BLOCK_N = 64;                  // Zweierpotenz, > Param::blockFenster
 static volatile bool      ausgleichAktiv = false;
-static int32_t            blockLast[BLOCK_N];            // Last (Mittel über 4) beim Erreichen der Position
-static int32_t            blockPos = 0;                  // letzte eingetragene Position
-static int32_t            blockAnzahl = 0;               // eingetragene Positionen seit Beginn des Drückens
+static AnschlagWaechter   anschlag;
 
 // Simulation (Kern 1; Modell wird im ADC-Interrupt gelesen)
 static const float SIM_WERKZEUG_G_PRO_SCHRITT = 20.0f;   // Steifigkeit des virtuellen Werkzeugs
@@ -230,6 +226,10 @@ static void parameterUebernehmen(const Param &neu) {
     simWerkstueck = false;
     simZufall = time_us_32() | 1u;
   }
+  // Lastfilter auf den neuen Bezug umrechnen: die Kontaktsuche startet direkt nach der Parameterübernahme
+  if (neu.simulation != P.simulation) lastFilter.setzen(neu.simulation ? 0 : (sensorRoh - neu.tara) * neu.vorzeichen);
+  else if (!neu.simulation && messwerteDa) lastFilter.bezugWechseln(P.tara, P.vorzeichen, neu.tara, neu.vorzeichen);
+  lastMittel = lastFilter.mittel();
   P = neu;
   restore_interrupts(irq);
   if (!initOk) return;
@@ -380,8 +380,7 @@ static void presseDruecken() {
   int32_t ende = P.presseEnde;
   if (P.ausgleichQ20 > 0 && P.presseEndeMax > P.presseEnde) {
     // Ausgleich: die Fahrt reicht bis zum größten Ausgleich, messwertIsr() hält am ausgeglichenen Ziel
-    blockPos = pos;
-    blockAnzahl = 0;
+    anschlag.start(pos);
     __dmb();
     ausgleichAktiv = true;
     ende = P.presseEndeMax;
@@ -538,7 +537,7 @@ static void ausfuehren(BefehlTyp t, int32_t schritte, const Param &p) {
       referenziert = false;
       simWerkstueck = false;                             // Simulation: Kalibrieren ohne Werkstück
       startPos = pos;
-      kontaktReferenz = emaQ4 >> 4;                      // Last vor Fahrtbeginn (Werkzeug in der Luft)
+      kontaktReferenz = lastFilter.langsam();                     // Last vor Fahrtbeginn (Werkzeug in der Luft)
       kontaktScharf = true;
       zustand = Zustand::SUCHE;
       const int32_t weg = (int32_t)lroundf(P.hubMm * P.schritteProMm);
@@ -683,23 +682,13 @@ void schritt() {
 }
 
 // Drücken mit Nachgiebigkeitsausgleich (aus messwertIsr, Abwärtsfahrt): am ausgeglichenen Ziel oder bei
-// einem Kraftanstieg so steil wie am Rahmen kurz davor (Anschlag der Matrize) anhalten. m = Last (Mittel über 4).
+// einem Kraftanstieg etwa so steil wie am Rahmen davor (Anschlag der Matrize) anhalten. m = Last (Mittel über 4).
 static inline __attribute__((always_inline)) void ausgleichPruefen(int32_t m) {
   const int32_t p = pos;
   const int32_t komp = (int32_t)(((int64_t)(m - P.ausgleichRef) * P.ausgleichQ20) >> 20);
   const int32_t rest = P.presseEnde + komp - p;              // Schritte bis zum ausgeglichenen Ziel
   if (rest <= 0) { anhalten(Stopp::ZIEL); return; }
-  if (p != blockPos) {                                       // neue Position(en): Last eintragen
-    int32_t q = blockPos;
-    if (p - q > BLOCK_N) q = p - BLOCK_N;
-    while (q < p) { q++; blockLast[q & (BLOCK_N - 1)] = m; }
-    blockAnzahl += p - blockPos;
-    blockPos = p;
-  }
-  if (P.blockCounts > 0 && rest <= P.blockBereich && blockAnzahl > P.blockFenster &&
-      m - blockLast[(p - P.blockFenster) & (BLOCK_N - 1)] >= P.blockCounts) {
-    anhalten(Stopp::ANSCHLAG);
-  }
+  if (anschlag.pruefe(p, m, rest, P.blockKurz, P.blockLang)) anhalten(Stopp::ANSCHLAG);
 }
 
 void __not_in_flash_func(messwertIsr)(uint32_t tMikros, int32_t counts) {
@@ -712,12 +701,8 @@ void __not_in_flash_func(messwertIsr)(uint32_t tMikros, int32_t counts) {
   sensorRoh = counts;
   const int32_t last = P.simulation ? simLast()                   // Simulation: Last aus der Position
                                     : (counts - P.tara) * P.vorzeichen;   // > 0 = Last
-  puf4Summe += last - puf4[pufIndex];
-  puf4[pufIndex] = last;
-  pufIndex = (uint8_t)((pufIndex + 1) & 3);
-  const int32_t m = puf4Summe / 4;
+  const int32_t m = lastFilter.neu(last);
   lastMittel = m;
-  emaQ4 = emaQ4 + ((last * 16 - emaQ4) / 32);                     // ca. 16 ms bei 2000 SPS
 
   const uint8_t phase = aufzeichnungPhase;
   if (phase != 0) {

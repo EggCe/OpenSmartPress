@@ -4,6 +4,7 @@
  * Aufruf: sh tests/host/run.sh   (läuft auch in .github/workflows/firmware.yml)
  *
  * Geprüft: CRC-8/CRC-32, USB-Binärrahmen, Welford-Statistik, SensorWaechter, Los-Archiv (.wza),
+ * Anschlagerkennung (auch an den aufgezeichneten Pressungen aus begleiter/beispiel.wza), Lastfilter,
  * JSON-Leser der MCP-Schnittstelle, Nullpunktverlauf.
  * Der Ordner tests/ wird von der Arduino IDE nicht übersetzt (nur das Sketch-
  * Verzeichnis und src/).
@@ -21,6 +22,8 @@
 #include "pruefsumme.h"
 #include "rahmen.h"
 #include "welford.h"
+#include "treiber/AnschlagWaechter.h"
+#include "treiber/LastFilter.h"
 #include "treiber/SensorWaechter.h"
 
 static int fehler = 0, pruefungen = 0;
@@ -301,6 +304,128 @@ static void testNullpunkt() {
   PRUEFE_NAH(nv.eintrag(NullpunktVerlauf::N - 1).mittel, NullpunktVerlauf::N + 9.0, 1e-3);
 }
 
+// ---------------------------------------------------------------------------
+static void testLastFilter() {
+  LastFilter f;
+  for (int i = 0; i < 2000; i++) f.neu((8000 - 1000) * 1);   // Rohwert 8000, Tara 1000
+  PRUEFE(f.mittel() == 7000);
+  PRUEFE_NAH(f.langsam(), 7000, 3);
+  f.bezugWechseln(1000, 1, 8000, 1);                        // neue Tara 8000: Last sofort 0
+  PRUEFE(f.mittel() == 0);
+  PRUEFE_NAH(f.langsam(), 0, 3);
+  PRUEFE(f.neu(0) == 0);
+  f.bezugWechseln(8000, 1, 7500, -1);                       // Vorzeichen gedreht: (8000 - 7500) * -1
+  PRUEFE(f.mittel() == -500);
+  PRUEFE_NAH(f.langsam(), -500, 3);
+  f.bezugWechseln(7500, -1, 7500, -1);                      // unverändert
+  PRUEFE(f.mittel() == -500);
+  f.setzen(42);
+  PRUEFE(f.mittel() == 42 && f.langsam() == 42);
+}
+
+// Drücken wie ausgleichPruefen() in Antrieb.cpp: Ende bei Ziel, Anschlag oder Kurvenende
+enum class Ende { KURVE, ZIEL, ANSCHLAG };
+struct Druecken { Ende ende; int32_t pos; double kraftN; };
+// kraft[i] = N an Position start + i; umN = Nachgiebigkeit, refN = Kraft am kalibrierten Endpunkt
+static Druecken druecken(const std::vector<double> &kraft, int32_t start, int32_t kalEnde, double spmm, double umN,
+                         double refN) {
+  const double cProN = 1190.0;                              // Counts je N (11,67 Counts/g)
+  const double sProCount = umN * 1e-3 * spmm / cProN;
+  const AnschlagWaechter::Grenze kurz = AnschlagWaechter::grenzeKurz(sProCount, spmm);
+  const AnschlagWaechter::Grenze lang = AnschlagWaechter::grenzeLang(sProCount, spmm);
+  static AnschlagWaechter w;
+  w.start(start - 1);
+  for (size_t i = 0; i < kraft.size(); i++) {
+    const int32_t p = start + (int32_t)i, m = (int32_t)lround(kraft[i] * cProN);
+    const int32_t rest = kalEnde + (int32_t)floor((m - refN * cProN) * sProCount) - p;
+    if (rest <= 0) return {Ende::ZIEL, p, kraft[i]};
+    if (w.pruefe(p, m, rest, kurz, lang)) return {Ende::ANSCHLAG, p, kraft[i]};
+  }
+  return {Ende::KURVE, start + (int32_t)kraft.size() - 1, kraft.back()};
+}
+
+static void testAnschlag() {
+  const double spmm = 800.0;
+  // 80 N/mm beim Setzen, ab 0,3 mm Motorweg vor dem ausgeglichenen Ziel Anschlag mit 1/Nachgiebigkeit
+  std::vector<double> f;
+  double n = 100.0;
+  int32_t anschlagBei = 0;
+  for (int32_t p = -2000; p < 1500; p++) {
+    const double rest = 45 + (n - 20.0) * 2.6e-3 * spmm - p;
+    if (!anschlagBei && rest <= 0.3 * spmm) anschlagBei = p;
+    n += (anschlagBei ? 1000.0 / 2.6 : 80.0) / spmm;
+    f.push_back(n);
+  }
+  const Druecken d = druecken(f, -2000, 45, spmm, 2.6, 20.0);
+  PRUEFE(d.ende == Ende::ANSCHLAG);
+  PRUEFE(d.pos > anschlagBei && d.pos <= anschlagBei + 65);  // höchstens das lange Fenster (0,08 mm) später
+  // Ohne Anschlag endet es am Ziel
+  f.clear();
+  n = 100.0;
+  for (int32_t p = -2000; p < 1500; p++) { n += 80.0 / spmm; f.push_back(n); }
+  PRUEFE(druecken(f, -2000, 45, spmm, 2.6, 20.0).ende == Ende::ZIEL);
+  // Fenster bleiben bei jeder Auflösung im Ring
+  for (double s : {1.0, 320.0, 800.0, 100000.0})
+    PRUEFE(AnschlagWaechter::grenzeLang(1e-3, s).fenster < AnschlagWaechter::N && AnschlagWaechter::grenzeKurz(1e-3, s).fenster >= 2);
+}
+
+// 45 echte Pressungen: 14 liefen am Anschlag vorbei bis zur Maximalkraft (50 kg), 31 endeten richtig.
+// Die Nachgiebigkeit steht nicht in den Daten; 2,6-2,8 um/N passen zu den aufgezeichneten Endlagen.
+class SammelZiel : public ArchivZiel {
+ public:
+  std::vector<std::pair<std::string, std::string>> dateien;
+  bool kopf(uint16_t, uint16_t, uint32_t) override { return true; }
+  bool beginn(const char *name, uint32_t) override { dateien.push_back({name, ""}); return true; }
+  bool daten(const uint8_t *p, size_t n) override { dateien.back().second.append((const char *)p, n); return true; }
+  bool ende() override { return true; }
+};
+
+static void testAnschlagAufzeichnung() {
+  FILE *fp = fopen("begleiter/beispiel.wza", "rb");
+  PRUEFE(fp != nullptr);
+  if (!fp) return;
+  SammelZiel z;
+  ArchivLeser l;
+  l.start(&z);
+  uint8_t puf[4096];
+  for (size_t n; (n = fread(puf, 1, sizeof(puf), fp)) > 0;) l.schreiben(puf, n);
+  fclose(fp);
+  PRUEFE(l.fertig());
+  for (double umN : {2.6, 2.8}) {
+    int kraft = 0, richtig = 0;
+    for (const auto &d : z.dateien) {
+      if (d.first[0] != 'p' || d.second.size() < 128) continue;
+      const char *b = d.second.data();
+      auto f32 = [&](size_t o) { float v; memcpy(&v, b + o, 4); return (double)v; };
+      const double startMm = f32(20), punktMm = f32(24), endMm = f32(32), spmm = f32(100);
+      int32_t kalEnde;
+      memcpy(&kalEnde, b + 112, 4);
+      // Kurve (ein Punkt je 5 Schritte) auf Schritte umrechnen
+      std::vector<double> f;
+      double alt = 0.0;
+      const int32_t je = (int32_t)lround(punktMm * spmm);
+      for (size_t o = 128; o + 4 <= d.second.size(); o += 4) {
+        int16_t k;
+        memcpy(&k, b + o, 2);
+        const double neu = k == INT16_MIN ? alt : k * 0.02;
+        for (int32_t i = 1; i <= je; i++) f.push_back(alt + (neu - alt) * i / je);
+        alt = neu;
+      }
+      const int32_t start = (int32_t)lround((startMm - 0.5 * punktMm) * spmm);
+      const Druecken e = druecken(f, start, kalEnde, spmm, umN, kalEnde / spmm / (umN * 1e-3));
+      if (b[16] == 3) {                                     // endete bei der Maximalkraft
+        kraft++;
+        PRUEFE(e.ende == Ende::ANSCHLAG);
+        PRUEFE(e.kraftN < 400.0);
+      } else {
+        richtig++;
+        PRUEFE(e.pos >= (int32_t)lround((endMm - 0.08) * spmm));   // nicht früher als aufgezeichnet
+      }
+    }
+    PRUEFE(kraft == 14 && richtig == 31);
+  }
+}
+
 int main() {
   testCrc();
   testRahmen();
@@ -309,6 +434,9 @@ int main() {
   testArchiv();
   testJsonLesen();
   testNullpunkt();
+  testLastFilter();
+  testAnschlag();
+  testAnschlagAufzeichnung();
   printf("%d Pruefungen, %d Fehler\n", pruefungen, fehler);
   return fehler ? 1 : 0;
 }

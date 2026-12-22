@@ -616,6 +616,8 @@ OpenSmartPress/
 │   ├── treiber/
 │   │   ├── ADS1256.*          RDATAC-Dauerbetrieb, Interrupt (im RAM), Ringpuffer, Lückenerkennung
 │   │   ├── Antrieb.*          HB808C: PWM-Schritte, Rampen, Endpunkt-Kalibrierung, Kraftüberwachung
+│   │   ├── AnschlagWaechter.h Anschlag der Matrize beim Setzen erkennen
+│   │   ├── LastFilter.h       Lastmittel für die Kraftüberwachung
 │   │   └── SensorWaechter.h   Sensorfehler: Messwert übersteuert oder eingefroren
 │   └── web/
 │       ├── wlan.*             WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wlan'

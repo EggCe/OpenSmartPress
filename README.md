@@ -613,6 +613,8 @@ OpenSmartPress/
 │   ├── treiber/
 │   │   ├── ADS1256.*          RDATAC continuous mode, interrupt (in RAM), ring buffer, gap detection
 │   │   ├── Antrieb.*          HB808C: PWM steps, ramps, end point calibration, force monitoring
+│   │   ├── AnschlagWaechter.h die stop detection when seating
+│   │   ├── LastFilter.h       load averages for force monitoring
 │   │   └── SensorWaechter.h   sensor fault: reading clipped or frozen
 │   └── web/
 │       ├── wlan.*             WLAN connection, mDNS, setup hotspot, command 'wlan'

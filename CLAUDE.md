@@ -61,7 +61,8 @@ translation (see "Bilingual docs and UI" above).
   sketch (or anything it calls) branches into flash or a veneer. Upload: same FQBN with `upload -p COMx` (or the
   Arduino IDE).
 - Host tests: `sh tests/host/run.sh` (g++; on this Windows machine `wsl -e sh tests/host/run.sh`). They cover the
-  Arduino-free headers `pruefsumme.*`, `rahmen.h`, `welford.h`, `treiber/SensorWaechter.h`, `archiv.h`, `jsonlesen.h`,
+  Arduino-free headers `pruefsumme.*`, `rahmen.h`, `welford.h`, `treiber/SensorWaechter.h`,
+  `treiber/AnschlagWaechter.h`, `treiber/LastFilter.h`, `archiv.h`, `jsonlesen.h`,
   `nullpunkt.h` — keep those free of
   `<Arduino.h>` and put new pure logic there with a test. `.github/workflows/firmware.yml` runs the tests and the
   compile check (no warnings, RAM limit, `ram_pruefen.py`). Everything else is verified on hardware via the serial monitor (newline
@@ -127,13 +128,19 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.st
   downward move and `starten()` refuses new ones; upward moves stay allowed. Not checked in simulation. Core 1
   reports changes as `EreignisTyp::SENSOR` from `loop1` (never call `melde()` from an ISR — one producer context).
 
+- **Tare/factor changes** must reach core 1: send `BefehlTyp::PARAM` after changing `cfg.tara`/`cfg.faktor`.
+  `parameterUebernehmen()` converts the load filters (`treiber/LastFilter.h`) to the new tare, because the contact search
+  takes its reference from them right away.
+
 ### Press process and sessions
 - **Core 1** (`Antrieb.cpp`, `BefehlTyp::PRESSEN`): states `PR_ANFAHRT` (rapid to `presseAnfahrt`) → `PR_DRUECKEN`
   (`vPressMmS` to `presseEnde` = `mot.kalEnde`, max force ends early) → `PR_HALTEN` → `PR_ZURUECK`; events
   `PRESSE_FERTIG`/`PRESSE_FEHLER`. Compliance compensation (`mp nachg` µm/N in `Einstellungen::nachg1000`, 0 = off):
   core 0 sends `Param::ausgleich*`/`block*`/`presseEndeMax` (`ausgleichSetzen()` in `motor.cpp`); `messwertIsr()` stops
   `PR_DRUECKEN` where `pos − (last − kalKraft) × compliance ≥ presseEnde` (`Stopp::ZIEL`) or on a frame-steep force
-  rise within 0.1 mm of it (`Stopp::ANSCHLAG`). The recording range runs to `motorPresseEndeMax()`. During pressing/holding `messwertIsr()` pushes `{t, pos, load counts, phase}` into an
+  rise before it (`Stopp::ANSCHLAG`, `treiber/AnschlagWaechter.h`: 0.02 mm window within 0.1 mm, 0.08 mm window within
+  0.5 mm; at the stop the compensated target recedes as fast as the motor moves, so without it only max force ends the
+  move). The recording range runs to `motorPresseEndeMax()`. During pressing/holding `messwertIsr()` pushes `{t, pos, load counts, phase}` into an
   SPSC ring (`aufzeichnungHolen()`), so force and position come from the same ISR.
 - **Core 0** (`src/presse.cpp`): start checks (`presseBereit()` — includes "stroke calibrated this power cycle",
   `motorEndpunktAktuell()`), bins samples into ≤ `PRESSE_PUNKTE_MAX` path segments, computes per-press statistics
