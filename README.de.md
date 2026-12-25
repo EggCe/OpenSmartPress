@@ -80,6 +80,7 @@ Klemmen. Stand: v1.0, gefertigt und im Einsatz – Fertigungsdaten, Bauteilwahl 
 | Versorgung | 24 V DC (Netzteil des HB808C), auf der Platine 24 V → 6,5 V (Schaltregler) → 5 V |
 | Wägezelle | 50 kg, Flachmembran, 350-Ω-Vollbrücke, 1,0–2,0 mV/V |
 | Antrieb | Nema-23-Closed-Loop-Schrittmotor mit Treiber **HB808C**, Kugelgewindetrieb, Hub 45 mm |
+| Rahmen | 3D-gedruckt, einteilig: Dateien, Druckeinstellungen und Zusammenbau in [3dprint/README.de.md](3dprint/README.de.md) |
 
 Datenblattwerte der Teile und was sie für diesen Aufbau bedeuten: [docs/hardware.de.md](docs/hardware.de.md).
 
@@ -639,6 +640,7 @@ OpenSmartPress/
 ├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
 ├── begleiter/                 Smartphone-Begleiter für den Schießstand (Web-App, GitHub Pages; Konzept und Dateiformat)
 ├── docs/                      Hardwaredaten (hardware.de.md / hardware.md), Bildschirmfotos
+├── 3dprint/                   Pressenrahmen für den 3D-Druck (STL, STEP, FreeCAD), siehe 3dprint/README.de.md
 └── pcb/                       Steuerplatine (KiCad 10, v1.0): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
 ```
 

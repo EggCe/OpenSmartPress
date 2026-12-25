@@ -25,8 +25,18 @@ fp-info-cache
 # FreeCAD-Sicherungen
 *.FCBak
 
-# 3D-Druck-Dateien (Ausnahmen folgen später)
-3dprint/
+# 3D-Druck-Dateien: nur der Druckrahmen ist veröffentlicht
+3dprint/*
+!3dprint/README.md
+!3dprint/README.de.md
+!3dprint/frame-alu.FCStd
+!3dprint/rahmen_druck.py
+!3dprint/rahmen-druck.FCStd
+!3dprint/rahmen-druck.step
+!3dprint/rahmen-druck.stl
+!3dprint/rahmen-druck-Teller.stl
+!3dprint/rahmen-druck-Pressstempel.stl
+!3dprint/rahmen-druck-vorschau.png
 
 # Begleiter: erzeugt von tools/begleiter_bauen.py
 begleiter/dist/
