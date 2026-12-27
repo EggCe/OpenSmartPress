@@ -1,5 +1,5 @@
 /*
- * statistik.h - Laufende Statistik über Rohwerte (Welford) und Ergebnis einer Rauschmessung
+ * statistik.h - Running statistics over raw values (Welford) and result of a noise measurement
  */
 #pragma once
 
@@ -8,13 +8,13 @@
 #include "welford.h"
 #include "treiber/ADS1256.h"
 
-// Statistik über Rohwerte: Welford, Blockmittel (10-SPS-Äquivalent), Lücken
+// Statistics over raw values: Welford, block means (10 SPS equivalent), gaps
 struct Statistics {
   Welford  raw;
-  Welford  block;           // Mittelwerte über je blockLength Rohwerte
+  Welford  block;           // means over blockLength raw values each
   int32_t  minimum;
   int32_t  maximum;
-  uint32_t blockLength;     // 0 = keine Blockmittelung
+  uint32_t blockLength;     // 0 = no block averaging
   uint32_t blockCounter;
   int64_t  blockSum;
   uint32_t seqFirst, seqLast;
@@ -43,14 +43,14 @@ struct Statistics {
   }
   uint32_t expected() const { return raw.n ? (seqLast - seqFirst + 1) : 0; }
   uint32_t lost() const { return expected() - raw.n; }
-  // tatsächliche Datenrate aus Zeitstempeln und laufender Nummer
+  // actual data rate from timestamps and sequence number
   double rateActual() const {
     uint32_t dt = tLast - tFirst;
     return (dt > 0 && seqLast != seqFirst) ? (double)(seqLast - seqFirst) * 1e6 / (double)dt : 0.0;
   }
 };
 
-// Ergebnis einer Rauschmessung
+// Result of a noise measurement
 struct NoiseResult {
   float    sps;
   uint32_t n;
@@ -59,10 +59,10 @@ struct NoiseResult {
   double   mean;      // Counts
   double   sigma;       // Counts
   int32_t  minimum, maximum;
-  double   sigma10;     // Counts, Streuung der 10-SPS-Blockmittel (0 = nicht verfügbar)
+  double   sigma10;     // counts, scatter of the 10 SPS block means (0 = not available)
   uint32_t blocks;
   bool     clip;
 };
 
-// Ergebnis aus einer Statistik bei der aktuellen Datenrate
+// Result from statistics at the current data rate
 NoiseResult noiseResult(const Statistics &s, bool clip);

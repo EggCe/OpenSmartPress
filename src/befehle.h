@@ -1,14 +1,14 @@
 /*
- * befehle.h - Textbefehle aus dem seriellen Monitor und von POST /cmd
+ * befehle.h - Text commands from the serial monitor and from POST /cmd
  *
- * Neue Befehle in processCommand() eintragen und in showHelp(), README.md und
- * help.md dokumentieren.
+ * Add new commands in processCommand() and document them in showHelp(), README.md and
+ * help.md.
  */
 #pragma once
 
 #include <Arduino.h>
 
-constexpr size_t COMMAND_MAX_LENGTH = 96;   // inkl. Nullbyte
+constexpr size_t COMMAND_MAX_LENGTH = 96;   // including the null byte
 
-void processCommand(char *text);         // text wird verändert (Kleinbuchstaben, strtok)
-void readSerial();                        // aus loop(): Zeichen sammeln, bei Zeilenende ausführen
+void processCommand(char *text);         // text is modified (lower case, strtok)
+void readSerial();                        // from loop(): collect characters, execute at the end of the line

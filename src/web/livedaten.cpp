@@ -6,25 +6,25 @@
 
 static constexpr float GRAPH_POINTS_PER_S = 50.0f;
 
-// --- Diagrammpunkte ---
+// --- Graph points ---
 GraphPoint           points[POINTS_SIZE];
 uint32_t        pointCounter = 0;
 uint32_t        graphLength = 1;
 static uint32_t graphN = 0;
 static int64_t  graphSum = 0;
 static int32_t  graphMin = 0, graphMax = 0;
-static uint64_t tExtended = 0;                // 64-Bit-Zeit in µs (ohne Überlauf)
+static uint64_t tExtended = 0;                // 64-bit time in µs (without overflow)
 static uint32_t tLastRaw = 0;
 static bool     timeStart = true;
 
-// --- Live-Statistik ---
+// --- Live statistics ---
 static Statistics webStat;
 NoiseResult   webResult;
 uint32_t         webResultId = 0;
 float            webStatSec = 2.0f;
 static uint32_t  webStatN = 200;
 static bool      webClip = false;
-static Welford   webSmooth;                     // Streuung des geglätteten Signals (je Graphpunkt)
+static Welford   webSmooth;                     // scatter of the smoothed signal (per graph point)
 double           webResultSmooth = 0.0;
 
 void graphReset() {
@@ -51,7 +51,7 @@ void webClipped() {
 }
 
 void webRecord(const ADS1256::Sample &m) {
-  // 64-Bit-Zeit aus den 32-Bit-µs-Zeitstempeln (läuft sonst nach 71 min über)
+  // 64-bit time from the 32-bit µs timestamps (which otherwise wrap after 71 min)
   if (timeStart) {
     timeStart = false;
     tExtended = m.tMicros;
@@ -60,7 +60,7 @@ void webRecord(const ADS1256::Sample &m) {
   }
   tLastRaw = m.tMicros;
 
-  // Diagrammpunkt: Mittel, Minimum und Maximum über graphLength Werte
+  // Graph point: mean, minimum and maximum over graphLength values
   if (graphN == 0) {
     graphSum = 0;
     graphMin = graphMax = m.counts;
@@ -74,14 +74,14 @@ void webRecord(const ADS1256::Sample &m) {
     p.mean  = (float)((double)graphSum / (double)graphN);
     p.minimum = graphMin;
     p.maximum = graphMax;
-    const double g = filterMean();             // geglätteter Wert, ca. 50x pro Sekunde
+    const double g = filterMean();             // smoothed value, approx. 50x per second
     p.smoothed = (float)g;
     webSmooth.add(g);
     pointCounter++;
     graphN = 0;
   }
 
-  // Live-Statistik über die volle Datenrate
+  // Live statistics at the full data rate
   webStat.add(m);
   if (webStat.raw.n >= webStatN) {
     webResult = noiseResult(webStat, webClip);

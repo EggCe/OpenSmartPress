@@ -1,36 +1,37 @@
 /*
- * Antrieb.h - Ansteuerung des Closed-Loop-Schrittmotortreibers HB808C (PUL/DIR/ENA)
- *             mit kraftüberwachter Endpunkt-Kalibrierung und Pressvorgang
+ * Antrieb.h - Control of the closed-loop stepper driver HB808C (PUL/DIR/ENA)
+ *             with force-monitored endpoint calibration and press process
  *
- * Läuft komplett auf Kern 1 (gleicher Kern wie der ADS1256-Interrupt):
- *   - Schritterzeugung in Hardware mit einem PWM-Kanal des RP2350. Jeder Schritt
- *     löst einen kurzen Interrupt aus, der die Position zählt und genau am Ziel stoppt.
- *   - sampleIsr() wird aus dem ADS1256-Interrupt für JEDEN Messwert aufgerufen und
- *     stoppt eine Abwärtsfahrt sofort bei Kontakt bzw. bei Maximalkraft.
- *   - step() wird aus loop1() aufgerufen: Rampen, Ablauf von Kalibrierung und
- *     Pressvorgang, Taster, Alarmeingang, Überwachung der Messwerte.
+ * Runs entirely on core 1 (the same core as the ADS1256 interrupt):
+ *   - Step generation in hardware with one PWM channel of the RP2350. Every step
+ *     triggers a short interrupt that counts the position and stops exactly at the target.
+ *   - sampleIsr() is called from the ADS1256 interrupt for EVERY sample and stops
+ *     a downward move immediately on contact or maximum force.
+ *   - step() is called from loop1(): ramps, sequence of calibration and press
+ *     process, buttons, alarm input, monitoring of the samples.
  *
- * Pressvorgang (CommandType::PRESSEN): Eilgang bis pressApproach, mit vPressMmS bis
- * pressEnd (kalibrierter Endpunkt; Maximalkraft beendet früher), Haltezeit, zurück
- * zur Startposition. Mit Nachgiebigkeitsausgleich (compQ20 > 0) liegt das Ende um die
- * Rahmenfederung bei der aktuellen Kraft tiefer; ein Anschlag der Matrize davor beendet früher (DieStopGuard). Während Drücken und Halten schreibt sampleIsr() jede Probe
- * (Position + Last) in einen Ringpuffer, den Kern 0 mit getRecorded() leert.
+ * Press process (CommandType::PRESS): rapid to pressApproach, at vPressMmS to pressEnd
+ * (calibrated endpoint; maximum force ends it earlier), hold time, back to the start
+ * position. With compliance compensation (compQ20 > 0) the end is lower by the frame
+ * deflection at the current force; a die stop before it ends the press earlier
+ * (DieStopGuard). While pressing and holding, sampleIsr() writes every sample
+ * (position + load) into a ring buffer that core 0 empties with getRecorded().
  *
- * Simulation (Param::simulation): ohne Motor laufen die Schrittimpulse ins Leere, die
- * Position zählt trotzdem. sampleIsr() ersetzt die gemessene Last durch ein Modell:
- * virtuelles Werkzeug (steif) und je Pressung ein virtuelles Werkstück mit zufälliger
- * Spitzenkraft. Der ADC liefert weiter den Takt der Proben.
+ * Simulation (Param::simulation): without a motor the step pulses go nowhere, the position
+ * still counts. sampleIsr() replaces the measured load by a model: a virtual tool (stiff)
+ * and, for every press, a virtual workpiece with a random peak force. The ADC still clocks
+ * the samples.
  *
- * Sensorfehler (SensorGuard: Rohwert übersteuert oder eingefroren) stoppt jede Abwärtsfahrt
- * sofort (Stopp::SENSOR) und verhindert ihren Start; Aufwärtsfahrten (Entlasten) bleiben möglich.
+ * A sensor fault (SensorGuard: raw value clipped or frozen) stops every downward move
+ * immediately (StopReason::SENSOR) and prevents its start; upward moves (unloading) stay possible.
  *
- * Interrupt-Routinen und alles, was sie aufrufen, liegen im RAM (__not_in_flash_func): der
- * Flash-Cache ist mit Kern 0 (WLAN) geteilt, Cache-Fehlgriffe würden die Reaktionszeit streuen.
+ * Interrupt routines and everything they call live in RAM (__not_in_flash_func): the
+ * flash cache is shared with core 0 (WLAN), cache misses would make the reaction time vary.
  *
- * Kern 0 benutzt nur: send(), stop(), status(), getEvent(), getRecorded().
+ * Core 0 only uses: send(), stop(), status(), getEvent(), getRecorded().
  *
- * Positionsangaben in Schritten, positiv = nach unten. Nach einer Kalibrierung ist
- * Position 0 der Werkzeug-Endpunkt (erster Kontakt).
+ * Positions are in steps, positive = down. After a calibration position 0 is the
+ * tool endpoint (first contact).
  */
 #pragma once
 
@@ -39,50 +40,50 @@
 
 namespace drive {
 
-// Parameter, die Kern 0 mit jedem Befehl mitschickt (Kraftwerte schon in Counts)
+// Parameters that core 0 sends along with every command (force values already in counts)
 struct Param {
-  float    stepsPerMm = 0.0f;   // 0 = nicht eingerichtet -> keine Bewegung
-  uint8_t  dirDown         = 1;      // DIR-Pegel (logisch) für "nach unten"
-  uint8_t  inverted    = 0;      // 1: PUL/DIR/ENA invertiert (gemeinsame Anode + Transistor)
-  uint8_t  enaMode      = 0;      // 0: ENA nicht angeschlossen, 1: ENA-Ausgang benutzen
-  uint8_t  almMode      = 0;      // 0: Alarmeingang aus, 1: Alarm bei LOW, 2: Alarm bei HIGH
-  float    vSearchMmS      = 1.0f;   // Kontaktsuche und Überlauf
-  float    vJogMmS     = 5.0f;   // Tippbetrieb und Rückfahrt
-  float    accMmS2       = 20.0f;  // Beschleunigung
-  float    strokeMm         = 45.0f;  // maximaler Suchweg
-  int32_t  overSteps = 10;     // Überlauf nach dem Kontakt
-  int32_t  calReturnSteps = 0;   // Rückstellweg nach dem Kalibrieren über dem Kontakt (0 = Startposition)
-  // Kraft (von Kern 0 aus Tara und Faktor berechnet)
-  int32_t  tare          = 0;      // Counts ohne Last
-  int32_t  sign    = 1;      // +1/-1, damit Last positiv ist (Vorzeichen des Faktors)
-  int32_t  contactCounts = 1000;   // Kontakt: Laständerung gegenüber dem Start
-  int32_t  maxCounts     = 500000; // Maximalkraft über Tara: Abwärtsfahrt stoppt sofort
-  // Pressvorgang (absolute Positionen, 0 = Werkzeug-Endpunkt)
-  int32_t  pressApproach = 0;      // Ende des Eilgangs, ab hier mit vPressMmS
-  int32_t  pressEnd    = 0;      // Ende des Pressens (kalibrierter tatsächlicher Endpunkt)
-  float    vPressMmS     = 1.0f;   // Pressgeschwindigkeit
-  float    vApproachMmS   = 3.0f;   // Anfahrt bis pressApproach
-  float    vReturnMmS     = 3.0f;   // Rückfahrt nach dem Pressen
-  uint32_t holdMs        = 0;      // Haltezeit am Ende
-  // Nachgiebigkeitsausgleich beim Drücken: der Rahmen federt unter der Setzkraft zurück, die
-  // Motorposition allein trifft den Endpunkt der Matrize deshalb nicht. Ziel ist die Stelle, an der
-  // pos - (last - compRef) * Nachgiebigkeit = pressEnd ist (gleiche wahre Lage wie beim
-  // Kalibrieren). Ein steiler Kraftanstieg davor (Anschlag der Matrize) beendet das Drücken auch.
-  int32_t  compQ20  = 0;      // Nachgiebigkeit in Schritten je Count x 2^20 (0 = aus)
-  int32_t  compRef  = 0;      // Last am kalibrierten Endpunkt (Counts über Tara)
-  int32_t  pressEndMax = 0;      // weiteste Fahrt beim Drücken (pressEnd + größter Ausgleich)
-  DieStopGuard::Limit blockShort;   // Anschlagerkennung: kurzes Fenster dicht am Ziel ...
-  DieStopGuard::Limit blockLong;   // ... und langes Fenster schon weiter davor
-  // Simulation ohne Motor und Last: die Kraft wird im ADC-Interrupt aus der Position berechnet
+  float    stepsPerMm = 0.0f;   // 0 = not configured -> no movement
+  uint8_t  dirDown         = 1;      // DIR level (logical) for "down"
+  uint8_t  inverted    = 0;      // 1: PUL/DIR/ENA inverted (common anode + transistor)
+  uint8_t  enaMode      = 0;      // 0: ENA not connected, 1: optocoupler on = motor off, 2: optocoupler on = motor on
+  uint8_t  almMode      = 0;      // 0: alarm input off, 1: alarm at LOW, 2: alarm at HIGH
+  float    vSearchMmS      = 1.0f;   // contact search and overtravel
+  float    vJogMmS     = 5.0f;   // jogging and return
+  float    accMmS2       = 20.0f;  // acceleration
+  float    strokeMm         = 45.0f;  // maximum search travel
+  int32_t  overSteps = 10;     // overtravel after the contact
+  int32_t  calReturnSteps = 0;   // return position after calibration above the contact (0 = start position)
+  // Force (calculated by core 0 from tare and factor)
+  int32_t  tare          = 0;      // counts without load
+  int32_t  sign    = 1;      // +1/-1 so that load is positive (sign of the factor)
+  int32_t  contactCounts = 1000;   // contact: load change relative to the start
+  int32_t  maxCounts     = 500000; // maximum force above tare: a downward move stops immediately
+  // Press process (absolute positions, 0 = tool endpoint)
+  int32_t  pressApproach = 0;      // end of the rapid move, from here at vPressMmS
+  int32_t  pressEnd    = 0;      // end of pressing (calibrated actual endpoint)
+  float    vPressMmS     = 1.0f;   // press speed
+  float    vApproachMmS   = 3.0f;   // approach to pressApproach
+  float    vReturnMmS     = 3.0f;   // return after pressing
+  uint32_t holdMs        = 0;      // hold time at the end
+  // Compliance compensation while pressing: the frame springs back under the seating force, so the
+  // motor position alone does not hit the endpoint of the die. The target is the point where
+  // pos - (load - compRef) * compliance = pressEnd (the same true position as during calibration).
+  // A steep force rise before it (die stop) ends pressing as well.
+  int32_t  compQ20  = 0;      // compliance in steps per count x 2^20 (0 = off)
+  int32_t  compRef  = 0;      // load at the calibrated endpoint (counts above tare)
+  int32_t  pressEndMax = 0;      // furthest travel while pressing (pressEnd + largest compensation)
+  DieStopGuard::Limit blockShort;   // die stop detection: short window close to the target ...
+  DieStopGuard::Limit blockLong;   // ... and long window starting further before it
+  // Simulation without motor and load: the force is calculated from the position in the ADC interrupt
   uint8_t  simulation     = 0;
-  float    countsPerGram = 16.1f; // |Faktor|, rechnet die simulierte Kraft in Counts um
-  float    simToolMm  = 15.0f; // virtuelles Werkzeug so weit unter der Position beim Einschalten
-  float    simHeightMm     = 3.0f;  // virtuelles Werkstück steht so weit über dem Werkzeug
-  float    simFminG       = 25000.0f;   // Spitzenkraft je Pressung zufällig zwischen min und max
+  float    countsPerGram = 16.1f; // |factor|, converts the simulated force to counts
+  float    simToolMm  = 15.0f; // virtual tool this far below the position at switch-on
+  float    simHeightMm     = 3.0f;  // the virtual workpiece stands this far above the tool
+  float    simFminG       = 25000.0f;   // peak force per press, random between min and max
   float    simFmaxG       = 35000.0f;
-  float    simNoiseG   = 30.0f;      // Rauschen ca. +- so viel Gramm
-  float    simCrackFraction  = 1.0f / 12.0f;   // Anteil der Pressungen mit Riss (0..1)
-  float    simPeak      = 0.12f;      // Einführspitze als Anteil der Spitzenkraft (0 = keine)
+  float    simNoiseG   = 30.0f;      // noise approx. +- this many grams
+  float    simCrackFraction  = 1.0f / 12.0f;   // share of presses with a crack (0..1)
+  float    simPeak      = 0.12f;      // insertion peak as a fraction of the peak force (0 = none)
 };
 
 enum class State : uint8_t {
@@ -92,66 +93,66 @@ enum class State : uint8_t {
 
 enum class StopReason : uint8_t {
   NONE = 0, TARGET, CONTACT, FORCE, ALARM, BUTTON, COMMAND, NO_SAMPLES, NO_CONTACT,
-  SENSOR,           // Rohwert übersteuert oder eingefroren (SensorGuard): Last unbekannt
-  DIE_STOP          // Drücken: Anschlag der Matrize erkannt (Kraft steigt so steil wie am Rahmen)
+  SENSOR,           // raw value clipped or frozen (SensorGuard): load unknown
+  DIE_STOP          // pressing: die stop detected (force rises as steeply as on the frame)
 };
 
 enum class CommandType : uint8_t { NONE = 0, MOVE, CALIBRATE, ZERO, ENA_ON, ENA_OFF, PARAM, PRESS };
 
 enum class EventType : uint8_t {
   NONE = 0, MOVE_DONE, CAL_DONE, CAL_ERROR, START_BUTTON, ALARM, PRESS_DONE, PRESS_ERROR,
-  SENSOR            // Sensorfehler beginnt (a = SensorGuard::Art) bzw. endet (a = 0)
+  SENSOR            // sensor fault begins (a = SensorGuard::Kind) or ends (a = 0)
 };
 
 struct Event {
   EventType type   = EventType::NONE;
   StopReason       reason = StopReason::NONE;
   int32_t     a = 0, b = 0, c = 0;
-  // CAL_DONE:    a = Kontakttiefe ab Start, b = Überlauf, c = Kraft (Counts über Tara)
-  // PRESS_DONE: grund = ZIEL, KRAFT oder ANSCHLAG (Ende des Pressens), a = Position am Ende des Pressens
-  // PRESS_ERROR: grund = Abbruchursache, a = Position, b = 1: zur Startposition zurückgefahren
-  // SENSOR:        a = SensorGuard::Art (0 = wieder in Ordnung), b = letzter Rohwert
+  // CAL_DONE:    a = contact depth from the start, b = overtravel, c = force (counts above tare)
+  // PRESS_DONE:  reason = TARGET, FORCE or DIE_STOP (end of pressing), a = position at the end of pressing
+  // PRESS_ERROR: reason = cause of the abort, a = position, b = 1: returned to the start position
+  // SENSOR:      a = SensorGuard::Kind (0 = fine again), b = last raw value
 };
 
-// Eine Probe des Pressvorgangs (aus dem ADC-Interrupt). 12 statt 16 Byte: die Phase
-// steckt in den oberen 2 Bit der Position (+-536 Mio. Schritte reichen für jeden Hub).
+// One sample of the press process (from the ADC interrupt). 12 instead of 16 bytes: the phase
+// sits in the upper 2 bits of the position (+-536 million steps are enough for any stroke).
 enum : uint8_t { PHASE_PRESSING = 2, PHASE_HOLDING = 3 };
 struct PressSample {
   uint32_t tMicros;
-  int32_t  position : 30; // Schritte
+  int32_t  position : 30; // steps
   uint32_t phase    : 2;  // PHASE_PRESSING / PHASE_HOLDING
-  int32_t  load;          // Counts über Tara, Last positiv
+  int32_t  load;          // counts above tare, load positive
 };
-static_assert(sizeof(PressSample) == 12, "Probe muss 12 Byte gross sein");
+static_assert(sizeof(PressSample) == 12, "PressSample must be 12 bytes");
 
 struct Status {
   State state;
   bool    running;
-  bool    referenced;   // Position bezieht sich auf den Werkzeug-Endpunkt
+  bool    referenced;   // position refers to the tool endpoint
   bool    alarm;
   bool    enaOn;
-  int32_t position;       // Schritte, + = unten
-  int32_t loadCounts;     // aktuelle Last über Tara (Counts, Mittel über 4 Werte)
+  int32_t position;       // steps, + = down
+  int32_t loadCounts;     // current load above tare (counts, mean over 4 values)
   StopReason   lastStop;
-  uint8_t sensor;         // SensorGuard::Art (0 = in Ordnung; in der Simulation immer 0)
+  uint8_t sensor;         // SensorGuard::Kind (0 = fine; always 0 in the simulation)
 };
 
-// ----- Kern 1 -----
+// ----- Core 1 -----
 void init(uint8_t pinPulse, uint8_t pinDir, uint8_t pinEna, uint8_t pinAlm,
           uint8_t pinStart, uint8_t pinStop);
-void step();                                    // aus loop1()
-void sampleIsr(uint32_t tMicros, int32_t counts); // aus dem ADS1256-Interrupt
+void step();                                    // from loop1()
+void sampleIsr(uint32_t tMicros, int32_t counts); // from the ADS1256 interrupt
 
-// ----- Kern 0 -----
-bool    send(CommandType type, int32_t steps, const Param &p);   // false = Kern 1 noch beschäftigt
-void    stop();                                   // sofort anhalten (Vorrang vor allem)
-void    emergencyStop();                                 // Impulse per Hardware sperren, auch wenn Kern 1 hängt (vor Neustart)
+// ----- Core 0 -----
+bool    send(CommandType type, int32_t steps, const Param &p);   // false = core 1 still busy
+void    stop();                                   // stop immediately (priority over everything)
+void    emergencyStop();                                 // block pulses in hardware, even if core 1 hangs (before a restart)
 Status  status();
 bool    getEvent(Event &e);
-bool    busy();                            // fährt, Kalibrierung oder Pressvorgang läuft
-bool    getRecorded(PressSample &p);               // nächste Probe des Pressvorgangs
-uint32_t recordingLost();                   // Proben verworfen, weil der Ringpuffer voll war
+bool    busy();                            // moving, calibration or press process running
+bool    getRecorded(PressSample &p);               // next sample of the press process
+uint32_t recordingLost();                   // samples discarded because the ring buffer was full
 const char *stateText(State z);
 const char *stopText(StopReason s);
 
-}  // namespace antrieb
+}  // namespace drive

@@ -1,21 +1,21 @@
 /*
- * presse_web.cpp - HTTP-Routen der Pressseite (nur Kern 0)
+ * presse_web.cpp - HTTP routes of the press page (core 0 only)
  *
- *   GET  / und /presse             Hauptseite: Setzen, Auswertung, Einstellungen (seiten/presse.h)
- *   GET  /presse/status?ab=&id=&l=  JSON: Bereitschaft, Antrieb, Sitzung, Live-Kurve ab Punkt ab, neue Log-Zeilen ab l
- *   GET  /presse/roh?id=&ab=        binär: Rohdaten der laufenden/letzten Pressung ab Probe ab (Kopf 48 Byte + RawSample je 8 Byte)
- *   GET  /sitzungen                 JSON: alle Sitzungen, Speicherbelegung
- *   GET  /sitzung/index?id=         binär: PressHeader je Pressung (128 Byte)
- *   GET  /sitzung/presse?id=&nr=    binär: PressHeader + Punkte
- *   GET  /sitzung/export?id=&f=&e=  CSV (Excel, ';' und Dezimalkomma, Kraft in e = N|kg|lbs) bzw. JSON (immer N)
- *   GET  /sitzung/archiv?id=        Los-Archiv (.wza, archiv.h): alle Dateien des Loses verlustfrei
- *   POST /sitzung/import            Rumpf = Los-Archiv (application/octet-stream) -> {"ok":1,"id":neu}; 422 bei Fehler
- *   GET  /sitzung/zusatz?id=        JSON der Pressseite (Ladedaten, Sortierung, je Pressung Hülse/v0/CBTO), "{}" ohne Datei
- *   POST /sitzung/zusatz?id=        Rumpf (text/plain) = neues JSON-Objekt, <= BATCH_EXTRA_MAX; 409 während der Fahrt
- *   GET  /steifigkeit               letzte Steifigkeitsprüfung (/steif.json, von webui.h geschrieben), "{}" ohne Datei
- *   POST /steifigkeit               Rumpf (text/plain) = JSON-Objekt der Prüfung, <= STIFF_MAX; 409 während der Fahrt
+ *   GET  / and /presse              main page: seating, evaluation, settings (seiten/presse.h)
+ *   GET  /presse/status?ab=&id=&l=  JSON: readiness, drive, batch, live curve from point ab, new log lines from l
+ *   GET  /presse/roh?id=&ab=        binary: raw data of the running/last press from sample ab (header 48 bytes + RawSample 8 bytes each)
+ *   GET  /sitzungen                 JSON: all batches, storage usage
+ *   GET  /sitzung/index?id=         binary: PressHeader per press (128 bytes)
+ *   GET  /sitzung/presse?id=&nr=    binary: PressHeader + points
+ *   GET  /sitzung/export?id=&f=&e=  CSV (Excel, ';' and decimal comma, force in e = N|kg|lbs) or JSON (always N)
+ *   GET  /sitzung/archiv?id=        batch archive (.wza, archiv.h): all files of the batch, lossless
+ *   POST /sitzung/import            body = batch archive (application/octet-stream) -> {"ok":1,"id":new}; 422 on error
+ *   GET  /sitzung/zusatz?id=        JSON of the press page (load data, sorting, per press case/v0/CBTO), "{}" without a file
+ *   POST /sitzung/zusatz?id=        body (text/plain) = new JSON object, <= BATCH_EXTRA_MAX; 409 while moving
+ *   GET  /steifigkeit               last stiffness check (/steif.json, written by webui.h), "{}" without a file
+ *   POST /steifigkeit               body (text/plain) = JSON object of the check, <= STIFF_MAX; 409 while moving
  *   POST /sitzung  a=neu|wahl|zu|aendern|loeschen|presse_loeschen, id, name, notiz, nr
- *   POST /zeit     t = Unix-Zeit, tz = Minuten östlich von UTC
+ *   POST /zeit     t = Unix time, tz = minutes east of UTC
  */
 #include <WebServer.h>
 #include <LittleFS.h>
@@ -34,11 +34,11 @@
 #include "../sitzungen.h"
 #include "../verarbeitung.h"
 #include "../watchdog.h"
-#include "seiten/gz/presse_gz.h"   // gzip-Fassung von seiten/presse.h (tools/seiten_packen.py)
+#include "seiten/gz/presse_gz.h"   // gzip version of seiten/presse.h (tools/seiten_packen.py)
 
 static WebServer *srv = nullptr;
 
-// Zahl als JSON (NaN -> null)
+// Number as JSON (NaN -> null)
 static void jsonNumber(const char *name, float v, uint8_t decimals, bool comma = true) {
   if (isfinite(v)) jsonf("\"%s\":%.*f%s", name, decimals, (double)v, comma ? "," : "");
   else             jsonf("\"%s\":null%s", name, comma ? "," : "");
@@ -48,11 +48,11 @@ static uint16_t argId(const char *name) {
   return srv->hasArg(name) ? (uint16_t)strtoul(srv->arg(name).c_str(), nullptr, 10) : 0;
 }
 
-// Bei langen Antworten: Watchdog bedienen, Messwerte und Pressaufzeichnung abholen (webserver.cpp)
+// For long responses: feed the watchdog, fetch samples and the press recording (webserver.cpp)
 static void background() { webBackground(); }
 
 // ===========================================================================
-// Seite und Status
+// Page and status
 // ===========================================================================
 static void webPressPage() {
   webSendPage("text/html; charset=utf-8", PRESSE_HTML_GZ, PRESSE_HTML_GZ_LAENGE);
@@ -111,7 +111,7 @@ static void webPressStatus() {
   storageUsage(b, g);
   jsonf("\"sp\":{\"b\":%lu,\"g\":%lu},", (unsigned long)b, (unsigned long)g);
 
-  // Live-Kurve: neue Punkte ab 'ab'; bei neuer Pressung (id) von vorn
+  // Live curve: new points from 'ab'; from the beginning for a new press (id)
   const uint32_t id = pressLiveId();
   uint32_t from = srv->hasArg("ab") ? strtoul(srv->arg("ab").c_str(), nullptr, 10) : 0;
   if (!srv->hasArg("id") || strtoul(srv->arg("id").c_str(), nullptr, 10) != id) from = 0;
@@ -127,11 +127,11 @@ static void webPressStatus() {
   for (uint32_t i = from; i < n; i++) {
     if (p[i].force == POINT_EMPTY) jsonf("%snull", i == from ? "" : ",");
     else jsonf("%s%d", i == from ? "" : ",", (int)p[i].force);
-    if ((i & 255) == 255) background();                  // bis 1984 Punkte: zwischendurch Puffer leeren
+    if ((i & 255) == 255) background();                  // up to 1984 points: empty buffers in between
   }
   jsonf("]},");
 
-  // neue Log-Zeilen (wie /daten)
+  // new log lines (as in /daten)
   const uint32_t logPos = webLogPos;
   uint32_t logFrom = srv->hasArg("l") ? strtoul(srv->arg("l").c_str(), nullptr, 10) : UINT32_MAX;
   if (logFrom > logPos) logFrom = (logPos > 1500) ? logPos - 1500 : 0;
@@ -144,12 +144,12 @@ static void webPressStatus() {
   jsonEnd();
 }
 
-// Rohdaten: jede Probe der laufenden bzw. letzten Pressung. Kopf (48 Byte, little-endian):
-//   0 magic "ROH1" | 4 id | 8 ab | 12 n | 16 gesamt | 20 t0 [µs] | 24 startStep (i32) | 28 spmm (f32)
-//   32 |Faktor| (f32) | 36 Sitzung (u16) | 38 läuft (u8) | 39 frei | 40 Pressnummer (0 = nicht gespeichert)
-//   44 SPS (f32), danach n x RawSample. ab > angefragt heißt: Proben dazwischen sind überschrieben.
+// Raw data: every sample of the running or last press. Header (48 bytes, little-endian):
+//   0 magic "ROH1" | 4 id | 8 from | 12 n | 16 total | 20 t0 [µs] | 24 startStep (i32) | 28 spmm (f32)
+//   32 |factor| (f32) | 36 batch (u16) | 38 running (u8) | 39 unused | 40 press number (0 = not stored)
+//   44 SPS (f32), then n x RawSample. from > requested means: samples in between have been overwritten.
 static constexpr uint32_t RAW_MAGIC = 0x31484F52UL;   // "ROH1"
-static constexpr uint32_t RAW_MAX_REPLY = 2048;     // 16 KB je Antwort
+static constexpr uint32_t RAW_MAX_REPLY = 2048;     // 16 KB per response
 
 static void webPressRaw() {
   const RawInfo r = pressRawInfo();
@@ -174,13 +174,13 @@ static void webPressRaw() {
   srv->sendContent((const char *)k, sizeof(k));
   const RawSample *p = pressRawBuffer();
   const uint32_t i = from & (RAW_N - 1);
-  const uint32_t firstPart = min(n, RAW_N - i);                 // bis zum Pufferende, Rest von vorn
+  const uint32_t firstPart = min(n, RAW_N - i);                 // up to the end of the buffer, the rest from the front
   if (firstPart) srv->sendContent((const char *)&p[i], firstPart * sizeof(RawSample));
   if (n > firstPart) srv->sendContent((const char *)p, (n - firstPart) * sizeof(RawSample));
 }
 
 // ===========================================================================
-// Sitzungen
+// Batches
 // ===========================================================================
 struct ListCtx { bool first; };
 
@@ -188,8 +188,8 @@ static void listEntry(const BatchMeta &m, uint32_t count, void *ctx) {
   ListCtx *c = (ListCtx *)ctx;
   char t[20];
   timeText(m.created, t, sizeof(t));
-  // et = Erstellzeit als Unix-Zeit: Kennung des Loses für zurückgespielte Zusatzdaten (Begleiter), Nummern ändern sich
-  // beim Archiv-Import
+  // et = creation time as Unix time: identifies the batch for returned extra data (companion), numbers change
+  // on archive import
   jsonf("%s{\"id\":%u,\"name\":\"%s\",\"n\":%lu,\"erst\":\"%s\",\"et\":%lu,\"notiz\":\"", c->first ? "" : ",", m.id,
         m.name, (unsigned long)count, t, (unsigned long)m.created);
   for (const char *q = m.comment; *q; q++) jsonChar(*q);
@@ -211,7 +211,7 @@ static void webBatches() {
 static void sendFile(const char *path) {
   File f = LittleFS.open(path, "r");
   srv->sendHeader("Cache-Control", "no-store");
-  if (!f) { srv->send(200, "application/octet-stream", ""); return; }   // leer = noch keine Pressungen
+  if (!f) { srv->send(200, "application/octet-stream", ""); return; }   // empty = no presses yet
   srv->streamFile(f, "application/octet-stream");
   f.close();
 }
@@ -253,7 +253,7 @@ static void webBatchAction() {
   srv->send(200, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
 }
 
-// zusatz.json einer Sitzung roh weitersenden (Antwort muss schon begonnen sein, jsonStart)
+// Forward zusatz.json of a batch raw (the response must have been started, jsonStart)
 static void streamExtra(uint16_t id) {
   char p[40];
   batchPath(p, sizeof(p), id, "zusatz.json");
@@ -289,7 +289,7 @@ static void webWriteExtra() {
   srv->send(ok ? 200 : 500, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
 }
 
-// Steifigkeitsprüfung (Seite Waage & Antrieb): Ergebnis und Messpunkte, damit auch Agenten (MCP) sie lesen können
+// Stiffness check (page Scale & drive): result and points, so that agents (MCP) can read them too
 static void webReadStiffness() {
   File f = LittleFS.open(STIFF_FILE, "r");
   srv->sendHeader("Cache-Control", "no-store");
@@ -316,7 +316,7 @@ static void webTime() {
 // ===========================================================================
 // Export
 // ===========================================================================
-// Zahl mit Dezimalkomma für Excel (NaN -> leer)
+// Number with a decimal comma for Excel (NaN -> empty)
 static const char *decimalComma(char *buf, size_t n, float v, uint8_t decimals) {
   if (!isfinite(v)) { buf[0] = '\0'; return buf; }
   snprintf(buf, n, "%.*f", decimals, (double)v);
@@ -328,12 +328,12 @@ static const char *statusText(uint8_t s) {
   return s == PRESS_OK ? "OK" : s == PRESS_APPROACH_FORCE ? "Kraft im Eilgang" : s == PRESS_DELETED ? "geloescht" : "Abbruch";
 }
 
-// Alle Pressungen einer Sitzung nacheinander lesen
+// Read all presses of a batch one after another
 static bool readHeader(File &ix, PressHeader &k) {
   return ix.read((uint8_t *)&k, sizeof(k)) == sizeof(k) && k.magic == PRESS_MAGIC;
 }
 
-// Punkte einer Pressung lesen und je Punkt cb aufrufen
+// Read the points of a press and call cb for each point
 static void readPoints(uint16_t id, const PressHeader &k, void (*cb)(const PressHeader &k, uint16_t i, const PressPoint &p)) {
   char pf[40];
   pressPath(pf, sizeof(pf), id, k.nr);
@@ -354,8 +354,8 @@ static void readPoints(uint16_t id, const PressHeader &k, void (*cb)(const Press
 
 static bool exportJsonFirst = true;
 
-// Krafteinheit des CSV-Exports (gespeichert wird immer in N)
-static float       csvFactor  = 1.0f;     // Einheiten pro N
+// Force unit of the CSV export (always stored in N)
+static float       csvFactor  = 1.0f;     // units per N
 static const char *csvUnit = "N";
 static uint8_t     csvDecimals = 2;
 
@@ -365,7 +365,7 @@ static void setCsvUnit(const String &e) {
   else                 { csvFactor = 1.0f;              csvUnit = "N";   csvDecimals = 2; }
 }
 
-// Kraft (in N gespeichert) in der Exporteinheit
+// Force (stored in N) in the export unit
 static const char *forceDecimal(char *buf, size_t n, float vN, uint8_t extra = 0) {
   return decimalComma(buf, n, vN * csvFactor, (uint8_t)(csvDecimals + extra));
 }
@@ -407,7 +407,7 @@ static void webExport() {
   if (csv) {
     setCsvUnit(srv->arg("e"));
     const char *E = csvUnit;
-    jsonf("\xEF\xBB\xBF");                               // BOM: Excel erkennt UTF-8
+    jsonf("\xEF\xBB\xBF");                               // BOM: Excel recognises UTF-8
     jsonf("Sitzung;%u;%s\r\n", m.id, m.name);
     jsonf("Notiz;%s\r\n", m.comment);
     jsonf("Erstellt;%s\r\nExportiert;%s\r\nPressungen;%lu\r\n\r\n", firstPart, now, (unsigned long)batchValidCount(id));
@@ -416,7 +416,7 @@ static void webExport() {
     jsonf("Arbeit [J];Presszeit [s];Zykluszeit [s];Proben;Verloren;Pressgeschw. [mm/s];Haltezeit [ms];Simulation\r\n");
     File f = LittleFS.open(ix, "r");
     while (f && readHeader(f, k)) {
-      if (k.status == PRESS_DELETED) continue;        // gelöschte Pressungen nicht exportieren
+      if (k.status == PRESS_DELETED) continue;        // do not export deleted presses
       char t[20], v[12][16];
       timeText(k.timestamp, t, sizeof(t));
       jsonf("%lu;%s;%s;%s;", (unsigned long)k.nr, t, statusText(k.status), drive::stopText((drive::StopReason)k.endReason));
@@ -435,11 +435,11 @@ static void webExport() {
     while (f && readHeader(f, k)) { if (k.status != PRESS_DELETED) readPoints(id, k, csvPoint); background(); }
     if (f) f.close();
   } else {
-    // jsonf sendet höchstens 255 Zeichen je Aufruf: Name und Notiz einzeln
+    // jsonf sends at most 255 characters per call: name and note separately
     jsonf("{\"format\":\"waegezelle-sitzung\",\"version\":1,\"sitzung\":{\"id\":%u,\"name\":\"%s\",", m.id, m.name);
     jsonf("\"notiz\":\"%s\",", m.comment);
     jsonf("\"erstellt\":%lu,\"exportiert\":%lu,\"zusatz\":", (unsigned long)m.created, (unsigned long)timeNow());
-    streamExtra(id);                                   // Ladedaten, Sortierung, Hülse/v0/CBTO der Pressseite
+    streamExtra(id);                                   // load data, sorting, case/v0/CBTO of the press page
     jsonf("},\"pressen\":[");
     File f = LittleFS.open(ix, "r");
     bool first = true;
@@ -471,12 +471,12 @@ static void webExport() {
 }
 
 // ===========================================================================
-// Los-Archiv (.wza, Aufbau in archiv.h): verlustfreie Sicherung, auf diesem oder einem anderen Pico
-// wieder einspielbar. Export liest nur, Import schreibt stückweise in den Flash.
+// Batch archive (.wza, layout in archiv.h): lossless backup that can be restored on this or another
+// Pico. Export only reads, import writes to flash piece by piece.
 // ===========================================================================
 struct ArchiveExport {
   uint16_t id;
-  uint32_t sum;       // Summe der Dateigrößen
+  uint32_t sum;       // sum of the file sizes
   bool     error;
 };
 
@@ -484,7 +484,7 @@ static void countArchiveFile(const char *, uint32_t size, void *ctx) {
   ((ArchiveExport *)ctx)->sum += size;
 }
 
-// Datei als Archiveintrag senden: Name, Größe, Inhalt, CRC-32
+// Send a file as an archive entry: name, size, content, CRC-32
 static void sendArchiveFile(const char *name, uint32_t size, void *ctx) {
   ArchiveExport *e = (ArchiveExport *)ctx;
   if (e->error) return;
@@ -505,7 +505,7 @@ static void sendArchiveFile(const char *name, uint32_t size, void *ctx) {
     background();
   }
   if (f) f.close();
-  if (remaining) { e->error = true; return; }                 // Datei kürzer als gezählt: Download unvollständig
+  if (remaining) { e->error = true; return; }                 // file shorter than counted: download incomplete
   uint8_t c[4];
   archivePutU32(c, crc ^ CRC32_START);
   srv->sendContent((const char *)c, sizeof(c));
@@ -529,11 +529,11 @@ static void webArchive() {
   batchArchiveFiles(e.id, sendArchiveFile, &e);
   if (e.error) {
     msg.printf("# FEHLER: Archiv von Sitzung %u unvollstaendig (Datei nicht lesbar).\n", e.id);
-    srv->client().stop();                                 // Browser meldet den Download als fehlgeschlagen
+    srv->client().stop();                                 // the browser reports the download as failed
   }
 }
 
-// Import: der Rumpf (application/octet-stream) kommt stückweise im raw-Handler an, danach webImport()
+// Import: the body (application/octet-stream) arrives piece by piece in the raw handler, then webImport()
 static bool     importAccepted = false;
 static uint16_t importNew = 0;
 
@@ -541,14 +541,14 @@ static void webImportData() {
   HTTPRaw &r = srv->raw();
   if (r.status == RAW_START) {
     importNew = 0;
-    // Kopfzeile hier nur prüfen; die 403-Antwort sendet webImport()
+    // Only check the header here; webImport() sends the 403 response
     const bool allowed = srv->method() == HTTP_POST && srv->header("X-Waegezelle") == "1";
     if (allowed && (pressRunning() || drive::busy())) msg.println(F("# Antrieb faehrt - Import erst im Stillstand."));
     importAccepted = allowed && !pressRunning() && !drive::busy() && batchImportStart();
     if (importAccepted) msg.println(F("# Import eines Los-Archivs ..."));
   } else if (r.status == RAW_WRITE) {
     if (importAccepted) batchImportData(r.buf, r.currentSize);
-    background();                                        // 2 MB über WLAN dauern länger als der Watchdog
+    background();                                        // 2 MB over WLAN take longer than the watchdog
   } else if (r.status == RAW_END) {
     if (importAccepted) importNew = batchImportEnd(false);
     importAccepted = false;
@@ -569,8 +569,8 @@ static void webImport() {
 // ===========================================================================
 void pressWebRoutes() {
   srv = &webServer();
-  srv->on("/", HTTP_GET, webPressPage);          // Hauptseite (Setzen, Auswertung, Einstellungen)
-  srv->on("/presse", HTTP_GET, webPressPage);    // frühere Adresse, für Lesezeichen
+  srv->on("/", HTTP_GET, webPressPage);          // main page (seating, evaluation, settings)
+  srv->on("/presse", HTTP_GET, webPressPage);    // former address, for bookmarks
   srv->on("/presse/status", HTTP_GET, webPressStatus);
   srv->on("/presse/roh", HTTP_GET, webPressRaw);
   srv->on("/sitzungen", HTTP_GET, webBatches);

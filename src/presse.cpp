@@ -9,28 +9,28 @@
 #include "motor.h"
 #include "statistik.h"
 
-static constexpr uint8_t END_N = 64;            // Proben für End- und Haltekraft (max.)
+static constexpr uint8_t END_N = 64;            // samples for end and hold force (max.)
 
-// ----- Ablauf -----
+// ----- Sequence -----
 static bool     active = false;
 static uint32_t startMs = 0;
 static uint32_t liveId = 0;
-static float    absFactor = 1.0f;                       // |Faktor| beim Start
+static float    absFactor = 1.0f;                       // |factor| at the start
 static float    spmm = 1.0f;
-static int32_t  startStep = 0;                // Beginn des Pressens (Schritte)
-static uint32_t sectionSteps = 1;           // Schritte je Punkt
+static int32_t  startStep = 0;                // start of pressing (steps)
+static uint32_t sectionSteps = 1;           // steps per point
 static uint16_t sections = 1;
 static uint32_t lostStart = 0;
 
-// ----- Kurve -----
+// ----- Curve -----
 static PressPoint points[PRESS_POINTS_MAX];
-static uint16_t   pointCount = 0;               // fertige Punkte (inkl. leerer)
-static int32_t    curIndex = -1;                 // Abschnitt, der gerade gesammelt wird
+static uint16_t   pointCount = 0;               // finished points (including empty ones)
+static int32_t    curIndex = -1;                 // section currently being collected
 static double     curSum = 0.0;
 static uint32_t   curN = 0;
 static uint32_t   curTms = 0;
 
-// ----- Kennwerte -----
+// ----- Statistics -----
 static bool     firstSample = true;
 static uint32_t t0Us = 0, tLastUs = 0, tContactUs = 0;
 static bool     contact = false;
@@ -46,7 +46,7 @@ static float    end[END_N], hold[END_N];
 static uint8_t  endN = 0, endI = 0, holdN = 0, holdI = 0, meanN = 20;
 static uint32_t samples = 0;
 
-// ----- Rohdaten für den Browser -----
+// ----- Raw data for the browser -----
 static RawSample raw[RAW_N];
 static uint32_t rawId = 0, rawCount = 0, rawT0 = 0, rawNr = 0;
 static uint16_t rawBatch = 0;
@@ -68,7 +68,7 @@ RawInfo pressRawInfo() {
 }
 
 // ===========================================================================
-// Voraussetzungen
+// Preconditions
 // ===========================================================================
 bool pressReady(char *reason, size_t n) {
   const drive::Status s = drive::status();
@@ -104,24 +104,24 @@ bool pressStart(const char *source) {
   absFactor = fabsf(cfg.factor);
   contactN = mot.contactG * N_PER_GRAM;
 
-  // Pressbereich wie auf Kern 1: ab Anfahrpunkt bzw. ab der aktuellen Position
+  // Press range as on core 1: from the approach point or from the current position
   const int32_t approach = -(int32_t)lroundf(pres.approachMm * spmm);
   startStep = (s.position < approach && approach < mot.calEnd) ? approach : s.position;
-  // Mit Nachgiebigkeitsausgleich fährt Kern 1 bis zu motorPressEndMax() (bei Maximalkraft)
+  // With compliance compensation core 1 moves up to motorPressEndMax() (at maximum force)
   const uint32_t travel = (uint32_t)(motorPressEndMax() - startStep);
   sectionSteps = (travel + PRESS_POINTS_MAX - 1) / PRESS_POINTS_MAX;
   if (sectionSteps < 1) sectionSteps = 1;
   sections = (uint16_t)((travel + sectionSteps - 1) / sectionSteps);
   if (sections < 1) sections = 1;
 
-  // Puffer leeren und Kennwerte zurücksetzen
+  // Empty the buffer and reset the statistics
   drive::PressSample p;
   while (drive::getRecorded(p)) { }
   lostStart = drive::recordingLost();
   pointCount = 0; curIndex = -1; curSum = 0.0; curN = 0;
   firstSample = true; contact = false; wf.reset();
   fMaxTotal = -1e9f; workNmm = 0.0; endN = endI = holdN = holdI = 0; samples = 0;
-  meanN = (uint8_t)constrain(lroundf(ads.sampleRate() * 0.01f), 1L, (long)END_N);   // ca. 10 ms
+  meanN = (uint8_t)constrain(lroundf(ads.sampleRate() * 0.01f), 1L, (long)END_N);   // approx. 10 ms
   rawId++; rawCount = 0; rawNr = 0; rawBatch = 0; rawSps = ads.sampleRate();
 
   if (!driveSend(drive::CommandType::PRESS, 0)) return false;
@@ -136,11 +136,11 @@ bool pressStart(const char *source) {
 }
 
 // ===========================================================================
-// Proben verarbeiten
+// Process samples
 // ===========================================================================
 static void finishSection() {
   if (curIndex < 0) return;
-  while (pointCount < (uint16_t)curIndex && pointCount < PRESS_POINTS_MAX) {   // übersprungene Abschnitte
+  while (pointCount < (uint16_t)curIndex && pointCount < PRESS_POINTS_MAX) {   // skipped sections
     points[pointCount].force = POINT_EMPTY;
     points[pointCount].tMs = 0;
     pointCount++;
@@ -158,7 +158,7 @@ static void finishSection() {
   curN = 0;
 }
 
-// Probe kompakt in den Rohdatenpuffer (der Browser holt ihn über /presse/roh ab)
+// Compact sample into the raw data buffer (the browser fetches it via /presse/roh)
 static void recordRaw(const drive::PressSample &p) {
   if (rawCount == 0) rawT0 = p.tMicros;
   RawSample &r = raw[rawCount & (RAW_N - 1)];
@@ -173,7 +173,7 @@ static void recordRaw(const drive::PressSample &p) {
 
 static void processSample(const drive::PressSample &p) {
   recordRaw(p);
-  const float f = (float)p.load / absFactor * N_PER_GRAM;   // Kraft in N
+  const float f = (float)p.load / absFactor * N_PER_GRAM;   // force in N
   samples++;
   if (firstSample) { firstSample = false; t0Us = p.tMicros; lastStep = p.position; }
 
@@ -184,7 +184,7 @@ static void processSample(const drive::PressSample &p) {
     return;
   }
 
-  // ----- Drücken -----
+  // ----- Pressing -----
   tLastUs = p.tMicros;
   if (!contact && f >= contactN) { contact = true; contactStep = p.position; tContactUs = p.tMicros; }
   if (contact) {
@@ -197,7 +197,7 @@ static void processSample(const drive::PressSample &p) {
   lastStep = p.position;
   end[endI] = f; endI = (uint8_t)((endI + 1) % meanN); if (endN < meanN) endN++;
 
-  // Wegabschnitt
+  // path section
   int32_t idx = (int32_t)((p.position - startStep) / (int32_t)sectionSteps);
   if (idx < 0) idx = 0;
   if (idx >= sections) idx = sections - 1;
@@ -218,7 +218,7 @@ void pressStep() {
 }
 
 // ===========================================================================
-// Ende: Kennwerte, Meldung, Speichern
+// End: statistics, message, saving
 // ===========================================================================
 static float mean(const float *v, uint8_t n) {
   if (n == 0) return 0.0f;
@@ -229,12 +229,12 @@ static float mean(const float *v, uint8_t n) {
 
 static void finishPress(PressStatus status, drive::StopReason reason, int32_t endStep) {
   drive::PressSample p;
-  while (drive::getRecorded(p)) processSample(p);   // Rest aus dem Puffer
+  while (drive::getRecorded(p)) processSample(p);   // rest from the buffer
   finishSection();
   active = false;
   liveId++;
 
-  // Sofort abgelehnt (z. B. Alarm) und nichts gemessen: nicht als Pressung speichern
+  // Rejected immediately (e.g. alarm) and nothing measured: do not save as a press
   if (samples == 0 && status == PRESS_ABORTED) {
     msg.printf("# Pressung nicht gestartet: %s\n", drive::stopText(reason));
     return;

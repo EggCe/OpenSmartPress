@@ -1,102 +1,102 @@
 /*
- * einstellungen.h - Im Flash gespeicherte Einstellungen
+ * einstellungen.h - Settings stored in flash
  *
- * Speicherort: Datei /einst.bin im LittleFS (128 Byte = die drei Blöcke hintereinander).
- * Gespeichert wird stromausfallsicher: /einst.neu schreiben, zurücklesen, auf /einst.bin
- * umbenennen (LittleFS ersetzt atomar). Ohne Dateisystem und als Rückfallebene beim Laden
- * (ältere Firmware) dient die EEPROM-Emulation (256 Byte):
- *   Adresse  0: Einstellungen (32 Byte, Magic "WLZ1")
- *   Adresse 64: MotorSettings    (64 Byte, Magic "MOT1")
- *   Adresse 128: PressSettings  (32 Byte, Magic "PRS1")
- * Jeder Block wird einzeln geprüft: erst aus der Datei, sonst aus dem EEPROM, sonst Standard.
+ * Location: file /einst.bin in LittleFS (128 bytes = the three blocks one after another).
+ * Saving survives a power failure: write /einst.neu, read it back, rename it to /einst.bin
+ * (LittleFS replaces atomically). Without a file system, and as a fallback when loading
+ * (older firmware), the EEPROM emulation is used (256 bytes):
+ *   Address   0: Settings      (32 bytes, magic "WLZ1")
+ *   Address  64: MotorSettings (64 bytes, magic "MOT1")
+ *   Address 128: PressSettings (32 bytes, magic "PRS1")
+ * Each block is checked separately: first from the file, else from the EEPROM, else defaults.
  *
- * Layout ändern: Größe über die reservierten Bytes halten (static_assert) oder die
- * Version erhöhen. Passt Magic, Version oder CRC nicht, gelten die Standardwerte.
+ * Changing the layout: keep the size by using the reserve bytes (static_assert) or increase
+ * the version. If magic, version or CRC do not match, the defaults apply.
  *
- * WLAN-Zugangsdaten liegen getrennt davon in /wlan.bin (128 Byte, Magic "WLN1", nur LittleFS,
- * gleiches Speicherverfahren über /wlan.neu). Sie werden sofort gespeichert, nicht erst mit 's'.
+ * WLAN credentials are kept separately in /wlan.bin (128 bytes, magic "WLN1", LittleFS only,
+ * same procedure via /wlan.neu). They are saved immediately, not only with 's'.
  */
 #pragma once
 
 #include <Arduino.h>
 
-constexpr uint16_t FILTER_MAX_MS      = 60000;   // längste Glättung: 60 s
-constexpr uint16_t FILTER_DEFAULT_MS = 200;     // Standard: 0,2 s
+constexpr uint16_t FILTER_MAX_MS      = 60000;   // longest smoothing: 60 s
+constexpr uint16_t FILTER_DEFAULT_MS = 200;     // default: 0.2 s
 
-// Im Flash gespeicherte Einstellungen (32 Byte, ohne Füllbytes)
+// Settings stored in flash (32 bytes, no padding)
 struct Settings {
   uint32_t magic;
   uint32_t version;
-  double   tare;          // Nullpunkt in Counts
-  float    factor;        // Counts pro Gramm (vorzeichenbehaftet)
-  uint16_t filterMs;      // Glättung: gleitender Mittelwert über filterMs Millisekunden (0 = aus)
-  uint8_t  calibrated;    // 1 = Faktor stammt aus Kalibrierung/Eingabe
-  uint8_t  drateCode;     // DRATE-Register
-  uint8_t  mode;         // Ausgabemodus
-  uint8_t  setupFlags;   // Erstinbetriebnahme: Bits EINR_* (0 in älteren Blöcken = nichts erledigt)
-  uint16_t compliance1000;     // Nachgiebigkeit von Rahmen + Matrize in 0,001 µm/N für den Ausgleich beim Setzen
-                          // ('mp nachg', 0 = aus; 0 in älteren Blöcken)
+  double   tare;          // zero point in counts
+  float    factor;        // counts per gram (signed)
+  uint16_t filterMs;      // smoothing: moving average over filterMs milliseconds (0 = off)
+  uint8_t  calibrated;    // 1 = factor comes from calibration/input
+  uint8_t  drateCode;     // DRATE register
+  uint8_t  mode;         // output mode
+  uint8_t  setupFlags;   // first start-up: bits SETUP_* (0 in older blocks = nothing done)
+  uint16_t compliance1000;     // compliance of frame + die in 0.001 µm/N for the compensation when seating
+                          // ('mp nachg', 0 = off; 0 in older blocks)
   uint32_t crc;
 };
-static_assert(sizeof(Settings) == 32, "Einstellungen muessen 32 Byte gross sein");
+static_assert(sizeof(Settings) == 32, "Settings must be 32 bytes");
 
-// Bits in Einstellungen::einrichtung (Befehl 'einr', Einrichtungs-Assistent /einrichtung)
-constexpr uint8_t SETUP_DRIVE_CHECKED = 0x01;   // Richtung und Weg je mm am Antrieb bestätigt ('einr antrieb ok');
-                                                  // ohne: kein 'mot kal', kein Pressen (außer Simulation).
-                                                  // 'mp spmm/dir/inv' mit neuem Wert löscht das Bit.
-constexpr uint8_t SETUP_DONE           = 0x02;   // Einrichtungs-Assistent abgeschlossen ('einr fertig')
+// Bits in Settings::setupFlags (command 'einr', setup assistant /einrichtung)
+constexpr uint8_t SETUP_DRIVE_CHECKED = 0x01;   // direction and travel per mm confirmed on the drive ('einr antrieb ok');
+                                                  // without it: no 'mot kal', no pressing (except simulation).
+                                                  // 'mp spmm/dir/inv' with a new value clears the bit.
+constexpr uint8_t SETUP_DONE           = 0x02;   // setup assistant completed ('einr fertig')
 
-// Antrieb-Einstellungen im Flash (eigener Block ab Adresse 64, 64 Byte)
+// Drive settings in flash (separate block from address 64, 64 bytes)
 struct MotorSettings {
   uint32_t magic;
   uint32_t version;
-  float    stepsPerMm;   // 0 = nicht eingerichtet -> keine Bewegung
-  float    vSearchMmS;        // Kontaktsuche und Überlauf
-  float    vJogMmS;       // Tippbetrieb und Rückfahrt
+  float    stepsPerMm;   // 0 = not configured -> no movement
+  float    vSearchMmS;        // contact search and overtravel
+  float    vJogMmS;       // jogging and return
   float    accMmS2;
-  float    strokeMm;           // maximaler Suchweg
-  float    contactG;        // Laständerung, die als Kontakt gilt
-  float    maxForceG;       // Abwärtsfahrt stoppt sofort ab dieser Kraft (max. Nennlast)
-  int32_t  overSteps;   // Überlauf nach dem Kontakt
-  uint8_t  dirDown;           // DIR-Pegel für "ab"
-  uint8_t  inverted;      // PUL/DIR/ENA invertiert
-  uint8_t  enaMode;        // 0 aus, 1 Opto an = Motor aus, 2 Opto an = Motor ein
-  uint8_t  almMode;        // 0 aus, 1 Alarm bei LOW, 2 Alarm bei HIGH
-  uint8_t  calValid;      // Ergebnis der letzten Endpunkt-Kalibrierung vorhanden
-  uint8_t  calReason;        // 1 = Überlauf erreicht, 2 = Maximalkraft erreicht
-  uint16_t calReturn100;     // Rückstellweg nach dem Kalibrieren in 0,01 mm über dem Werkzeug-Endpunkt (0 = Startposition)
-  int32_t  calDepth;        // Schritte vom Start bis zum Kontakt
-  int32_t  calEnd;         // Schritte vom Kontakt bis zum Endpunkt
-  float    calForceG;       // Kraft am Endpunkt
+  float    strokeMm;           // maximum search travel
+  float    contactG;        // load change that counts as contact
+  float    maxForceG;       // a downward move stops immediately from this force (max. rated load)
+  int32_t  overSteps;   // overtravel after the contact
+  uint8_t  dirDown;           // DIR level for "down"
+  uint8_t  inverted;      // PUL/DIR/ENA inverted
+  uint8_t  enaMode;        // 0 off, 1 opto on = motor off, 2 opto on = motor on
+  uint8_t  almMode;        // 0 off, 1 alarm at LOW, 2 alarm at HIGH
+  uint8_t  calValid;      // result of the last endpoint calibration present
+  uint8_t  calReason;        // 1 = overtravel reached, 2 = maximum force reached
+  uint16_t calReturn100;     // return position after calibration in 0.01 mm above the tool endpoint (0 = start position)
+  int32_t  calDepth;        // steps from the start to the contact
+  int32_t  calEnd;         // steps from the contact to the endpoint
+  float    calForceG;       // force at the endpoint
   uint32_t crc;
 };
-static_assert(sizeof(MotorSettings) == 64, "MotorEinst muss 64 Byte gross sein");
+static_assert(sizeof(MotorSettings) == 64, "MotorSettings must be 64 bytes");
 
-// Pressvorgang (eigener Block ab Adresse 128, 32 Byte)
+// Press process (separate block from address 128, 32 bytes)
 struct PressSettings {
   uint32_t magic;
   uint32_t version;
-  float    approachMm;       // Eilgang bis so viele mm über dem Werkzeug-Endpunkt, danach Pressgeschwindigkeit
-  float    vPressMmS;       // Pressgeschwindigkeit
-  uint32_t holdMs;          // Haltezeit am Endpunkt
-  float    vApproachMmS;     // Anfahrt bis zum Anfahrpunkt (0 in älteren Blöcken = PRESS_V_DEFAULT_MMS)
-  float    vReturnMmS;       // Rückfahrt nach dem Pressen (0 in älteren Blöcken = PRESS_V_DEFAULT_MMS)
+  float    approachMm;       // rapid to this many mm above the tool endpoint, then press speed
+  float    vPressMmS;       // press speed
+  uint32_t holdMs;          // hold time at the endpoint
+  float    vApproachMmS;     // approach up to the approach point (0 in older blocks = PRESS_V_DEFAULT_MMS)
+  float    vReturnMmS;       // return after pressing (0 in older blocks = PRESS_V_DEFAULT_MMS)
   uint32_t crc;
 };
-static_assert(sizeof(PressSettings) == 32, "PresseEinst muss 32 Byte gross sein");
+static_assert(sizeof(PressSettings) == 32, "PressSettings must be 32 bytes");
 
-// WLAN-Zugangsdaten (/wlan.bin, 128 Byte). Leere SSID = keine Zugangsdaten -> Einrichtungs-Hotspot.
-constexpr size_t WIFI_SSID_MAX     = 32;   // ohne Nullbyte
-constexpr size_t WIFI_PASSWORD_MAX = 63;   // WPA2: 8..63 Zeichen, leer = offenes Netz
-constexpr size_t WIFI_NAME_MAX     = 22;   // Gerätename (mDNS): a-z, 0-9, '-'
+// WLAN credentials (/wlan.bin, 128 bytes). Empty SSID = no credentials -> setup hotspot.
+constexpr size_t WIFI_SSID_MAX     = 32;   // without the null byte
+constexpr size_t WIFI_PASSWORD_MAX = 63;   // WPA2: 8..63 characters, empty = open network
+constexpr size_t WIFI_NAME_MAX     = 22;   // device name (mDNS): a-z, 0-9, '-'
 struct WifiCredentials {
   uint32_t magic;
   char     ssid[WIFI_SSID_MAX + 1];
   char     password[WIFI_PASSWORD_MAX + 1];
   char     name[WIFI_NAME_MAX + 1];
-  uint32_t crc;                     // 4 + 33 + 64 + 23 + 4 = 128 Byte, keine Füllbytes
+  uint32_t crc;                     // 4 + 33 + 64 + 23 + 4 = 128 bytes, no padding
 };
-static_assert(sizeof(WifiCredentials) == 128, "WlanZugang muss 128 Byte gross sein");
+static_assert(sizeof(WifiCredentials) == 128, "WifiCredentials must be 128 bytes");
 
 extern Settings cfg;
 extern MotorSettings    mot;
@@ -105,8 +105,8 @@ extern PressSettings   pres;
 void defaultSettings();
 void motorDefaults();
 void pressDefaults();
-void settingsStart();        // nach batchesStart(): Blöcke laden bzw. Standardwerte, melden
-bool saveSettings();      // alle Blöcke mit CRC schreiben
-bool loadWifiCredentials(WifiCredentials &z);              // false: keine gültige /wlan.bin (z unverändert)
-bool saveWifiCredentials(WifiCredentials &z);          // setzt magic/crc; false im Antriebslauf oder ohne Dateisystem
-bool deleteWifiCredentials();                        // /wlan.bin entfernen (false im Antriebslauf)
+void settingsStart();        // after batchesStart(): load the blocks or defaults, report
+bool saveSettings();      // write all blocks with CRC
+bool loadWifiCredentials(WifiCredentials &z);              // false: no valid /wlan.bin (z unchanged)
+bool saveWifiCredentials(WifiCredentials &z);          // sets magic/crc; false while the drive moves or without a file system
+bool deleteWifiCredentials();                        // remove /wlan.bin (false while the drive moves)

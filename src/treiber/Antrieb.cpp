@@ -1,13 +1,13 @@
 /*
- * Antrieb.cpp - siehe Antrieb.h
+ * Antrieb.cpp - see Antrieb.h
  *
- * Schritterzeugung: PWM-Kanal am PUL-Pin, fester Takt 1 µs, Impulsbreite 5 µs.
- *   Die Periode (TOP) übernimmt der RP2350 erst am Periodenende, dadurch gibt es
- *   beim Beschleunigen keine zerschnittenen Impulse. Jede Periode beginnt mit dem
- *   Impuls; gezählt wird beim Beginn (Freigabe bzw. PWM-Überlauf-Interrupt).
+ * Step generation: PWM channel on the PUL pin, fixed clock 1 µs, pulse width 5 µs.
+ *   The RP2350 takes over the period (TOP) only at the end of a period, so there are
+ *   no truncated pulses while accelerating. Every period begins with the pulse;
+ *   counting happens at its start (enable or PWM wrap interrupt).
  *
- * Alle Funktionen hier laufen auf Kern 1. Kern 0 greift nur über das Postfach
- * (sende/stopp) und die Ereignis-Warteschlange zu.
+ * All functions here run on core 1. Core 0 only gets in through the mailbox
+ * (send/stop) and the event queue.
  */
 #include "Antrieb.h"
 #include "AnschlagWaechter.h"
@@ -24,138 +24,138 @@
 
 namespace drive {
 
-static const uint16_t PULSE_TICKS          = 5;       // 5 µs Impulsbreite (Treiber: >= 2,5 µs)
-static const uint32_t DIR_SETUP_US      = 20;      // DIR so lange vor dem ersten Impuls setzen
-static const float    F_MIN_HZ            = 16.0f;   // TOP max. 65535 bei 1 µs
+static const uint16_t PULSE_TICKS          = 5;       // 5 µs pulse width (driver: >= 2.5 µs)
+static const uint32_t DIR_SETUP_US      = 20;      // set DIR this long before the first pulse
+static const float    F_MIN_HZ            = 16.0f;   // TOP max. 65535 at 1 µs
 static const float    F_MAX_HZ            = 20000.0f;
-static const uint32_t SAMPLE_TIMEOUT_US = 20000;   // ohne Messwerte keine Bewegung
-static const uint32_t RAMP_US            = 1000;    // Rampe 1000x pro Sekunde nachführen
+static const uint32_t SAMPLE_TIMEOUT_US = 20000;   // no movement without samples
+static const uint32_t RAMP_US            = 1000;    // update the ramp 1000x per second
 static const uint32_t DEBOUNCE_MS         = 50;
 
 // ---------------------------------------------------------------------------
-// Zustand (Kern 1)
+// State (core 1)
 // ---------------------------------------------------------------------------
 static uint8_t pPulse, pDir, pEna, pAlm, pStart, pStop;
 static uint    slice = 0, channel = 0;
 static bool    initOk = false;
 
-static Param P;                                  // aktuelle Parameter
+static Param P;                                  // current parameters
 
-// Bewegung (mit Interrupts geteilt)
+// Movement (shared with interrupts)
 static volatile bool    running = false;
 static volatile int32_t pos = 0;
 static volatile int32_t target = 0;
-static volatile int32_t direction = 1;            // +1 ab, -1 auf
+static volatile int32_t direction = 1;            // +1 down, -1 up
 static volatile StopReason   stopReason = StopReason::NONE;
 static volatile StopReason   lastStop = StopReason::NONE;
 
-// Rampe (nur loop1)
-static float    vNow = 0.0f, vMax = 0.0f, vStart = 0.0f, acc = 100.0f;   // Schritte/s, Schritte/s²
+// Ramp (loop1 only)
+static float    vNow = 0.0f, vMax = 0.0f, vStart = 0.0f, acc = 100.0f;   // steps/s, steps/s²
 static uint32_t lastRampUs = 0;
 
-// Kraft (aus dem ADC-Interrupt)
-static LoadFilter        loadFilter;                             // Mittel über 4 Werte und langsames Mittel (Bezug für den Kontakt)
-static volatile int32_t  loadMean = 0;         // Last über Tara, Mittel über 4 Werte
+// Force (from the ADC interrupt)
+static LoadFilter        loadFilter;                             // mean over 4 values and slow mean (reference for the contact)
+static volatile int32_t  loadMean = 0;         // load above tare, mean over 4 values
 static volatile bool     contactArmed = false;
 static volatile int32_t  contactReference = 0;
 static volatile uint32_t lastSampleUs = 0;
 static volatile bool     samplesSeen = false;
 
-// Sensorfehler (aus dem ADC-Interrupt), Meldung an Kern 0 aus loop1
-static SensorGuard    sensor;                 // nur im ADC-Interrupt benutzt
-static volatile uint8_t  sensorKind = SensorGuard::OK;   // 0 = in Ordnung (Simulation: immer 0)
-static volatile int32_t  sensorRaw = 0;          // letzter Rohwert (für die Meldung)
+// Sensor fault (from the ADC interrupt), reported to core 0 from loop1
+static SensorGuard    sensor;                 // used in the ADC interrupt only
+static volatile uint8_t  sensorKind = SensorGuard::OK;   // 0 = fine (simulation: always 0)
+static volatile int32_t  sensorRaw = 0;          // last raw value (for the message)
 static uint8_t           sensorReported = SensorGuard::OK;
 static uint32_t          sensorOkMs = 0;
 
-// Ablauf
+// Sequence
 static volatile State state = State::READY;
 static int32_t startPos = 0, contactPos = 0, endPos = 0, endLoad = 0;
 static StopReason   overReason = StopReason::NONE;
-static StopReason    pressReason = StopReason::NONE;          // Ende des Pressens: ZIEL oder KRAFT
+static StopReason    pressReason = StopReason::NONE;          // end of pressing: TARGET or FORCE
 static int32_t  pressEndPos = 0;
 static uint32_t holdStartMs = 0;
-static bool     pressErrorAfterReturn = false;      // Kraft in der Anfahrt: nach der Rückfahrt als Fehler melden
+static bool     pressErrorAfterReturn = false;      // force during the approach: report as an error after the return
 static volatile bool referenced = false;
 static volatile bool alarmActive = false;
 static volatile bool enaOn = false;
 
-// Taster
+// Buttons
 static bool     startOld = false;
 static uint32_t startChangeMs = 0;
 static bool     startDebounced = false;
 
-// Postfach Kern 0 -> Kern 1
+// Mailbox core 0 -> core 1
 static Param              cmdParam;
 static int32_t            cmdSteps = 0;
 static volatile CommandType cmdType = CommandType::NONE;
 static volatile bool      stopRequest = false;
 
-// Aufzeichnung des Pressvorgangs Kern 1 -> Kern 0 (ein Erzeuger im ADC-Interrupt, ein Verbraucher)
-static const uint32_t     SAMPLES_N = 8192;               // Zweierpotenz, ca. 4 s bei 2000 SPS (96 KB)
+// Recording of the press process core 1 -> core 0 (one producer in the ADC interrupt, one consumer)
+static const uint32_t     SAMPLES_N = 8192;               // power of two, approx. 4 s at 2000 SPS (96 KB)
 static PressSample              samples[SAMPLES_N];
 static volatile uint32_t  sampleHead = 0, sampleTail = 0;
 static volatile uint32_t  samplesLost = 0;
-static volatile uint8_t   recordPhase = 0;         // 0 = aus, sonst PHASE_*
+static volatile uint8_t   recordPhase = 0;         // 0 = off, otherwise PHASE_*
 
-// Nachgiebigkeitsausgleich und Anschlagerkennung beim Drücken (nur im ADC-Interrupt benutzt,
-// vor dem Start der Fahrt in pressDown() zurückgesetzt)
+// Compliance compensation and die stop detection while pressing (used in the ADC interrupt only,
+// reset in pressDown() before the move starts)
 static volatile bool      compActive = false;
 static DieStopGuard   dieStop;
 
-// Simulation (Kern 1; Modell wird im ADC-Interrupt gelesen)
-static const float SIM_TOOL_G_PER_STEP = 20.0f;   // Steifigkeit des virtuellen Werkzeugs
-static int32_t     simTool = 0;                      // Position der Werkzeugoberkante (Schritte)
-static int32_t     simTop = 0;                          // Oberkante des Werkstücks
+// Simulation (core 1; the model is read in the ADC interrupt)
+static const float SIM_TOOL_G_PER_STEP = 20.0f;   // stiffness of the virtual tool
+static int32_t     simTool = 0;                      // position of the upper edge of the tool (steps)
+static int32_t     simTop = 0;                          // upper edge of the workpiece
 static float       simInvPath = 1.0f;                     // 1 / (simTool - simTop)
-static float       simFpeak = 0.0f;                    // Spitzenkraft dieser Pressung (g)
+static float       simFpeak = 0.0f;                    // peak force of this press (g)
 static volatile bool simPart = false;
-static float       simCrackX = 2.0f;                      // Lage eines simulierten Risses (0..1, > 1 = kein Riss)
+static float       simCrackX = 2.0f;                      // position of a simulated crack (0..1, > 1 = no crack)
 static uint32_t    simRandom = 1;
 
-// Ereignisse Kern 1 -> Kern 0 (ein Erzeuger, ein Verbraucher)
+// Events core 1 -> core 0 (one producer, one consumer)
 static const uint32_t     EVENT_N = 8;
 static Event           events[EVENT_N];
 static volatile uint32_t  eventHead = 0, eventTail = 0;
 
 // ---------------------------------------------------------------------------
-// Hilfsfunktionen
+// Helpers
 // ---------------------------------------------------------------------------
 static void report(EventType t, StopReason g, int32_t a = 0, int32_t b = 0, int32_t c = 0) {
   const uint32_t k = eventHead;
-  if (k - eventTail >= EVENT_N) return;            // voll: verwerfen
+  if (k - eventTail >= EVENT_N) return;            // full: discard
   Event &e = events[k % EVENT_N];
   e.type = t; e.reason = g; e.a = a; e.b = b; e.c = c;
   __dmb();
   eventHead = k + 1;
 }
 
-// Kommen noch Messwerte? Zuerst den Zeitstempel lesen, dann die Uhr: Andersherum kann der
-// ADC-Interrupt dazwischen einen neueren Zeitstempel setzen, die Differenz wird negativ und
-// läuft (vorzeichenlos) über -> falscher Stopp "keine Messwerte".
+// Are samples still coming in? Read the timestamp first, then the clock: the other way round the
+// ADC interrupt can set a newer timestamp in between, the difference becomes negative and
+// wraps (unsigned) -> false stop "no samples".
 static inline bool samplesStale() {
   if (!samplesSeen) return true;
   const uint32_t t = lastSampleUs;
   return (int32_t)(time_us_32() - t) > (int32_t)SAMPLE_TIMEOUT_US;
 }
 
-// logischer Pegel -> Pin (bei invertierter Verdrahtung umgekehrt)
+// logical level -> pin (reversed for inverted wiring)
 static inline void setOutput(uint8_t pin, bool logical) {
   gpio_put(pin, logical != (P.inverted != 0));
 }
 
-// Wie gpio_set_outover(), aber ohne Funktionsaufruf in den Flash (wird aus Interrupts im RAM
-// und von emergencyStop() auf Kern 0 benutzt; nur über den atomaren XOR-Alias)
+// Like gpio_set_outover(), but without a function call into flash (used from interrupts in RAM
+// and by emergencyStop() on core 0; only through the atomic XOR alias)
 static inline __attribute__((always_inline)) void pulseIdleLevel() {
   const uint32_t overrideBits = P.inverted ? GPIO_OVERRIDE_HIGH : GPIO_OVERRIDE_LOW;
   hw_write_masked(&io_bank0_hw->io[pPulse].ctrl, overrideBits << IO_BANK0_GPIO0_CTRL_OUTOVER_LSB,
                   IO_BANK0_GPIO0_CTRL_OUTOVER_BITS);
 }
 
-// ENA-Ausgang: Modus 1 = Optokoppler an schaltet den Motor AUS (übliche Logik), 2 = schaltet EIN
+// ENA output: mode 1 = optocoupler on switches the motor OFF (usual logic), 2 = switches it ON
 static void applyEna() {
   if (P.enaMode == 0) {
-    gpio_set_dir(pEna, GPIO_IN);                         // nicht angeschlossen: hochohmig
+    gpio_set_dir(pEna, GPIO_IN);                         // not connected: high impedance
     return;
   }
   gpio_set_dir(pEna, GPIO_OUT);
@@ -171,41 +171,41 @@ static inline __attribute__((always_inline)) float simRandomF() {               
   return (simRandom >> 8) * (1.0f / 16777216.0f);
 }
 
-// Simulierte Last in Counts über Tara (aus dem ADC-Interrupt)
+// Simulated load in counts above tare (from the ADC interrupt)
 static int32_t __not_in_flash_func(simLoad)() {
   const int32_t p = pos;
   float g = 0.0f;
   if (simPart && p > simTop) {
-    // Werkstück wird bis zur Werkzeugoberkante eingepresst: steiler Anstieg, dann flacher
+    // The workpiece is pressed in up to the upper edge of the tool: steep rise, then flatter
     float x = (float)(p - simTop) * simInvPath;
     if (x > 1.0f) x = 1.0f;
     const float r = 1.0f - x;
     float s = 0.35f * x + 0.65f * (1.0f - r * r);
-    // Einführspitze an der Fase (bei 8 % des Wegs, glatter Buckel)
+    // Insertion peak at the chamfer (at 8 % of the path, smooth bump)
     const float b = (x - 0.08f) * (1.0f / 0.06f);
     if (b > -1.0f && b < 1.0f) { const float q = 1.0f - b * b; s += P.simPeak * q * q; }
-    // kleine, glatte Reibungs-Welligkeit (Dreieck, Periode 64 Schritte), am Ende 0
+    // small, smooth friction ripple (triangle, period 64 steps), 0 at the end
     const float triangle = 1.0f - (float)abs((int)(p & 63) - 32) * (1.0f / 16.0f);
     s += 0.004f * r * triangle;
-    // simulierter Riss: Kraft fällt schlagartig um 15 % und erholt sich danach
+    // simulated crack: the force drops suddenly by 15 % and then recovers
     if (x > simCrackX) s *= 1.0f - 0.15f / (1.0f + 80.0f * (x - simCrackX));
     g += simFpeak * s;
   }
   if (p > simTool) g += SIM_TOOL_G_PER_STEP * (float)(p - simTool);
   g += P.simNoiseG * (simRandomF() + simRandomF() - 1.0f);
   const float c = g * P.countsPerGram;
-  return (int32_t)(c >= 0.0f ? c + 0.5f : c - 0.5f);          // gerundet, ohne lroundf() aus dem Flash
+  return (int32_t)(c >= 0.0f ? c + 0.5f : c - 0.5f);          // rounded, without lroundf() from flash
 }
 
-// Neues virtuelles Werkstück mit etwas anderer Höhe und zufälliger Spitzenkraft
+// New virtual workpiece with a slightly different height and random peak force
 static void simInsertPart() {
   float height = P.simHeightMm * P.stepsPerMm * (0.97f + 0.06f * simRandomF());
-  // nie über den Anfahrpunkt hinaus, sonst stößt der Eilgang schon auf das Werkstück
+  // never beyond the approach point, otherwise the rapid move already hits the workpiece
   if (P.pressApproach < 0 && height > -0.98f * (float)P.pressApproach) height = -0.98f * (float)P.pressApproach;
-  float fmax = P.simFmaxG - 500.0f;                      // Platz für Werkzeugkontakt (ca. 16 Schritte) und Rauschen
+  float fmax = P.simFmaxG - 500.0f;                      // room for tool contact (approx. 16 steps) and noise
   if (fmax < P.simFminG) fmax = P.simFminG;
   const float fpeak = P.simFminG + (fmax - P.simFminG) * simRandomF();
-  // ein Anteil simCrackFraction der Pressungen bekommt einen Riss zwischen 30 und 80 % des Wegs
+  // a fraction simCrackFraction of the presses gets a crack between 30 and 80 % of the path
   const float crack = (simRandomF() < P.simCrackFraction) ? 0.3f + 0.5f * simRandomF() : 2.0f;
   const uint32_t irq = save_and_disable_interrupts();
   simCrackX = crack;
@@ -216,17 +216,17 @@ static void simInsertPart() {
   restore_interrupts(irq);
 }
 
-// Parameter übernehmen (nur im Stillstand)
+// Take over parameters (only while idle)
 static void applyParameters(const Param &newVal) {
-  // Simulation eingeschaltet oder Werkzeugabstand geändert: virtuelles Werkzeug neu setzen
+  // Simulation switched on or tool distance changed: place the virtual tool again
   const bool simStart = newVal.simulation && (!P.simulation || newVal.simToolMm != P.simToolMm);
-  const uint32_t irq = save_and_disable_interrupts();    // ISR liest tara/maxCounts
-  if (simStart) {                                        // virtuelles Werkzeug unter der aktuellen Position
+  const uint32_t irq = save_and_disable_interrupts();    // the ISR reads tare/maxCounts
+  if (simStart) {                                        // virtual tool below the current position
     simTool = pos + (int32_t)lroundf(newVal.simToolMm * newVal.stepsPerMm);
     simPart = false;
     simRandom = time_us_32() | 1u;
   }
-  // Lastfilter auf den neuen Bezug umrechnen: die Kontaktsuche startet direkt nach der Parameterübernahme
+  // Convert the load filter to the new reference: the contact search starts right after the parameters are taken over
   if (newVal.simulation != P.simulation) loadFilter.set(newVal.simulation ? 0 : (sensorRaw - newVal.tare) * newVal.sign);
   else if (!newVal.simulation && samplesSeen) loadFilter.changeReference(P.tare, P.sign, newVal.tare, newVal.sign);
   loadMean = loadFilter.mean();
@@ -243,22 +243,22 @@ static void applyParameters(const Param &newVal) {
 static void setFrequency(float f) {
   if (f < F_MIN_HZ) f = F_MIN_HZ;
   if (f > F_MAX_HZ) f = F_MAX_HZ;
-  uint32_t top = (uint32_t)(1.0e6f / f + 0.5f);          // Takte pro Periode (1 µs)
+  uint32_t top = (uint32_t)(1.0e6f / f + 0.5f);          // ticks per period (1 µs)
   if (top < (uint32_t)PULSE_TICKS + 3u) top = PULSE_TICKS + 3u;
   if (top > 65536u) top = 65536u;
-  pwm_set_wrap(slice, (uint16_t)(top - 1u));             // wird am Periodenende übernommen
+  pwm_set_wrap(slice, (uint16_t)(top - 1u));             // takes effect at the end of the period
 }
 
-// Sofort anhalten. Aufrufbar aus loop1, PWM- und ADC-Interrupt (alle Kern 1).
+// Halt immediately. Callable from loop1, PWM and ADC interrupt (all core 1).
 static void __not_in_flash_func(halt)(StopReason s) {
   const uint32_t irq = save_and_disable_interrupts();
   if (running) {
-    // Läuft gerade ein Impuls, ihn zu Ende ausgeben (max. 5 µs), damit der Treiber ihn sicher zählt
+    // If a pulse is in progress, finish it (max. 5 µs) so that the driver counts it reliably
     const uint32_t t0 = time_us_32();
     while (pwm_get_counter(slice) < PULSE_TICKS && time_us_32() - t0 < 10) { }
-    pulseIdleLevel();                                     // ab jetzt kein Impuls mehr am Pin
-    hw_clear_bits(&pwm_hw->slice[slice].csr, PWM_CH0_CSR_EN_BITS);   // = pwm_set_enabled(false), ohne Flash
-    // Überlauf passiert, aber noch nicht gezählt (PWM-Interrupt war blockiert)?
+    pulseIdleLevel();                                     // from now on no more pulses on the pin
+    hw_clear_bits(&pwm_hw->slice[slice].csr, PWM_CH0_CSR_EN_BITS);   // = pwm_set_enabled(false), without flash
+    // Wrapped but not counted yet (PWM interrupt was blocked)?
     if (pwm_hw->intr & (1u << slice)) {
       pwm_clear_irq(slice);
       if (pos != target) pos = pos + direction;
@@ -271,21 +271,21 @@ static void __not_in_flash_func(halt)(StopReason s) {
 }
 
 static void __not_in_flash_func(pwmIsr)() {
-  if (!(pwm_hw->ints & (1u << slice))) return;          // geteilter Interrupt: nicht unserer
+  if (!(pwm_hw->ints & (1u << slice))) return;          // shared interrupt: not ours
   pwm_clear_irq(slice);
   if (!running) return;
-  pos = pos + direction;                                  // ein neuer Impuls hat begonnen
-  if (pos == target) halt(StopReason::TARGET);                // wartet, bis dieser letzte Impuls fertig ist
+  pos = pos + direction;                                  // a new pulse has begun
+  if (pos == target) halt(StopReason::TARGET);                // waits until this last pulse is finished
 }
 
-// Fahrt um 'schritte' (+ = ab) mit Höchstgeschwindigkeit vMaxMmS starten.
-// 0 Schritte: sofort "Ziel erreicht" (ohne Bewegung).
+// Start a move by 'steps' (+ = down) with the top speed vMaxMmS.
+// 0 steps: immediately "target reached" (without movement).
 static bool startMove(int32_t steps, float vMaxMmS) {
   if (running || !initOk) return false;
   if (steps == 0) { stopReason = StopReason::TARGET; return true; }
   if (P.stepsPerMm <= 0.0f) return false;
   if (P.enaMode != 0 && !enaOn) return false;
-  if (steps > 0 && sensorKind != SensorGuard::OK) {   // Last unbekannt: nur Aufwärtsfahrten
+  if (steps > 0 && sensorKind != SensorGuard::OK) {   // load unknown: upward moves only
     stopReason = StopReason::SENSOR;
     lastStop = StopReason::SENSOR;
     return false;
@@ -305,7 +305,7 @@ static bool startMove(int32_t steps, float vMaxMmS) {
   if (vMax > F_MAX_HZ) vMax = F_MAX_HZ;
   acc = P.accMmS2 * P.stepsPerMm;
   if (acc < 10.0f) acc = 10.0f;
-  vStart = sqrtf(acc);                                   // ca. Geschwindigkeit nach einem halben Schritt
+  vStart = sqrtf(acc);                                   // approx. the speed after half a step
   if (vStart < F_MIN_HZ) vStart = F_MIN_HZ;
   if (vStart > vMax) vStart = vMax;
   vNow = vStart;
@@ -318,7 +318,7 @@ static bool startMove(int32_t steps, float vMaxMmS) {
   pwm_clear_irq(slice);
   running = true;
   gpio_set_outover(pPulse, GPIO_OVERRIDE_NORMAL);
-  pwm_set_enabled(slice, true);                          // Impuls 1 beginnt sofort
+  pwm_set_enabled(slice, true);                          // pulse 1 begins immediately
   pos = pos + direction;
   if (pos == target) halt(StopReason::TARGET);
   restore_interrupts(irq);
@@ -326,14 +326,14 @@ static bool startMove(int32_t steps, float vMaxMmS) {
   return true;
 }
 
-// Trapezrampe: beschleunigen bis vMax, rechtzeitig vor dem Ziel abbremsen
+// Trapezoidal ramp: accelerate to vMax, brake in time before the target
 static void updateRamp() {
   const uint32_t now = time_us_32();
   const uint32_t dtUs = now - lastRampUs;
   if (dtUs < RAMP_US) return;
   lastRampUs = now;
   const float dt = dtUs * 1.0e-6f;
-  const int32_t remaining = (target - pos) * direction;          // verbleibende Schritte
+  const int32_t remaining = (target - pos) * direction;          // remaining steps
   const float brakingDistance = vNow * vNow / (2.0f * acc);
   if ((float)remaining <= brakingDistance) vNow -= acc * dt;
   else if (vNow < vMax)        vNow += acc * dt;
@@ -344,8 +344,8 @@ static void updateRamp() {
   restore_interrupts(irq);
 }
 
-// Rückfahrt nach dem Kalibrieren: auf den Rückstellweg über dem Kontakt (0 = zur Startposition).
-// Der Rückstellweg darf über der Startposition liegen, höchstens aber den nutzbaren Hub (strokeMm) über dem Kontakt.
+// Return after calibration: to the return position above the contact (0 = to the start position).
+// The return position may be above the start position, but at most the usable stroke (strokeMm) above the contact.
 static void returnStroke() {
   state = State::RETURN;
   int32_t target = startPos;
@@ -361,7 +361,7 @@ static void returnStroke() {
   }
 }
 
-// ----- Pressvorgang: Teilschritte -----
+// ----- Press process: sub-steps -----
 static void pressAbort(StopReason g) {
   recordPhase = 0;
   state = State::READY;
@@ -379,7 +379,7 @@ static void pressDown() {
   recordPhase = PHASE_PRESSING;
   int32_t end = P.pressEnd;
   if (P.compQ20 > 0 && P.pressEndMax > P.pressEnd) {
-    // Ausgleich: die Fahrt reicht bis zum größten Ausgleich, sampleIsr() hält am ausgeglichenen Ziel
+    // Compensation: the move reaches to the largest compensation, sampleIsr() halts at the compensated target
     dieStop.start(pos);
     __dmb();
     compActive = true;
@@ -388,7 +388,7 @@ static void pressDown() {
   if (!startMove(end - pos, P.vPressMmS)) { compActive = false; pressAbort(stopReason); }
 }
 
-// Reaktion auf das Ende einer Teilfahrt
+// Reaction to the end of a partial move
 static void runSequence() {
   if (running || state == State::READY) return;
   const StopReason g = stopReason;
@@ -402,7 +402,7 @@ static void runSequence() {
       contactArmed = false;
       if (g == StopReason::CONTACT) {
         contactPos = pos;
-        // Überlauf: bis Kontakt + N Schritte, die Maximalkraft stoppt vorher
+        // Overtravel: to contact + N steps, the maximum force stops earlier
         state = State::OVERTRAVEL;
         if (!startMove(P.overSteps, P.vSearchMmS)) {
           state = State::READY;
@@ -429,10 +429,10 @@ static void runSequence() {
     case State::RETURN:
       state = State::READY;
       if (g == StopReason::TARGET) {
-        // Nullpunkt auf den Werkzeug-Endpunkt (erster Kontakt) legen
+        // Put the zero point on the tool endpoint (first contact)
         const uint32_t irq = save_and_disable_interrupts();
         pos = pos - contactPos;
-        simTool -= contactPos;                       // Simulation: Welt mitverschieben
+        simTool -= contactPos;                       // simulation: move the world along
         simTop -= contactPos;
         restore_interrupts(irq);
         referenced = true;
@@ -442,12 +442,12 @@ static void runSequence() {
       }
       break;
 
-    // ----- Pressvorgang -----
+    // ----- Press process -----
     case State::PR_APPROACH:
       if (g == StopReason::TARGET) {
         pressDown();
       } else if (g == StopReason::FORCE) {
-        pressErrorAfterReturn = true;                    // Werkstück höher als der Anfahrpunkt
+        pressErrorAfterReturn = true;                    // workpiece higher than the approach point
         pressReason = g;
         pressReturn();
       } else {
@@ -463,7 +463,7 @@ static void runSequence() {
         if (P.holdMs > 0) {
           state = State::PR_HOLDING;
           recordPhase = PHASE_HOLDING;
-          stopReason = StopReason::NONE;                      // ab hier: Stopp-Befehl/Taster erkennen
+          stopReason = StopReason::NONE;                      // from here on: detect stop command/button
           holdStartMs = millis();
         } else {
           pressReturn();
@@ -513,7 +513,7 @@ static void execute(CommandType t, int32_t steps, const Param &p) {
       if (!idle) break;
       {
         const uint32_t irq = save_and_disable_interrupts();
-        simTool -= pos;                              // Simulation: Welt mitverschieben
+        simTool -= pos;                              // simulation: move the world along
         simTop -= pos;
         pos = 0;
         restore_interrupts(irq);
@@ -535,9 +535,9 @@ static void execute(CommandType t, int32_t steps, const Param &p) {
       if (!idle) break;
       if (alarmActive) { report(EventType::CAL_ERROR, StopReason::ALARM); break; }
       referenced = false;
-      simPart = false;                             // Simulation: Kalibrieren ohne Werkstück
+      simPart = false;                             // simulation: calibrate without a workpiece
       startPos = pos;
-      contactReference = loadFilter.slow();                     // Last vor Fahrtbeginn (Werkzeug in der Luft)
+      contactReference = loadFilter.slow();                     // load before the move starts (tool in the air)
       contactArmed = true;
       state = State::SEARCH;
       const int32_t travel = (int32_t)lroundf(P.strokeMm * P.stepsPerMm);
@@ -556,12 +556,12 @@ static void execute(CommandType t, int32_t steps, const Param &p) {
       startPos = pos;
       pressReason = StopReason::NONE;
       pressErrorAfterReturn = false;
-      if (P.simulation) simInsertPart();         // Simulation: neues Werkstück je Pressung
+      if (P.simulation) simInsertPart();         // simulation: new workpiece for every press
       if (pos < P.pressApproach && P.pressApproach < P.pressEnd) {
-        state = State::PR_APPROACH;                   // Anfahrt bis zum Anfahrpunkt
+        state = State::PR_APPROACH;                   // approach to the approach point
         if (!startMove(P.pressApproach - pos, P.vApproachMmS)) pressAbort(stopReason);
       } else {
-        pressDown();                                // schon unterhalb des Anfahrpunkts
+        pressDown();                                // already below the approach point
       }
       break;
     }
@@ -572,14 +572,14 @@ static void execute(CommandType t, int32_t steps, const Param &p) {
 }
 
 static void buttonsAndAlarm() {
-  // STOPP-Taster (gegen GND, Pull-up): sofort, ohne Entprellen
+  // STOP button (to GND, pull-up): immediately, without debouncing
   if (!gpio_get(pStop)) {
     if (running) halt(StopReason::BUTTON);
     contactArmed = false;
     if (!running && state != State::READY && stopReason == StopReason::NONE) stopReason = StopReason::BUTTON;
   }
 
-  // START-Taster (gegen GND, Pull-up): entprellt, meldet nur; Kern 0 prüft und startet
+  // START button (to GND, pull-up): debounced, only reports; core 0 checks and starts
   const bool start = !gpio_get(pStart);
   const uint32_t ms = millis();
   if (start != startOld) { startOld = start; startChangeMs = ms; }
@@ -588,7 +588,7 @@ static void buttonsAndAlarm() {
     if (start) report(EventType::START_BUTTON, StopReason::NONE);
   }
 
-  // Alarmausgang des Treibers (z. B. Schleppfehler, Überstrom)
+  // Alarm output of the driver (e.g. following error, overcurrent)
   bool alarm = false;
   if (P.almMode == 1) alarm = !gpio_get(pAlm);
   else if (P.almMode == 2) alarm = gpio_get(pAlm);
@@ -598,7 +598,7 @@ static void buttonsAndAlarm() {
 }
 
 // ---------------------------------------------------------------------------
-// Öffentliche Funktionen (Kern 1)
+// Public functions (core 1)
 // ---------------------------------------------------------------------------
 void init(uint8_t pinPulse, uint8_t pinDir, uint8_t pinEna, uint8_t pinAlm,
           uint8_t pinStart, uint8_t pinStop) {
@@ -610,16 +610,16 @@ void init(uint8_t pinPulse, uint8_t pinDir, uint8_t pinEna, uint8_t pinAlm,
   gpio_init(pStart); gpio_set_dir(pStart, GPIO_IN); gpio_pull_up(pStart);
   gpio_init(pStop); gpio_set_dir(pStop, GPIO_IN); gpio_pull_up(pStop);
 
-  // Der MOSFET-Pegelwandler leitet den Strom der Optokoppler-LED des HB808C (ca. 7-16 mA)
-  // in den Pico-Pin -> 12 mA statt der voreingestellten 4 mA. Die Einstellung liegt im
-  // Pad-Register und bleibt auch beim Umschalten von ENA zwischen Ein- und Ausgang erhalten.
+  // The MOSFET level shifter passes the current of the HB808C's optocoupler LED (approx. 7-16 mA)
+  // into the Pico pin -> 12 mA instead of the default 4 mA. The setting is in the pad register
+  // and is kept when ENA switches between input and output.
   gpio_set_drive_strength(pPulse, GPIO_DRIVE_STRENGTH_12MA);
   gpio_set_drive_strength(pDir,  GPIO_DRIVE_STRENGTH_12MA);
   gpio_set_drive_strength(pEna,  GPIO_DRIVE_STRENGTH_12MA);
 
-  // PUL zuerst fest auf Ruhepegel legen und erst dann der PWM übergeben: Sonst könnte der
-  // PWM-Ausgang beim Einrichten (Vergleichswert gesetzt, Slice aus) kurz einen Impuls zeigen.
-  // Erst startMove() schaltet den Pin wieder auf den PWM-Ausgang.
+  // First force PUL to its idle level and only then hand it to the PWM: otherwise the PWM output
+  // could briefly show a pulse during setup (compare value set, slice off).
+  // Only startMove() switches the pin back to the PWM output.
   pulseIdleLevel();
   gpio_set_function(pPulse, GPIO_FUNC_PWM);
   slice = pwm_gpio_to_slice_num(pPulse);
@@ -635,7 +635,7 @@ void init(uint8_t pinPulse, uint8_t pinDir, uint8_t pinEna, uint8_t pinAlm,
   pwm_clear_irq(slice);
   pwm_set_irq_enabled(slice, true);
   irq_add_shared_handler(PWM_IRQ_WRAP, pwmIsr, PICO_SHARED_IRQ_HANDLER_DEFAULT_ORDER_PRIORITY);
-  irq_set_enabled(PWM_IRQ_WRAP, true);                   // auf Kern 1 (aufrufender Kern)
+  irq_set_enabled(PWM_IRQ_WRAP, true);                   // on core 1 (the calling core)
 }
 
 void step() {
@@ -660,8 +660,8 @@ void step() {
 
   buttonsAndAlarm();
 
-  // Sensorfehler an Kern 0 melden: Beginn sofort, Ende erst nach 500 ms ohne Fehler
-  // (kein Flattern an der Übersteuerungsgrenze). report() nur hier, nie aus Interrupts.
+  // Report a sensor fault to core 0: the start immediately, the end only after 500 ms without a fault
+  // (no flutter at the clipping limit). report() only here, never from interrupts.
   {
     const uint8_t sa = sensorKind;
     const uint32_t ms = millis();
@@ -681,12 +681,12 @@ void step() {
   runSequence();
 }
 
-// Drücken mit Nachgiebigkeitsausgleich (aus sampleIsr, Abwärtsfahrt): am ausgeglichenen Ziel oder bei
-// einem Kraftanstieg etwa so steil wie am Rahmen davor (Anschlag der Matrize) anhalten. m = Last (Mittel über 4).
+// Pressing with compliance compensation (from sampleIsr, downward move): halt at the compensated target or when
+// the force before it rises about as steeply as on the frame (die stop). m = load (mean over 4).
 static inline __attribute__((always_inline)) void checkCompensation(int32_t m) {
   const int32_t p = pos;
   const int32_t comp = (int32_t)(((int64_t)(m - P.compRef) * P.compQ20) >> 20);
-  const int32_t remaining = P.pressEnd + comp - p;              // Schritte bis zum ausgeglichenen Ziel
+  const int32_t remaining = P.pressEnd + comp - p;              // steps to the compensated target
   if (remaining <= 0) { halt(StopReason::TARGET); return; }
   if (dieStop.check(p, m, remaining, P.blockShort, P.blockLong)) halt(StopReason::DIE_STOP);
 }
@@ -694,14 +694,14 @@ static inline __attribute__((always_inline)) void checkCompensation(int32_t m) {
 void __not_in_flash_func(sampleIsr)(uint32_t tMicros, int32_t counts) {
   lastSampleUs = tMicros;
   samplesSeen = true;
-  // Sensor plausibel? In der Simulation kommt die Last aus dem Modell, der Rohwert zählt dann nicht.
+  // Sensor plausible? In the simulation the load comes from the model, so the raw value does not count.
   const uint8_t kind = sensor.check(counts);
   const uint8_t sf  = P.simulation ? (uint8_t)SensorGuard::OK : kind;
   sensorKind = sf;
   sensorRaw = counts;
-  const int32_t load = P.simulation ? simLoad()                   // Simulation: Last aus der Position
-                                    : (counts - P.tare) * P.sign;   // > 0 = Last
-  const int32_t m = loadFilter.newVal(load);
+  const int32_t load = P.simulation ? simLoad()                   // simulation: load from the position
+                                    : (counts - P.tare) * P.sign;   // > 0 = load
+  const int32_t m = loadFilter.add(load);
   loadMean = m;
 
   const uint8_t phase = recordPhase;
@@ -717,9 +717,9 @@ void __not_in_flash_func(sampleIsr)(uint32_t tMicros, int32_t counts) {
     }
   }
 
-  if (running && direction > 0) {                                   // nur Abwärtsfahrten begrenzen
+  if (running && direction > 0) {                                   // limit downward moves only
     if (sf != SensorGuard::OK) {
-      halt(StopReason::SENSOR);                                    // Last unbekannt: sofort halt
+      halt(StopReason::SENSOR);                                    // load unknown: halt immediately
     } else if (load >= P.maxCounts) {
       halt(StopReason::FORCE);
     } else if (contactArmed && m - contactReference >= P.contactCounts) {
@@ -732,7 +732,7 @@ void __not_in_flash_func(sampleIsr)(uint32_t tMicros, int32_t counts) {
 }
 
 // ---------------------------------------------------------------------------
-// Öffentliche Funktionen (Kern 0)
+// Public functions (core 0)
 // ---------------------------------------------------------------------------
 bool send(CommandType type, int32_t steps, const Param &p) {
   if (cmdType != CommandType::NONE) return false;
@@ -745,11 +745,11 @@ bool send(CommandType type, int32_t steps, const Param &p) {
 
 void stop() { stopRequest = true; }
 
-// Notfall (Kern 1 hängt): nur Registerzugriffe über die atomaren Aliase, kein Warten auf Kern 1.
-// Position und Zustand stimmen danach nicht mehr - nur vor einem Neustart verwenden.
+// Emergency (core 1 hangs): only register accesses through the atomic aliases, no waiting for core 1.
+// Position and state are wrong afterwards - only use before a restart.
 void emergencyStop() {
   if (!initOk) return;
-  pulseIdleLevel();                 // Pin sofort auf Ruhepegel, auch mitten im Impuls
+  pulseIdleLevel();                 // pin to idle level immediately, even in the middle of a pulse
   pwm_set_enabled(slice, false);
 }
 
@@ -825,4 +825,4 @@ const char *stopText(StopReason s) {
   return "?";
 }
 
-}  // namespace antrieb
+}  // namespace drive

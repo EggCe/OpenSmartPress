@@ -9,10 +9,10 @@
 #include "presse.h"
 #include "treiber/SensorWaechter.h"
 
-// Endpunkt in diesem Betrieb kalibriert? (Position ist nach einem Neustart unbekannt)
+// Endpoint calibrated in this power cycle? (the position is unknown after a restart)
 static bool endpointCurrent = false;
 
-// Simulation ohne Motor: Kraftmodell auf Kern 1 (nur im RAM, nach dem Einschalten aus)
+// Simulation without a motor: force model on core 1 (RAM only, off after power-on)
 static bool simulation = false;
 static SimSettings sim = {15.0f, 3.0f, 25000.0f, 35000.0f, 30.0f, 100.0f / 12.0f, 12.0f};
 
@@ -46,11 +46,11 @@ void motorSimParameter(const char *name, const char *value) {
   else if (strcmp(name, "spitze") == 0)   { ok = ok && w >= 0.0f && w <= 50.0f;          if (ok) sim.peakPercent = w; }
   else { msg.printf("# Unbekannter Simulationsparameter '%s' ('sim par' zeigt alle).\n", name); return; }
   if (!ok) { msg.printf("# Ungueltiger Wert fuer '%s' ('sim par' zeigt die Bereiche).\n", name); return; }
-  if (sim.fmaxG < sim.fminG) {                    // min/max vertauscht: beide auf den neuen Wert
+  if (sim.fmaxG < sim.fminG) {                    // min/max swapped: set both to the new value
     if (strcmp(name, "fmin") == 0) sim.fmaxG = sim.fminG; else sim.fminG = sim.fmaxG;
   }
   if (simulation && sim.toolMm != oldTool) {
-    endpointCurrent = false;                      // Welt hat sich geaendert
+    endpointCurrent = false;                      // the world has changed
     msg.println(F("# Werkzeugabstand geaendert: virtuelles Werkzeug neu gesetzt - Hub neu kalibrieren."));
   }
   if (simulation) driveSend(drive::CommandType::PARAM, 0);
@@ -68,7 +68,7 @@ void motorSetSimulation(bool an) {
     return;
   }
   simulation = an;
-  endpointCurrent = false;                        // Welt hat sich geaendert: Hub neu kalibrieren
+  endpointCurrent = false;                        // the world has changed: calibrate the stroke again
   driveSend(drive::CommandType::PARAM, 0);
   if (an) {
     msg.printf("# SIMULATION an: kein Motor noetig, die Kraft wird aus der Position berechnet.\n"
@@ -85,7 +85,7 @@ bool motorEndpointCurrent() {
 }
 
 double motorMaxForceG() {
-  return (mot.maxForceG < RATED_LOAD_G) ? mot.maxForceG : RATED_LOAD_G;   // nie über Nennlast
+  return (mot.maxForceG < RATED_LOAD_G) ? mot.maxForceG : RATED_LOAD_G;   // never above the rated load
 }
 
 float motorCompliance() {
@@ -93,18 +93,18 @@ float motorCompliance() {
   return n <= COMPLIANCE_MAX_UM_N ? n : COMPLIANCE_MAX_UM_N;
 }
 
-// Nachgiebigkeitsausgleich beim Setzen: Der Rahmen (Spindel, Wägezelle, Matrize) federt unter der Setzkraft
-// zurück, bei 2,6 µm/N und 250 N um 0,65 mm. Beim Kalibrieren stand am Endpunkt calForceG an, also wird das
-// Ziel um (Kraft - calForceG) x Nachgiebigkeit tiefer gelegt; Kern 1 rechnet das je Messwert nach. Dazu die
-// Anschlagerkennung (treiber/DieStopGuard.h): steigt die Kraft vor dem Ziel etwa so steil wie am Rahmen,
-// steht der Presskopf auf der Matrize.
+// Compliance compensation when seating: the frame (spindle, load cell, die) springs back under the seating
+// force, by 0.65 mm at 2.6 µm/N and 250 N. During calibration calForceG acted at the endpoint, so the target
+// is lowered by (force - calForceG) x compliance; core 1 recalculates this for every sample. In addition the
+// die stop detection (treiber/AnschlagWaechter.h): if the force before the target rises about as steeply as
+// on the frame, the press head sits on the die.
 static void setCompensation(drive::Param &p) {
   p.compQ20 = 0;
   p.pressEndMax = mot.calEnd;
   const double absFactor = fabs((double)cfg.factor);
   const double compliance = motorCompliance();
   if (!(compliance > 0.0) || !(absFactor > 0.0) || !(mot.stepsPerMm > 0.0f) || !mot.calValid) return;
-  const double stepsPerCountNm = compliance * 1e-3 * mot.stepsPerMm * N_PER_GRAM / absFactor;   // Schritte je Count
+  const double stepsPerCountNm = compliance * 1e-3 * mot.stepsPerMm * N_PER_GRAM / absFactor;   // steps per count
   const double q = stepsPerCountNm * 1048576.0;
   if (!(q >= 1.0) || q > 2.0e9) return;
   p.compQ20 = (int32_t)lround(q);
@@ -115,7 +115,7 @@ static void setCompensation(drive::Param &p) {
   p.blockLong = DieStopGuard::limitLong(stepsPerCountNm, mot.stepsPerMm);
 }
 
-// Parameter für Kern 1; Kraftgrenzen aus aktueller Tara und Faktor in Counts umgerechnet
+// Parameters for core 1; force limits converted to counts with the current tare and factor
 static drive::Param driveParam() {
   drive::Param p;
   p.stepsPerMm = mot.stepsPerMm;
@@ -135,7 +135,7 @@ static drive::Param driveParam() {
   long k = lround(mot.contactG * absFactor);
   p.contactCounts = (int32_t)(k < 1 ? 1 : k);
   p.maxCounts     = (int32_t)lround(motorMaxForceG() * absFactor);
-  // Pressvorgang: 0 = Werkzeug-Endpunkt, Ende = kalibrierter tatsächlicher Endpunkt
+  // Press process: 0 = tool endpoint, end = calibrated actual endpoint
   p.pressApproach = -(int32_t)lroundf(pres.approachMm * mot.stepsPerMm);
   p.pressEnd    = mot.calEnd;
   p.vPressMmS     = pres.vPressMmS;
@@ -168,7 +168,7 @@ bool driveSend(drive::CommandType t, int32_t steps) {
   return true;
 }
 
-// Voraussetzungen für jede Bewegung (die Kraftüberwachung muss zuverlässig sein)
+// Preconditions for every movement (force monitoring must be reliable)
 static bool driveCheck() {
   if (mot.stepsPerMm <= 0.0f) {
     msg.println(F("# Antrieb nicht eingerichtet: zuerst 'mp spmm <Schritte pro mm>' setzen."));
@@ -178,7 +178,7 @@ static bool driveCheck() {
     msg.println(F("# ADC misst nicht - ohne Kraftueberwachung keine Bewegung ('init')."));
     return false;
   }
-  if (!cfg.calibrated && !simulation) {               // Simulation rechnet mit dem aktuellen Faktor
+  if (!cfg.calibrated && !simulation) {               // the simulation calculates with the current factor
     msg.println(F("# Waage nicht kalibriert - ohne gueltigen Faktor sind die Kraftgrenzen unsicher ('k <g>' oder 'f')."));
     return false;
   }
@@ -198,7 +198,7 @@ static bool driveCheck() {
     msg.println(F("# Treiber meldet Alarm (ALM) - erst Ursache beheben."));
     return false;
   }
-  // Einmal je Einschalten erinnern: ohne ENA hängt der Not-Halt allein an der Treiberversorgung
+  // Remind once per power cycle: without ENA the emergency stop depends on the driver supply alone
   static bool enaHint = false;
   if (mot.enaMode == 0 && !simulation && !enaHint) {
     enaHint = true;
@@ -210,8 +210,8 @@ static bool driveCheck() {
 
 static void driveCalibrate() {
   if (!driveCheck()) return;
-  // Die Kontaktsuche fährt bis zu 'mp hub' nach unten: bei falscher Richtung oder falschen Schritten/mm ginge
-  // die Fahrt ohne Kraftüberwachung nach oben bzw. viel weiter als gedacht. Deshalb erst nach der Prüfung.
+  // The contact search moves down by up to 'mp hub': with the wrong direction or wrong steps/mm the move would
+  // go up without force monitoring, or much further than intended. Hence only after the check.
   if (!(cfg.setupFlags & SETUP_DRIVE_CHECKED) && !simulation) {
     msg.println(F("# Antrieb noch nicht geprueft: Richtung und Weg im Einrichtungs-Assistenten (/einrichtung)"));
     msg.println(F("#   bestaetigen bzw. nach eigener Pruefung 'einr antrieb ok' und 's'."));
@@ -273,7 +273,7 @@ void driveEvents() {
 
       case drive::EventType::START_BUTTON:
         msg.println(F("# START-Taster gedrueckt."));
-        pressStart("START-Taster");           // Kalibrieren nur noch ueber Web/'mot kal'
+        pressStart("START-Taster");           // calibration only via web/'mot kal'
         break;
 
       case drive::EventType::PRESS_DONE:
@@ -346,7 +346,7 @@ void motorCommand(const char *a1, const char *a2) {
   if (strcmp(a1, "null") == 0) {
     if (drive::busy()) { msg.println(F("# Antrieb faehrt - erst 'x'.")); return; }
     if (driveSend(drive::CommandType::ZERO, 0)) {
-      endpointCurrent = false;                  // Bezug zum kalibrierten Endpunkt ist weg
+      endpointCurrent = false;                  // the reference to the calibrated endpoint is lost
       msg.println(F("# Aktuelle Position ist jetzt 0. Hub vor dem Pressen neu kalibrieren."));
     }
     return;
@@ -356,7 +356,7 @@ void motorCommand(const char *a1, const char *a2) {
     const float w = a2 ? strtof(a2, nullptr) : 0.0f;
     int32_t steps;
     if (stepMove) {
-      steps = (int32_t)lroundf(w);                 // Schritte, + = ab
+      steps = (int32_t)lroundf(w);                 // steps, + = down
     } else {
       if (!(w > 0.0f) || w > mot.strokeMm) { msg.printf("# Aufruf: mot %s <mm>  (0 < mm <= %.1f)\n", a1, mot.strokeMm); return; }
       steps = (int32_t)lroundf(w * mot.stepsPerMm) * (from ? 1 : -1);
@@ -429,13 +429,13 @@ void motorParameter(const char *name, const char *value) {
   else if (strcmp(name, "vrueck") == 0)  { ok = ok && w >= PRESS_V_MIN_MMS && w <= PRESS_V_MAX_MMS; if (ok) pres.vReturnMmS = w; }
   else { msg.printf("# Unbekannter Parameter '%s' ('mp' zeigt alle).\n", name); return; }
   if (!ok) { msg.printf("# Ungueltiger Wert fuer '%s' ('mp' zeigt die Bereiche).\n", name); return; }
-  if (strcmp(name, "hub") == 0 || strcmp(name, "spmm") == 0) {   // altes Ergebnis passt nicht mehr
+  if (strcmp(name, "hub") == 0 || strcmp(name, "spmm") == 0) {   // the old result no longer fits
     mot.calValid = 0;
     endpointCurrent = false;
   }
   if ((cfg.setupFlags & SETUP_DRIVE_CHECKED) &&
       (mot.stepsPerMm != oldSpmm || mot.dirDown != oldDir || mot.inverted != oldInv)) {
-    cfg.setupFlags &= (uint8_t)~SETUP_DRIVE_CHECKED;          // Richtung/Weg gelten nicht mehr als geprüft
+    cfg.setupFlags &= (uint8_t)~SETUP_DRIVE_CHECKED;          // direction/travel no longer count as checked
     msg.println(F("# Richtung bzw. Schritte/mm geaendert: Antrieb neu pruefen (Einrichtung, 'einr antrieb ok')."));
   }
   driveSend(drive::CommandType::PARAM, 0);

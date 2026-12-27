@@ -4,22 +4,22 @@
 #include "meldung.h"
 #include "treiber/Antrieb.h"
 
-// Marke im Scratch-Register 0 (übersteht den Watchdog-Neustart, nicht das Ausschalten).
-// Die Register 4..7 benutzt das Boot-ROM, daher Register 0.
-static constexpr uint32_t MARK_CORE1 = 0x4B31484EUL;   // "NH1K": Neustart, weil Kern 1 hing
+// Mark in scratch register 0 (survives the watchdog restart, not switching off).
+// The boot ROM uses registers 4..7, hence register 0.
+static constexpr uint32_t MARK_CORE1 = 0x4B31484EUL;   // "NH1K": restart because core 1 hung
 
-static volatile uint32_t heartbeat1 = 0;      // von Kern 1 hochgezählt
-static volatile bool     hangCore1 = false;   // nur für 'wd test 1'
+static volatile uint32_t heartbeat1 = 0;      // incremented by core 1
+static volatile bool     hangCore1 = false;   // only for 'wd test 1'
 
-// Stapel (nullptr = nicht markiert)
+// Stack (nullptr = not marked)
 static constexpr uint32_t STACK_PATTERN = 0x5354504BUL;   // "KPTS"
 static uint32_t *stackBottom[2] = {nullptr, nullptr};
 static uint32_t *stackTop[2]  = {nullptr, nullptr};
 
 extern "C" {
-  extern uint32_t __scratch_x_end__[];           // Linker: Ende der Daten in Scratch X
-  extern uint32_t __StackTop[];                  // Linker: oberes Ende des Stapels von Kern 0
-  extern uint32_t *core1_separate_stack_address; // arduino-pico: 8-KB-Stapel von Kern 1
+  extern uint32_t __scratch_x_end__[];           // linker: end of the data in scratch X
+  extern uint32_t __StackTop[];                  // linker: upper end of core 0's stack
+  extern uint32_t *core1_separate_stack_address; // arduino-pico: core 1's 8 KB stack
 }
 
 static bool        active = false;
@@ -28,17 +28,17 @@ static uint32_t    lastChangeMs = 0;
 static const char *resetCause = "unbekannt";
 
 // ===========================================================================
-// Kern 1
+// Core 1
 // ===========================================================================
 void watchdogHeartbeat() {
   heartbeat1 = heartbeat1 + 1;
   if (hangCore1) {
-    while (true) { tight_loop_contents(); }   // Test: Kern 1 hängt (Interrupts laufen weiter)
+    while (true) { tight_loop_contents(); }   // Test: core 1 hangs (interrupts keep running)
   }
 }
 
 // ===========================================================================
-// Kern 0
+// Core 0
 // ===========================================================================
 void watchdogStart() {
   const bool core1 = (watchdog_hw->scratch[0] == MARK_CORE1);
@@ -62,17 +62,17 @@ void watchdogStart() {
 
   lastHeartbeat = heartbeat1;
   lastChangeMs = millis();
-  watchdog_enable(WATCHDOG_TIMEOUT_MS, true);   // beim Debuggen angehalten
+  watchdog_enable(WATCHDOG_TIMEOUT_MS, true);   // paused while debugging
   active = true;
 }
 
-// Kern 1 hängt: Antrieb per Hardware sperren, Grund merken, sofort neu starten
+// Core 1 hangs: block the drive in hardware, remember the reason, restart immediately
 static void core1Hung(uint32_t sinceMs) {
   drive::emergencyStop();
   watchdog_hw->scratch[0] = MARK_CORE1;
   msg.printf("# !!! Kern 1 reagiert seit %lu ms nicht - Antrieb gesperrt, Neustart.\n", (unsigned long)sinceMs);
   Serial.flush();
-  delay(50);                                    // Meldung über USB hinausgehen lassen
+  delay(50);                                    // let the message go out over USB
   watchdog_reboot(0, 0, 10);
   while (true) { tight_loop_contents(); }
 }
@@ -92,36 +92,36 @@ void watchdogFeed() {
 
 void watchdogHold() {
   if (!active) return;
-  lastChangeMs = millis();                 // Kern 1 ist absichtlich beschäftigt
+  lastChangeMs = millis();                 // core 1 is busy on purpose
   watchdog_update();
 }
 
 // ===========================================================================
-// Stapel-Hochwassermarke (beide Kerne)
+// Stack high-water mark (both cores)
 // ===========================================================================
 void markStack() {
   const uint32_t core = get_core_num();
   uint32_t *bottom, *top;
   if (core == 0) {
-    // Kern 0 beginnt oben in Scratch Y und darf bis an die Daten in Scratch X wachsen
-    // (Kern 1 hat einen eigenen Stapel, Scratch X ist sonst frei)
+    // Core 0 starts at the top of scratch Y and may grow down to the data in scratch X
+    // (core 1 has its own stack, scratch X is otherwise free)
     bottom = __scratch_x_end__;
     top  = __StackTop;
   } else {
-    if (!core1_separate_stack_address) return;   // ohne eigenen Stapel nicht messbar
+    if (!core1_separate_stack_address) return;   // cannot be measured without a separate stack
     bottom = core1_separate_stack_address;
     top  = core1_separate_stack_address + 0x2000 / sizeof(uint32_t);
   }
   uint32_t sp;
   asm volatile("mov %0, sp" : "=r"(sp));
-  uint32_t *to = (uint32_t *)(sp - 256);        // Reserve für diesen Aufruf und Interrupts
+  uint32_t *to = (uint32_t *)(sp - 256);        // reserve for this call and interrupts
   if (to <= bottom || to > top) return;
   for (uint32_t *p = bottom; p < to; p++) *p = STACK_PATTERN;
   stackBottom[core] = bottom;
   stackTop[core]  = top;
 }
 
-// Höchste Belegung in Byte (0 = nicht markiert)
+// Highest usage in bytes (0 = not marked)
 static uint32_t stackMaximum(uint8_t core, uint32_t &size) {
   const uint32_t *bottom = stackBottom[core], *top = stackTop[core];
   size = 0;

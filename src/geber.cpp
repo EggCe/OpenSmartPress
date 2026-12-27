@@ -6,17 +6,17 @@
 #include "meldung.h"
 #include "treiber/Antrieb.h"
 
-// Kern 0 schreibt aktiv/zeroRequest, Kern 1 schreibt die Zähler (je ein Schreiber, 32 Bit atomar)
+// Core 0 writes active/zeroRequest, core 1 writes the counters (one writer each, 32 bits atomic)
 static volatile bool     active = false;
 static volatile bool     zeroRequest = false;
-static volatile int32_t  counter = 0;        // Quadratur-Zählschritte (+ = A eilt B voraus)
-static volatile uint32_t error = 0;         // unmögliche Übergänge (beide Spuren zugleich -> Schritt verpasst)
+static volatile int32_t  counter = 0;        // quadrature counts (+ = A leads B)
+static volatile uint32_t error = 0;         // impossible transitions (both tracks at once -> step missed)
 
-// nur Kern 1
+// core 1 only
 static bool    core1Ready = false;
 static uint8_t core1Old = 0;
 
-// nur Kern 0
+// core 0 only
 static int32_t  reported = 0;
 static uint32_t reportedErrors = 0;
 static uint32_t lastReportMs = 0;
@@ -39,7 +39,7 @@ void encoderCore1Step() {
   const uint8_t s = level();
   if (!core1Ready) { core1Ready = true; core1Old = s; return; }
   if (s == core1Old) return;
-  // Index = alt * 4 + neu, Zustand = B << 1 | A; vorwärts 00 -> 01 -> 11 -> 10 -> 00
+  // Index = old * 4 + new, state = B << 1 | A; forward 00 -> 01 -> 11 -> 10 -> 00
   static const int8_t TABLE[16] = { 0, +1, -1, 0,  -1, 0, 0, +1,  +1, 0, 0, -1,  0, -1, +1, 0 };
   if ((core1Old ^ s) == 3u) error = error + 1;
   else counter = counter + TABLE[(core1Old << 2) | s];
@@ -78,9 +78,9 @@ void encoderCommand(const char *a1) {
   if (a1) { msg.println(F("# Aufruf: enc | enc 0 | enc aus")); return; }
   if (active) { reportPosition("Stand"); return; }
 
-  // Start: ohne internen Pull-down. RP2350-Erratum E9: ein eingeschalteter Pull-down kann den Pin nach
-  // einem HIGH-Pegel bei ca. 2 V festhalten. Den LOW-Pegel liefert der 20k-Widerstand des Teilers nach GND;
-  // ohne angeschlossenen Teiler sind die Eingänge offen und die Anzeige bedeutungslos.
+  // Start: without an internal pull-down. RP2350 erratum E9: an enabled pull-down can hold the pin at
+  // approx. 2 V after a HIGH level. The LOW level comes from the divider's 20k resistor to GND;
+  // without a connected divider the inputs float and the reading is meaningless.
   const uint8_t pins[2] = { PIN_ENCODER_A, PIN_ENCODER_B };
   for (uint8_t p : pins) {
     gpio_init(p);

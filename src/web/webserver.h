@@ -1,44 +1,44 @@
 /*
- * webserver.h - HTTP-Server der Weboberfläche (nur Kern 0)
+ * webserver.h - HTTP server of the web UI (core 0 only)
  *
- *   GET  /geraet    Waage & Antrieb, Diagnose und Protokoll (seiten/webui.h; im Browser nur im Entwicklermodus)
- *   GET  /einrichtung  Einrichtungs-Assistent: Sicherheit, WLAN, Waage, Antrieb, Hub (seiten/einrichtung.h)
- *   GET  /stil.css  gemeinsames Stylesheet (seiten/webstil.h)
- *   GET  /daten     JSON: Konfiguration, Graphpunkte, Statistik, Antrieb, neue Log-Zeilen
- *                   Parameter p/l = ab Punkt/Log-Position
- *   POST /cmd       Parameter c = Befehl (wie im seriellen Monitor)
- *   Hauptseite / (Setzen, Auswertung, Einstellungen) und Sitzungen: siehe presse_web.cpp
- *   POST /mcp       MCP-Schnittstelle (JSON-RPC) für KI-Agenten, nur lesend: siehe mcp_web.cpp
- *   WLAN-Einrichtung (/wlan ...): siehe wlan_web.cpp
+ *   GET  /geraet    scale & drive, diagnosis and log (seiten/webui.h; in the browser only in developer mode)
+ *   GET  /einrichtung  setup assistant: safety, WLAN, scale, drive, stroke (seiten/einrichtung.h)
+ *   GET  /stil.css  shared stylesheet (seiten/webstil.h)
+ *   GET  /daten     JSON: configuration, graph points, statistics, drive, new log lines
+ *                   parameters p/l = from point/log position
+ *   POST /cmd       parameter c = command (as in the serial monitor)
+ *   Main page / (seating, evaluation, settings) and batches: see presse_web.cpp
+ *   POST /mcp       MCP interface (JSON-RPC) for AI agents, read-only: see mcp_web.cpp
+ *   WLAN setup (/wlan ...): see wlan_web.cpp
  *
- * Schreibende Anfragen (POST /cmd, /sitzung, /zeit, /wlan) brauchen die Kopfzeile
- * "X-Waegezelle: 1" (webWriteAllowed). Eine fremde Webseite kann sie im Browser
- * nicht ohne CORS-Vorabfrage setzen, die der Pico nie beantwortet - so löst kein
- * Link und kein Formular einer anderen Seite eine Fahrt aus (CSRF). Das ist KEIN
- * Passwortschutz: jedes Programm im selben Netz kann die Kopfzeile senden.
- * Ausnahme: POST /mcp ändert nichts (nur lesende Werkzeuge) und braucht die Kopfzeile daher nicht.
+ * Writing requests (POST /cmd, /sitzung, /zeit, /wlan) need the header "X-Waegezelle: 1"
+ * (webWriteAllowed). A foreign website cannot set it in the browser without a CORS
+ * preflight, which the Pico never answers - so no link and no form of another page can
+ * trigger a move (CSRF). This is NOT password protection: every program on the same
+ * network can send the header.
+ * Exception: POST /mcp changes nothing (read-only tools) and therefore does not need the header.
  */
 #pragma once
 
 #include <WebServer.h>
 
-void webserverStart();       // Routen eintragen und Server starten
-void webserverHandle();    // aus loop(), solange WLAN an ist
+void webserverStart();       // register the routes and start the server
+void webserverHandle();    // from loop(), as long as WLAN is on
 
-// ----- intern für die Routen-Module unter src/web/ -----
+// ----- internal, for the route modules under src/web/ -----
 WebServer &webServer();
-void jsonStart(const char *type = "application/json");   // chunked-Antwort beginnen
-void jsonf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   // gepuffert senden (max. 255 Zeichen je Aufruf)
-void jsonChar(char c);                                // ein Zeichen in einem JSON-String (mit Escape)
-void jsonText(const char *s, size_t n);                  // beliebig langer Text, unverändert (bzw. maskiert)
-// an: alles Folgende wird als Inhalt eines JSON-Strings maskiert (bis aus; jsonStart schaltet aus)
+void jsonStart(const char *type = "application/json");   // begin a chunked response
+void jsonf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   // send buffered (max. 255 characters per call)
+void jsonChar(char c);                                // one character in a JSON string (with escape)
+void jsonText(const char *s, size_t n);                  // text of any length, unchanged (or escaped)
+// on: everything that follows is escaped as the content of a JSON string (until off; jsonStart switches it off)
 void jsonEscaping(bool an);
 void jsonFlush();
 void jsonEnd();
 void pressWebRoutes();                                  // presse_web.cpp
 void wifiWebRoutes();                                    // wlan_web.cpp
 void mcpWebRoutes();                                     // mcp_web.cpp
-bool webWriteAllowed();                              // false: 403 schon gesendet
-// Seite als gzip in Stücken senden (auch während einer Pressung); cache = Cache-Control oder nullptr
+bool webWriteAllowed();                              // false: 403 already sent
+// Send a page as gzip in pieces (even during a press); cache = Cache-Control or nullptr
 void webSendPage(const char *type, const uint8_t *gz, size_t length, const char *cache = nullptr);
-void webBackground();                                   // bei langen Antworten: Watchdog, Messwerte, Pressaufzeichnung
+void webBackground();                                   // for long responses: watchdog, samples, press recording

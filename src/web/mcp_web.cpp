@@ -1,30 +1,29 @@
 /*
- * mcp_web.cpp - MCP-Schnittstelle (Model Context Protocol) für KI-Agenten (nur Kern 0)
+ * mcp_web.cpp - MCP interface (Model Context Protocol) for AI agents (core 0 only)
  *
- *   POST /mcp   JSON-RPC 2.0 nach MCP "Streamable HTTP", zustandslos: jede Anfrage steht für sich, die Antwort
- *               ist immer application/json (kein SSE, keine Mcp-Session-Id). Benachrichtigungen (ohne id) -> 202.
- *   GET  /mcp   405 (kein Ereignisstrom vom Pico)
+ *   POST /mcp   JSON-RPC 2.0 according to MCP "Streamable HTTP", stateless: every request stands alone, the
+ *               response is always application/json (no SSE, no Mcp-Session-Id). Notifications (without id) -> 202.
+ *   GET  /mcp   405 (no event stream from the Pico)
  *
- * Methoden: initialize, ping, tools/list, tools/call. Werkzeuge (alle NUR LESEND):
- *   geraet_status         Bereitschaft, Antrieb, Kraft, aktives Los, Speicher, WLAN
- *   geraet_konfiguration  technische Parameter: ADC, Waage, Antrieb, Hub-Kalibrierung, Pressvorgang, Simulation,
- *                         Datenblattwerte der Wägezelle
- *   messkette_diagnose    Rauschen (live, letzte Rauschanalyse, Rauschvergleich), Nullpunktverlauf/Drift in Ruhe
- *                         (nullpunkt.h), Steifigkeit aus der Hub-Kalibrierung, verlorene Messwerte, Sensorwächter
- *   lose_auflisten        alle Lose (Sitzungen)
- *   los_uebersicht        Kennwerte je Pressung aus index.bin (seitenweise) + zusatz.json der Pressseite
- *   pressung_kurve        Kraft über Weg einer Pressung, auf max_punkte zusammengefasst
+ * Methods: initialize, ping, tools/list, tools/call. Tools (all READ-ONLY):
+ *   geraet_status         readiness, drive, force, active batch, storage, WLAN
+ *   geraet_konfiguration  technical parameters: ADC, scale, drive, stroke calibration, press process, simulation,
+ *                         datasheet values of the load cell
+ *   messkette_diagnose    noise (live, last noise analysis, noise comparison), zero-point history/drift at rest
+ *                         (nullpunkt.h), stiffness from the stroke calibration, lost samples, sensor guard
+ *   lose_auflisten        all batches
+ *   los_uebersicht        statistics per press from index.bin (paged) + zusatz.json of the press page
+ *   pressung_kurve        force over path of one press, condensed to max_punkte
  *
- * Ergebnis eines Werkzeugs: ein Textinhalt, der selbst JSON ist (jsonEscaping() maskiert ihn beim Senden).
+ * Result of a tool: a text content that is itself JSON (jsonEscaping() escapes it while sending).
  *
- * Sicherheit: Es gibt kein Werkzeug, das etwas ändert, fährt oder speichert - deshalb braucht /mcp die Kopfzeile
- * X-Waegezelle (CSRF-Schutz der schreibenden Routen) nicht. Gegen DNS-Rebinding (eine fremde Webseite, deren Name
- * auf die IP des Pico umgebogen wird) verlangt die MCP-Spezifikation eine Origin-Prüfung: Browser senden Origin bei
- * jedem POST mit; erlaubt sind nur Ursprünge mit IP-Adresse, "localhost" oder *.local. Agenten außerhalb eines
- * Browsers senden kein Origin und sind immer erlaubt. Wie die ganze Weboberfläche: kein Passwort, nur fürs eigene
- * Netz gedacht.
+ * Security: there is no tool that changes, moves or saves anything - so /mcp does not need the header
+ * X-Waegezelle (CSRF protection of the writing routes). Against DNS rebinding (a foreign website whose name is
+ * redirected to the IP of the Pico) the MCP specification requires an Origin check: browsers send Origin with
+ * every POST; only origins with an IP address, "localhost" or *.local are allowed. Agents outside a browser send
+ * no Origin and are always allowed. Like the whole web UI: no password, only meant for your own network.
  *
- * Datenblattwerte in geraet_konfiguration stammen aus docs/hardware.md - bei Änderungen dort mitziehen.
+ * Datasheet values in geraet_konfiguration come from docs/hardware.md - follow up changes there.
  */
 #include <WebServer.h>
 #include <LittleFS.h>
@@ -52,13 +51,13 @@ static const char PROTOCOL_DEFAULT[] = "2025-06-18";
 static constexpr uint16_t BATCH_MAX_DEFAULT   = 100;
 static constexpr uint16_t BATCH_MAX_LIMIT     = 500;
 static constexpr uint16_t CURVE_DEFAULT     = 400;
-// Steifigkeit aus der Hub-Kalibrierung erst ab so viel Weg und Kraft über dem Kontakt (sonst nur Messunsicherheit:
-// 1 Schritt = 1,25 µm bei 800 Schritten/mm, Kontaktschwelle ~1 N, Hysterese der Zelle 0,3 % FS = 1,5 N)
+// Stiffness from the stroke calibration only from this much travel and force beyond the contact (otherwise just
+// measurement uncertainty: 1 step = 1.25 µm at 800 steps/mm, contact threshold ~1 N, cell hysteresis 0.3 % FS = 1.5 N)
 static constexpr double   STIFF_PATH_MIN_MM   = 0.05;
 static constexpr double   STIFF_FORCE_MIN_N  = 20.0;
 
 // ===========================================================================
-// Texte für den Agenten (UTF-8; werden beim Senden maskiert)
+// Texts for the agent (UTF-8; escaped while sending)
 // ===========================================================================
 static const char INSTRUCTIONS[] =
     "Wägezelle mit Presse (Raspberry Pi Pico 2 W, ADS1256, 50-kg-Wägezelle, Schrittmotor). Jede Pressung "
@@ -74,7 +73,7 @@ static const char INSTRUCTIONS[] =
     "und erneut fragen. Absolute Kräfte sind laut Datenblatt nur auf etwa ±0,5 % der Nennlast (±2,5 N) genau, "
     "Unterschiede zwischen Pressungen deutlich feiner.";
 
-// Werkzeugliste (tools/list), muss gültiges JSON sein
+// Tool list (tools/list), must be valid JSON
 static const char TOOLS[] = R"J({"tools":[
 {"name":"geraet_status","title":"Gerätestatus",
 "description":"Momentaufnahme: pressbereit (sonst Grund), Zustand des Antriebs, Position, aktuelle Kraft, Sensorwächter, Simulation, Einrichtung, Hub seit dem Einschalten kalibriert, aktives Los, Flash-Speicher, WLAN.",
@@ -103,21 +102,21 @@ static const char TOOLS[] = R"J({"tools":[
 ]})J";
 
 // ===========================================================================
-// Hilfen
+// Helpers
 // ===========================================================================
-static char idText[68] = "null";            // id der laufenden Anfrage (Rohtext: Zahl oder Text in "")
+static char idText[68] = "null";            // id of the current request (raw text: number or text in "")
 
 static void background() { webBackground(); }
 
 static const char *yesNo(bool b) { return b ? "true" : "false"; }
 
-// Zahl als JSON-Feld (NaN/unendlich -> null)
+// Number as a JSON field (NaN/infinite -> null)
 static void number(const char *name, double v, uint8_t decimals, bool comma = true) {
   if (isfinite(v)) jsonf("\"%s\":%.*f%s", name, decimals, v, comma ? "," : "");
   else             jsonf("\"%s\":null%s", name, comma ? "," : "");
 }
 
-// Inhalt eines JSON-Strings: ASCII maskiert, gültiges UTF-8 bleibt, kaputte Folgen (abgeschnittene Namen) fallen weg
+// Content of a JSON string: ASCII escaped, valid UTF-8 kept, broken sequences (truncated names) dropped
 static void textContent(const char *t) {
   while (*t) {
     const uint8_t c = (uint8_t)*t;
@@ -136,7 +135,7 @@ static void textField(const char *name, const char *t, bool comma = true) {
   jsonf("\"%s", comma ? "," : "");
 }
 
-// N je Count (NaN ohne Faktor)
+// N per count (NaN without a factor)
 static double newtonsPerCount() {
   const double absFactor = fabs((double)cfg.factor);
   return absFactor > 0.0 ? N_PER_GRAM / absFactor : NAN;
@@ -153,7 +152,7 @@ static const char *statusText(uint8_t s) {
 
 static bool driveMoving() { return pressRunning() || drive::busy(); }
 
-// ----- Antworten -----
+// ----- Responses -----
 static void sendError(int code, const char *text, int http = 200) {
   char buf[200];
   snprintf(buf, sizeof(buf), "{\"jsonrpc\":\"2.0\",\"id\":%s,\"error\":{\"code\":%d,\"message\":\"%s\"}}", idText, code,
@@ -173,7 +172,7 @@ static void resultEnd() {
   jsonEnd();
 }
 
-// Ergebnis eines Werkzeugs: ein Textinhalt mit dem JSON dazwischen
+// Result of a tool: a text content with the JSON in between
 static void toolStart() {
   resultStart();
   jsonf("{\"content\":[{\"type\":\"text\",\"text\":\"");
@@ -186,21 +185,21 @@ static void toolEnd() {
   resultEnd();
 }
 
-// Fehler bei der Ausführung (MCP: als Ergebnis mit isError, damit der Agent den Text sieht); text ASCII ohne "
+// Execution error (MCP: as a result with isError, so that the agent sees the text); text ASCII without "
 static void toolError(const char *text) {
   resultStart();
   jsonf("{\"content\":[{\"type\":\"text\",\"text\":\"%s\"}],\"isError\":true}", text);
   resultEnd();
 }
 
-// ----- Argumente -----
-static JsonSpan arguments;               // params.arguments (leer, wenn keine)
+// ----- Arguments -----
+static JsonSpan arguments;               // params.arguments (empty if there are none)
 
-// Ganzzahl-Argument; fehlt -> std. false: vorhanden, aber keine Zahl oder außerhalb [min, max]
+// Integer argument; missing -> defaultVal. false: present, but not a number or outside [min, max]
 static bool argNumber(const char *name, long defaultVal, long min, long max, long &value) {
   JsonSpan v;
   value = defaultVal;
-  if (!jsonread::field(arguments, name, v) || jsonread::kind(v) == 'n') return true;   // fehlt bzw. null
+  if (!jsonread::field(arguments, name, v) || jsonread::kind(v) == 'n') return true;   // missing or null
   double d;
   if (!jsonread::asNumber(v, d) || d != floor(d) || d < (double)min || d > (double)max) return false;
   value = (long)d;
@@ -214,7 +213,7 @@ static bool argBool(const char *name, bool defaultVal, bool &value) {
   return jsonread::asBool(v, value);
 }
 
-// Los aus Argument "los" oder das aktive; 0 = Fehler schon gesendet
+// Batch from the argument "los" or the active one; 0 = error already sent
 static uint16_t argBatch(BatchMeta &m, uint32_t &count) {
   long batch;
   if (!argNumber("los", 0, 1, 65535, batch)) { toolError("Argument los ungueltig"); return 0; }
@@ -225,7 +224,7 @@ static uint16_t argBatch(BatchMeta &m, uint32_t &count) {
 }
 
 // ===========================================================================
-// Werkzeuge
+// Tools
 // ===========================================================================
 static void toolStatus() {
   const drive::Status s = drive::status();
@@ -312,7 +311,7 @@ static void toolConfiguration() {
   jsonf("\"rauschen_N\":%.2f,\"riss_prozent\":%.1f,\"spitze_prozent\":%.1f},", se.noiseG * N,
         (double)se.crackPercent, (double)se.peakPercent);
 
-  // docs/hardware.md, Abschnitt Wägezelle
+  // docs/hardware.md, section on the load cell
   jsonf("\"datenblatt_waegezelle\":{\"nennlast_kg\":50,\"empfindlichkeit_mv_v\":\"1.0-2.0\",\"nichtlinearitaet_prozent_fs\":0.5,"
         "\"hysterese_prozent_fs\":0.3,\"wiederholbarkeit_prozent_fs\":0.3,");
   jsonf("\"kriechen_30min_prozent_fs\":0.1,\"tk_nullpunkt_prozent_fs_je_10K\":0.1,\"tk_spanne_prozent_fs_je_10K\":0.1,"
@@ -320,7 +319,7 @@ static void toolConfiguration() {
   toolEnd();
 }
 
-// Felder einer Rauschmessung (ohne Klammern, ohne Komma am Ende)
+// Fields of a noise measurement (without brackets, without a trailing comma)
 static void noiseFields(const NoiseResult &e, double nc) {
   jsonf("\"sps\":%g,\"rate_ist_sps\":%.2f,\"n\":%lu,\"verloren\":%lu,\"uebersteuert\":%s,", (double)e.sps, e.rateActual,
         (unsigned long)e.n, (unsigned long)e.lost, yesNo(e.clip));
@@ -332,12 +331,12 @@ static void noiseFields(const NoiseResult &e, double nc) {
   number("rauschfrei_bit", e.sigma > 0.0 ? log2(16777216.0 / (6.6 * e.sigma)) : NAN, 2, false);
 }
 
-// Steifigkeit (Feld "steifigkeit", mit Komma dahinter). Quelle 1: die gespeicherte Steifigkeitsprüfung der Seite
-// Waage & Antrieb (/steif.json, Aufbau README). Quelle 2: die Hub-Kalibrierung, aber nur mit genug Weg und Kraft
-// über dem Kontakt - sie fährt meist nur wenige Schritte darüber (mp ueber), dann ist die Sekante
-// Kontaktschwelle -> Endpunkt reine Messunsicherheit und wird nicht als Steifigkeit ausgegeben.
+// Stiffness (field "steifigkeit", followed by a comma). Source 1: the stored stiffness check of the page
+// Scale & drive (/steif.json, layout in the README). Source 2: the stroke calibration, but only with enough travel
+// and force beyond the contact - it usually goes only a few steps further (mp ueber), and then the secant
+// contact threshold -> endpoint is pure measurement uncertainty and is not reported as stiffness.
 static void sendStiffness(bool checkPoints) {
-  // --- Prüfung aus /steif.json (der Browser schreibt sie, daher alles Gelesene einzeln prüfen) ---
+  // --- Check from /steif.json (written by the browser, so verify everything read individually) ---
   char *text = nullptr;
   size_t textN = 0;
   {
@@ -357,11 +356,11 @@ static void sendStiffness(bool checkPoints) {
     double d;
     return (jsonread::field(obj, name, w) && jsonread::asNumber(w, d) && isfinite(d)) ? d : NAN;
   };
-  const double kGmm = hasCheck ? value(result, "k_g_mm") : NAN;          // g je mm
+  const double kGmm = hasCheck ? value(result, "k_g_mm") : NAN;          // g per mm
   const bool checkOk = isfinite(kGmm) && kGmm > 0.0;
   const double checkNmm = checkOk ? kGmm * N_PER_GRAM : NAN;
 
-  // --- Hub-Kalibrierung ---
+  // --- Stroke calibration ---
   const double spmm = mot.stepsPerMm > 0.0f ? mot.stepsPerMm : NAN;
   const bool calPresent = mot.calValid && mot.calEnd > 0 && isfinite(spmm);
   const double pathMm = calPresent ? mot.calEnd / spmm : NAN;
@@ -381,7 +380,7 @@ static void sendStiffness(bool checkPoints) {
   number("steifigkeit_N_pro_mm", nmm, 1);
   number("nachgiebigkeit_um_pro_N", 1000.0 / nmm, 4);
 
-  // Prüfung: Kennwerte in N, Messpunkte unverändert (g)
+  // Check: statistics in N, points unchanged (g)
   if (hasCheck) {
     jsonf("\"pruefung\":{\"gueltig\":%s,", yesNo(checkOk));
     const double timestamp = value(root, "zeit");
@@ -434,7 +433,7 @@ static void toolDiagnosis() {
   toolStart();
   jsonf("{\"antrieb_ruhig_jetzt\":%s,", yesNo(quiet));
 
-  // --- Live-Statistik (livedaten.cpp) ---
+  // --- Live statistics (livedaten.cpp) ---
   if (webResultId > 0) {
     const NoiseResult &e = webResult;
     jsonf("\"rauschen_live\":{\"fenster_s\":%.2f,", (double)webStatSec);
@@ -447,7 +446,7 @@ static void toolDiagnosis() {
     jsonf("\"rauschen_live\":null,");
   }
 
-  // --- letzte Rauschanalyse / letzter Rauschvergleich ---
+  // --- last noise analysis / last noise comparison ---
   NoiseResult r;
   uint32_t tz;
   if (lastNoiseAnalysis(r, tz)) {
@@ -471,13 +470,13 @@ static void toolDiagnosis() {
     jsonf("\"rauschvergleich\":null,");
   }
 
-  // --- Nullpunkt in Ruhe (nullpunkt.h) ---
+  // --- Zero point at rest (nullpunkt.h) ---
   const ZeroHistory &np = zeroHistory();
   const uint16_t n = np.count();
   double sx = 0, sy = 0, sxx = 0, sxy = 0, ymin = INFINITY, ymax = -INFINITY;
   for (uint16_t i = 0; i < n; i++) {
     const ZeroEntry &e = np.entry(i);
-    const double x = -(double)(now - e.tMs) / 3600000.0;              // h, negativ = vor jetzt
+    const double x = -(double)(now - e.tMs) / 3600000.0;              // h, negative = before now
     const double y = ((double)e.mean - cfg.tare) * nc;
     sx += x; sy += y; sxx += x * x; sxy += x * y;
     if (y < ymin) ymin = y;
@@ -503,7 +502,7 @@ static void toolDiagnosis() {
 
   sendStiffness(history);
 
-  // --- Datenfluss ---
+  // --- Data flow ---
   jsonf("\"datenfluss\":{\"verlorene_messwerte_gesamt\":%lu,\"ringpuffer_max\":%lu,\"ringpuffer_groesse\":%lu,"
         "\"sensor\":\"%s\"}}",
         (unsigned long)ads.overruns(), (unsigned long)ads.ringMaximum(), (unsigned long)ADS1256::RING_SIZE,
@@ -534,7 +533,7 @@ static void toolBatches() {
   toolEnd();
 }
 
-// Kennwerte einer Pressung als JSON-Objekt (Schlüssel wie im JSON-Export /sitzung/export, Einstellungen flach)
+// Statistics of a press as a JSON object (keys as in the JSON export /sitzung/export, settings flat)
 static void pressObject(const PressHeader &k) {
   jsonf("{\"nr\":%lu,\"zeit_unix\":%lu,\"status\":\"%s\",\"endgrund\":\"%s\",\"kontakt\":%u,\"simuliert\":%u,",
         (unsigned long)k.nr, (unsigned long)k.timestamp, statusText(k.status), drive::stopText((drive::StopReason)k.endReason),
@@ -550,7 +549,7 @@ static void pressObject(const PressHeader &k) {
         (unsigned long)k.holdMs);
 }
 
-// zusatz.json unverändert (beim Senden maskiert), "{}" ohne Datei
+// zusatz.json unchanged (escaped while sending), "{}" without a file
 static void sendExtra(uint16_t id) {
   char p[40];
   batchPath(p, sizeof(p), id, "zusatz.json");
@@ -634,7 +633,7 @@ static void toolCurve() {
     toolError("Pressung nicht gefunden (Nummer zu gross oder geloescht)");
     return;
   }
-  uint16_t group = (uint16_t)((k.points + maxp - 1) / maxp);   // je so viele gespeicherte Punkte einer
+  uint16_t group = (uint16_t)((k.points + maxp - 1) / maxp);   // this many stored points are combined into one
   if (group == 0) group = 1;
 
   toolStart();
@@ -727,14 +726,14 @@ static void callTool(const JsonSpan &request) {
   sendError(-32602, "Werkzeug unbekannt (siehe tools/list)");
 }
 
-// Origin-Prüfung gegen DNS-Rebinding: ohne Origin (Agent, kein Browser) erlaubt, sonst nur IP, localhost, *.local
+// Origin check against DNS rebinding: allowed without Origin (agent, not a browser), otherwise only IP, localhost, *.local
 static bool originAllowed() {
   const String o = srv->header("Origin");
   if (o.length() == 0) return true;
   const int a = o.indexOf("://");
-  if (a < 0) return false;                               // auch "null" (Sandbox, Datei)
+  if (a < 0) return false;                               // also "null" (sandbox, file)
   String h = o.substring(a + 3);
-  if (h.startsWith("[")) return true;                    // IPv6-Adresse
+  if (h.startsWith("[")) return true;                    // IPv6 address
   const int e = h.indexOf(':');
   if (e >= 0) h = h.substring(0, e);
   const int s = h.indexOf('/');
@@ -760,7 +759,7 @@ static void mcpPost() {
 
   JsonSpan v;
   const bool hasId = jsonread::field(request, "id", v) && jsonread::kind(v) != 'n';
-  if (!hasId) {                                          // Benachrichtigung oder Antwort an uns: nichts zu tun
+  if (!hasId) {                                          // notification or response to us: nothing to do
     srv->send(202, "text/plain", "");
     return;
   }

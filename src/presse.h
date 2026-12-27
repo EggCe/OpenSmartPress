@@ -1,16 +1,16 @@
 /*
- * presse.h - Pressvorgang auf Kern 0: Startprüfung, Aufzeichnung Kraft über Weg,
- *            Kennwerte, Speichern in der aktiven Sitzung
+ * presse.h - Press process on core 0: start checks, recording of force over path,
+ *            statistics, saving in the active batch
  *
- * Die Bewegung läuft auf Kern 1 (antrieb, CommandType::PRESSEN). Kern 0 leert in
- * pressStep() den Probenpuffer, fasst die Proben zu höchstens PRESS_POINTS_MAX
- * Wegabschnitten zusammen und berechnet die Kennwerte exakt aus allen Proben.
- * Nach der Rückfahrt (Antrieb steht) wird die Pressung im Flash gespeichert.
+ * The movement runs on core 1 (drive, CommandType::PRESS). Core 0 empties the sample
+ * buffer in pressStep(), combines the samples into at most PRESS_POINTS_MAX path
+ * sections and calculates the statistics exactly from all samples.
+ * After the return (drive idle) the press is saved to flash.
  *
- * Zusätzlich landet jede Probe kompakt (8 Byte) in einem Ringpuffer, den der Browser
- * während der Pressung über GET /presse/roh abholt. Der Browser baut daraus die Kurve
- * mit einem Punkt je Motorschritt und speichert die Rohdaten selbst (IndexedDB); der
- * Pico rechnet dafür nichts zusätzlich.
+ * In addition every sample goes in compact form (8 bytes) into a ring buffer that the
+ * browser fetches during the press via GET /presse/roh. The browser builds the curve
+ * from it with one point per motor step and stores the raw data itself (IndexedDB); the
+ * Pico does no extra calculation for this.
  */
 #pragma once
 
@@ -20,39 +20,39 @@
 
 constexpr float N_PER_GRAM = 0.00980665f;
 
-bool pressStart(const char *source);          // false: Voraussetzung fehlt (Meldung ausgegeben)
-bool pressReady(char *reason, size_t n);        // Voraussetzungen erfüllt? sonst kurzer Grund
-void pressStep();                            // aus loop()
+bool pressStart(const char *source);          // false: a precondition is missing (message issued)
+bool pressReady(char *reason, size_t n);        // preconditions met? otherwise a short reason
+void pressStep();                            // from loop()
 void pressEvent(const drive::Event &e); // PRESS_DONE / PRESS_ERROR
 bool pressRunning();
 
-// Live-Daten der laufenden bzw. letzten Pressung (für /presse/status)
+// Live data of the running or last press (for /presse/status)
 uint16_t          pressLiveCount();
 const PressPoint *pressLivePoints();
 float             pressLiveStartMm();
 float             pressLivePointMm();
-uint32_t          pressLiveId();                // ändert sich mit jeder neuen Pressung
+uint32_t          pressLiveId();                // changes with every new press
 
-// ----- Rohdaten für den Browser (GET /presse/roh) -----
-// Eine Probe, little-endian: t4 = Zeit in 4 µs (läuft alle 262 ms über), last = Counts über
-// Tara (int24), pos = Bit 0..22 Schritte ab startStep (vorzeichenbehaftet), Bit 23 = Haltezeit.
+// ----- Raw data for the browser (GET /presse/roh) -----
+// One sample, little-endian: t4 = time in 4 µs (wraps every 262 ms), load = counts above
+// tare (int24), pos = bits 0..22 steps from startStep (signed), bit 23 = hold time.
 struct RawSample {
   uint16_t t4;
   uint8_t  load[3];
   uint8_t  pos[3];
 };
-static_assert(sizeof(RawSample) == 8, "RohProbe muss 8 Byte gross sein");
-constexpr uint32_t RAW_N = 16384;                // Zweierpotenz: ca. 8 s bei 2000 SPS (128 KB RAM)
+static_assert(sizeof(RawSample) == 8, "RawSample must be 8 bytes");
+constexpr uint32_t RAW_N = 16384;                // power of two: approx. 8 s at 2000 SPS (128 KB RAM)
 
 struct RawInfo {
-  uint32_t id;              // zählt je gestarteter Pressung hoch
-  uint32_t count;          // Proben dieser Pressung bisher (= PressHeader::proben am Ende)
-  uint32_t t0;              // µs-Zeitstempel der ersten Probe
-  int32_t  startStep;    // Bezug für pos
-  float    spmm, absFactor, sps;   // Schritte/mm, |Faktor| (Counts/g), Datenrate
-  uint32_t nr;              // gespeicherte Pressnummer, 0 = (noch) nicht gespeichert
-  uint16_t batchId;             // Sitzung, in der gespeichert wurde
+  uint32_t id;              // counts up with every press started
+  uint32_t count;          // samples of this press so far (= PressHeader::samples at the end)
+  uint32_t t0;              // µs timestamp of the first sample
+  int32_t  startStep;    // reference for pos
+  float    spmm, absFactor, sps;   // steps/mm, |factor| (counts/g), data rate
+  uint32_t nr;              // stored press number, 0 = not stored (yet)
+  uint16_t batchId;             // batch in which it was stored
   bool     run;
 };
 RawInfo         pressRawInfo();
-const RawSample *pressRawBuffer();               // RAW_N Einträge, Index & (RAW_N - 1)
+const RawSample *pressRawBuffer();               // RAW_N entries, index & (RAW_N - 1)

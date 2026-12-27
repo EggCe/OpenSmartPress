@@ -1,21 +1,21 @@
 /*
- * verarbeitung.h - Messwerte auf Kern 0 abholen und verarbeiten
+ * verarbeitung.h - Fetch and process samples on core 0
  *
- * Für jeden Messwert: Glättung, Überwachung (Überlast, ADC-Übersteuerung),
- * Web-Diagramm und -Statistik, Nullpunktverlauf, laufender Auftrag, USB-Ausgabe. Dazu die
- * Erkennung eines DRDY-Timeouts.
+ * For every sample: smoothing, monitoring (overload, ADC clipping), web graph and
+ * statistics, zero-point history, running job, USB output. Also the detection of a
+ * DRDY timeout.
  */
 #pragma once
 
 #include <Arduino.h>
 #include "nullpunkt.h"
 
-// Aus loop(): angefallene Messwerte verarbeiten (max. 1024 je Aufruf), sonst Timeout prüfen.
+// From loop(): process pending samples (max. 1024 per call), otherwise check the timeout.
 void fetchSamples();
 
-// Nach Pausen ohne Messwerte (ADC-Auftrag, Flash schreiben, Ratenwechsel) aufrufen,
-// damit kein falscher DRDY-Timeout gemeldet wird. resetReport: Timeout-Zustand löschen.
+// Call after pauses without samples (ADC job, writing flash, rate change) so that no
+// false DRDY timeout is reported. resetReport: clear the timeout state.
 void sampleTimeoutRestart(bool resetReport = false);
 
-// Nullpunkt in Ruhe (Antrieb steht, kein Auftrag), je 2 min ein Eintrag (nullpunkt.h), für die MCP-Diagnose
+// Zero point at rest (drive idle, no job), one entry every 2 min (nullpunkt.h), for the MCP diagnosis
 const ZeroHistory &zeroHistory();

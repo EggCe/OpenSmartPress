@@ -1,18 +1,18 @@
 /*
- * nullpunkt.h - Verlauf des Nullpunkts (Messwert in Ruhe) zur Beurteilung von Drift und Rauschen
+ * nullpunkt.h - History of the zero point (reading at rest) for judging drift and noise
  *
- * Zwischen den Pressungen ist die Wägezelle unbelastet. Jeder Rohwert, der in Ruhe anfällt (Antrieb steht,
- * kein Auftrag, SETTLE_MS nach der letzten Bewegung), geht in den laufenden Abschnitt von SECTION_MS.
- * Am Abschnittsende kommt Mittelwert, Streuung und ausgewertete Ruhezeit in einen Ring von N Einträgen
- * (240 x 2 min = 8 h). So entsteht auch im laufenden Betrieb mit Pressungen alle paar Sekunden ein
- * Nullpunktverlauf: Drift (Temperatur, Kriechen nach Last) und Rauschen in Ruhe.
+ * Between presses the load cell is unloaded. Every raw value taken at rest (drive idle, no job, SETTLE_MS
+ * after the last movement) goes into the current section of SECTION_MS. At the end of a section, mean,
+ * scatter and evaluated rest time go into a ring of N entries (240 x 2 min = 8 h). This gives a zero-point
+ * history even in production with a press every few seconds: drift (temperature, creep after load) and
+ * noise at rest.
  *
- * Gespeichert werden Roh-Counts ohne Tara; die Umrechnung in N macht der Leser mit der aktuellen Tara und dem
- * Faktor (eine neue Tara verschiebt dann den ganzen Verlauf gleich). Summen ganzzahlig um den ersten Wert des
- * Abschnitts (|Abweichung| <= DEV_MAX), damit es auch bei 30000 SPS billig bleibt: n <= 3,6 Mio. Werte,
- * Abweichung^2 <= 2^38 -> Quadratsumme < 2^60.
+ * Raw counts without tare are stored; the reader converts to N with the current tare and factor (a new tare
+ * then shifts the whole history equally). Integer sums around the first value of the section
+ * (|deviation| <= DEV_MAX) keep it cheap even at 30000 SPS: n <= 3.6 million values,
+ * deviation^2 <= 2^38 -> sum of squares < 2^60.
  *
- * Ohne Arduino-Abhängigkeit, damit tests/host es auf dem PC prüfen kann.
+ * No Arduino dependency, so that tests/host can check it on a PC.
  */
 #pragma once
 
@@ -20,21 +20,21 @@
 #include <stdint.h>
 
 struct ZeroEntry {
-  uint32_t tMs;          // Ende des Abschnitts (millis)
-  float    mean;       // Roh-Counts (ohne Tara)
-  uint16_t sigma100;     // Streuung der Einzelwerte in 0,01 Counts (gesättigt bei 655,35)
-  uint16_t quietDs;       // ausgewertete Ruhezeit in 0,1 s
+  uint32_t tMs;          // end of the section (millis)
+  float    mean;       // raw counts (without tare)
+  uint16_t sigma100;     // scatter of the single values in 0.01 counts (saturated at 655.35)
+  uint16_t quietDs;       // evaluated rest time in 0.1 s
 };
-static_assert(sizeof(ZeroEntry) == 12, "NullpunktEintrag muss 12 Byte gross sein");
+static_assert(sizeof(ZeroEntry) == 12, "ZeroEntry must be 12 bytes");
 
 class ZeroHistory {
  public:
   static constexpr uint16_t N            = 240;
-  static constexpr uint32_t SECTION_MS = 120000;   // 2 min je Eintrag
-  static constexpr uint32_t SETTLE_MS = 1000;     // nach einer Bewegung so lange nicht auswerten
-  static constexpr uint32_t MIN_QUIET_MS   = 2000;     // weniger Ruhe im Abschnitt -> kein Eintrag
-  static constexpr uint32_t GAP_MS    = 200;      // größere Lücke zwischen Ruhewerten zählt nicht als Ruhezeit
-  static constexpr int32_t  DEV_MAX      = 1L << 19; // größere Abweichung vom ersten Wert: verworfen (Last aufgelegt)
+  static constexpr uint32_t SECTION_MS = 120000;   // 2 min per entry
+  static constexpr uint32_t SETTLE_MS = 1000;     // do not evaluate for this long after a movement
+  static constexpr uint32_t MIN_QUIET_MS   = 2000;     // less rest in the section -> no entry
+  static constexpr uint32_t GAP_MS    = 200;      // a larger gap between rest values does not count as rest time
+  static constexpr int32_t  DEV_MAX      = 1L << 19; // larger deviation from the first value: discarded (load applied)
 
   void reset() {
     head_ = 0;
@@ -43,16 +43,16 @@ class ZeroHistory {
     newSection(0);
   }
 
-  // Ein Rohwert; tMs = millis(), ruhig = Antrieb steht und kein Auftrag läuft
+  // One raw value; tMs = millis(), quiet = drive idle and no job running
   void sample(int32_t counts, uint32_t tMs, bool quiet) {
     if (!started_) {
       started_ = true;
       newSection(tMs);
-      disturbedMs_ = tMs;                       // auch nach dem Einschalten erst beruhigen lassen
+      disturbedMs_ = tMs;                       // let it settle after power-on as well
     }
     if (tMs - start_ >= SECTION_MS) {
       closeSection(tMs);
-      // bei langer Pause (keine Messwerte) neu ausrichten, sonst lückenlos weiter
+      // realign after a long pause (no samples), otherwise continue without gaps
       start_ = (tMs - start_ >= 2 * SECTION_MS) ? tMs : start_ + SECTION_MS;
     }
     if (!quiet) { disturbedMs_ = tMs; hasLast_ = false; return; }
@@ -69,7 +69,7 @@ class ZeroHistory {
   }
 
   uint16_t count() const { return n_; }
-  // i = 0: ältester Eintrag
+  // i = 0: oldest entry
   const ZeroEntry &entry(uint16_t i) const { return ring_[(uint16_t)((head_ + N - n_ + i) % N)]; }
 
  private:
@@ -100,15 +100,15 @@ class ZeroHistory {
     }
     const uint32_t s = start_;
     newSection(tMs);
-    start_ = s;                              // sample() setzt den neuen Anfang
+    start_ = s;                              // sample() sets the new start
   }
 
   ZeroEntry ring_[N];
   uint16_t head_ = 0, n_ = 0;
   bool     started_ = false;
-  uint32_t start_ = 0;          // Anfang des laufenden Abschnitts
-  uint32_t disturbedMs_ = 0;       // letzte Bewegung
-  uint32_t lastMs_ = 0;      // letzter ausgewerteter Ruhewert
+  uint32_t start_ = 0;          // start of the current section
+  uint32_t disturbedMs_ = 0;       // last movement
+  uint32_t lastMs_ = 0;      // last evaluated rest value
   bool     hasLast_ = false;
   int32_t  ref_ = 0;
   uint32_t sectionN_ = 0;

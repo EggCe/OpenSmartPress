@@ -1,10 +1,10 @@
 /*
- * adc.h - ADS1256 und Postfach zwischen den Kernen
+ * adc.h - ADS1256 and mailbox between the cores
  *
- * Kern 1 macht alle SPI-Zugriffe (Init, Datenrate, Selbstkalibrierung, Register)
- * und bedient den DRDY-Interrupt. Kern 0 gibt Aufträge über ein Postfach mit
- * einem Platz ab und wartet auf die Erledigung. Die Messwerte laufen über den
- * Ringpuffer des Treibers (ads.popSample) von Kern 1 zu Kern 0.
+ * Core 1 does all SPI accesses (init, data rate, self-calibration, registers)
+ * and serves the DRDY interrupt. Core 0 posts jobs through a single-slot
+ * mailbox and waits for completion. Samples travel from core 1 to core 0
+ * through the driver's ring buffer (ads.popSample).
  */
 #pragma once
 
@@ -12,19 +12,19 @@
 #include "treiber/ADS1256.h"
 
 extern ADS1256 ads;
-extern bool    adsOk;          // ADS1256 initialisiert und im Dauerbetrieb
+extern bool    adsOk;          // ADS1256 initialised and in continuous mode
 
-// ----- Kern 0 -----
-// SPI-Pins setzen, DRDY-Callback eintragen (läuft im Interrupt auf Kern 1) und initADS().
+// ----- Core 0 -----
+// Set the SPI pins, register the DRDY callback (runs in the interrupt on core 1) and initADS().
 void adcStart(ADS1256::DrdyCallback cb);
-bool initADS();                                    // (neu) initialisieren und Ergebnis melden
-bool setRate(uint8_t code, bool announce);         // Datenrate setzen, Filter und Web-Daten zurücksetzen
-bool adcSelfCalibration();                      // false: Timeout oder Dauerbetrieb nicht wieder gestartet
-// Register lesen. Rückgabe false: Kern 1 hat nicht geantwortet.
-// continuousOk = false: RDATAC lief danach nicht wieder an.
+bool initADS();                                    // (re)initialise and report the result
+bool setRate(uint8_t code, bool announce);         // set the data rate, reset filter and web data
+bool adcSelfCalibration();                      // false: timeout or continuous mode not restarted
+// Read the registers. Returns false: core 1 did not answer.
+// continuousOk = false: RDATAC did not start again afterwards.
 bool adcReadRegisters(uint8_t regs[ADS1256::REG_COUNT], bool &continuousOk);
-uint32_t blockLength10();                          // Rohwerte je 0,1 s (0 unter 20 SPS)
-uint32_t defaultN(float seconds, uint32_t minimum);   // Messanzahl für eine Dauer
+uint32_t blockLength10();                          // raw values per 0.1 s (0 below 20 SPS)
+uint32_t defaultN(float seconds, uint32_t minimum);   // number of samples for a duration
 
-// ----- Kern 1 -----
-void adcCore1Step();                            // aus loop1(): offenen Auftrag erledigen
+// ----- Core 1 -----
+void adcCore1Step();                            // from loop1(): handle a pending job

@@ -1,25 +1,25 @@
 /*
- * wlan_web.cpp - Routen der WLAN-Einrichtung (Seite /wlan)
+ * wlan_web.cpp - Routes of the WLAN setup (page /wlan)
  *
- *   GET  /wlan          Seite (seiten/wlan_seite.h)
- *   GET  /wlan/status   JSON: hs (Hotspot offen), hsssid, hsip, aus (s bis der Hotspot schließt),
- *                       verb, zug (Zugangsdaten da), ssid, name, ip, rssi, vers (Versuche),
- *                       fehler (0 -, 1 Netz nicht gefunden, 2 Passwort falsch, 3 fehlgeschlagen),
- *                       hier (Anfrage kam über den Hotspot). Das Passwort wird nie gesendet.
- *   GET  /wlan/netze    JSON: {"such":1} während der Suche, sonst {"such":0,"n":[[ssid,rssi,offen],...]}
- *   POST /wlan          a=suchen | speichern (ssid, pw optional = bisheriges behalten, name) |
- *                       hotspot_an | hotspot_aus | vergessen. Fehler: 4xx mit Text (ASCII, deutsch).
+ *   GET  /wlan          page (seiten/wlan_seite.h)
+ *   GET  /wlan/status   JSON: hs (hotspot open), hsssid, hsip, aus (s until the hotspot closes),
+ *                       verb, zug (credentials present), ssid, name, ip, rssi, vers (attempts),
+ *                       fehler (0 -, 1 network not found, 2 wrong password, 3 failed),
+ *                       hier (the request came through the hotspot). The password is never sent.
+ *   GET  /wlan/netze    JSON: {"such":1} during the scan, otherwise {"such":0,"n":[[ssid,rssi,open],...]}
+ *   POST /wlan          a=suchen | speichern (ssid, pw optional = keep the existing one, name) |
+ *                       hotspot_an | hotspot_aus | vergessen. Error: 4xx with text (ASCII, German).
  */
 #include <WiFi.h>
 #include "webserver.h"
 #include "wlan.h"
-#include "seiten/gz/wlan_seite_gz.h"   // gzip-Fassung von seiten/wlan_seite.h (tools/seiten_packen.py)
+#include "seiten/gz/wlan_seite_gz.h"   // gzip version of seiten/wlan_seite.h (tools/seiten_packen.py)
 
 static void webWifiPage() {
   webSendPage("text/html; charset=utf-8", WLAN_HTML_GZ, WLAN_HTML_GZ_LAENGE, "no-store");
 }
 
-// JSON-String mit Escape; UTF-8 (z. B. Umlaute in SSIDs) bleibt erhalten, Steuerzeichen fallen weg
+// JSON string with escape; UTF-8 (e.g. umlauts in SSIDs) is kept, control characters are dropped
 static void jsonText(const char *s) {
   char buf[2 * 32 + 3];
   size_t n = 0;
@@ -54,12 +54,12 @@ static void webWifiNetworks() {
   jsonStart();
   if (n < 0) { jsonf("{\"such\":1}"); jsonEnd(); return; }
   jsonf("{\"such\":0,\"n\":[");
-  // Die Suche liefert jeden Zugangspunkt (BSSID) einzeln: je SSID nur den stärksten
+  // The scan returns every access point (BSSID) separately: only the strongest per SSID
   bool first = true;
   uint8_t sent = 0;
   for (int i = 0; i < n && sent < 30; i++) {
     const char *ssid = WiFi.SSID(i);
-    if (!ssid || !ssid[0]) continue;               // verstecktes Netz
+    if (!ssid || !ssid[0]) continue;               // hidden network
     const int32_t rssi = WiFi.RSSI(i);
     bool better = false;
     for (int k = 0; k < n && !better; k++) {
@@ -105,16 +105,16 @@ static void webWifiAction() {
   server.send(200, "text/plain", "ok");
 }
 
-// Über den Einrichtungs-Hotspot nur die WLAN-Seite: jede andere Anfrage (auch die Prüfadressen,
-// mit denen Handys eine Anmeldeseite erkennen) bekommt eine Umleitung auf http://<Hotspot-IP>/wlan.
-// Der Haken läuft nach der ersten Zeile der Anfrage, vor dem Lesen der Kopfzeilen.
+// Only the WLAN page through the setup hotspot: every other request (including the test addresses
+// phones use to detect a captive portal) is redirected to http://<hotspot IP>/wlan.
+// The hook runs after the first line of the request, before the headers are read.
 static HTTPServer::ClientFuture hotspotFilter(const String &methodName, const String &url, WiFiClient *client,
                                               HTTPServer::ContentTypeFunction) {
   (void)methodName;
   if (!client || !wifiHotspotRequest(client->localIP())) return HTTPServer::CLIENT_REQUEST_CAN_CONTINUE;
   if (url == "/wlan" || url.startsWith("/wlan/") || url == "/stil.css" || url == "/sprache.js")
     return HTTPServer::CLIENT_REQUEST_CAN_CONTINUE;
-  while (client->available()) client->read();      // Rest der Anfrage verwerfen (sonst TCP-Reset)
+  while (client->available()) client->read();      // discard the rest of the request (otherwise TCP reset)
   client->print("HTTP/1.1 302 Found\r\nLocation: http://");
   client->print(wifiStatus().hotspotIp.toString());
   client->print("/wlan\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");

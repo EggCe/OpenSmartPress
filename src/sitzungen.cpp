@@ -10,20 +10,20 @@
 
 static constexpr uint32_t META_MAGIC   = 0x31544953UL;   // "SIT1"
 static constexpr uint16_t META_VERSION = 1;
-static constexpr uint32_t RESERVE_BYTES = 16384;         // so viel muss für eine weitere Pressung frei bleiben
+static constexpr uint32_t RESERVE_BYTES = 16384;         // this much must stay free for one more press
 
 static bool        fsOk = false;
 static uint16_t    activeId = 0;
 static BatchMeta activeMeta;
 static uint32_t    activeCount = 0;
 
-static uint32_t usedCache = 0, totalCache = 0;   // LittleFS.info() durchläuft das ganze Dateisystem
+static uint32_t usedCache = 0, totalCache = 0;   // LittleFS.info() walks the whole file system
 
-static uint32_t timeBase = 0;      // Unix-Zeit bei millis() == 0 (0 = unbekannt)
-static int32_t  timeZone = 0;       // Minuten östlich von UTC
+static uint32_t timeBase = 0;      // Unix time at millis() == 0 (0 = unknown)
+static int32_t  timeZone = 0;       // minutes east of UTC
 
 // ===========================================================================
-// Hilfsfunktionen
+// Helpers
 // ===========================================================================
 bool filesystemOk() { return fsOk; }
 
@@ -35,7 +35,7 @@ void pressPath(char *buf, size_t n, uint16_t id, uint32_t nr) {
   snprintf(buf, n, "/s/%04u/p%04lu.bin", id, (unsigned long)nr);
 }
 
-// Flash schreiben hält Kern 1 an: nur im Stillstand
+// Writing flash stops core 1: only while idle
 static bool writeAllowed() {
   if (!fsOk) { msg.println(F("# FEHLER: Dateisystem nicht verfuegbar (Flash-Aufteilung 'FS: 2MB' gewaehlt?).")); return false; }
   if (drive::busy()) { msg.println(F("# Antrieb faehrt - Speichern erst im Stillstand.")); return false; }
@@ -49,7 +49,7 @@ static void updateUsage() {
   if (LittleFS.info(i)) { usedCache = (uint32_t)i.usedBytes; totalCache = (uint32_t)i.totalBytes; }
 }
 
-// nach jedem Schreibzugriff: Kern 1 war angehalten; Belegung neu bestimmen
+// after every write access: core 1 was stopped; determine the usage again
 static void afterWrite() {
   watchdogHold();
   updateUsage();
@@ -61,7 +61,7 @@ static void copyText(char *target, size_t n, const char *source) {
   size_t j = 0;
   for (size_t i = 0; source && source[i] && j + 1 < n; i++) {
     const char c = source[i];
-    if ((uint8_t)c >= 0x20 && c != '"' && c != '\\' && c != ';') target[j++] = c;   // CSV/JSON-sicher
+    if ((uint8_t)c >= 0x20 && c != '"' && c != '\\' && c != ';') target[j++] = c;   // safe for CSV/JSON
   }
   target[j] = '\0';
 }
@@ -98,7 +98,7 @@ uint32_t batchValidCount(uint16_t id) {
   if (!f) return 0;
   const uint32_t n = f.size() / sizeof(PressHeader);
   uint32_t g = 0;
-  for (uint32_t i = 0; i < n; i++) {                   // nur das Statusbyte jedes Eintrags lesen
+  for (uint32_t i = 0; i < n; i++) {                   // read only the status byte of each entry
     uint8_t s;
     if (!f.seek(i * sizeof(PressHeader) + offsetof(PressHeader, status)) || f.read(&s, 1) != 1) break;
     if (s != PRESS_DELETED) g++;
@@ -122,7 +122,7 @@ static void saveActive() {
   if (f) { f.printf("%u", activeId); f.close(); }
 }
 
-// nächste freie Nummer: eins über der höchsten vorhandenen
+// next free number: one above the highest existing one
 static uint16_t nextNumber() {
   uint16_t id = 0;
   Dir d = LittleFS.openDir("/s");
@@ -133,25 +133,25 @@ static uint16_t nextNumber() {
   return (uint16_t)(id + 1);
 }
 
-// Ordner /s/<id> mit allen Dateien entfernen
+// Remove the folder /s/<id> with all files
 static void removeFolder(uint16_t id) {
   char p[40];
   snprintf(p, sizeof(p), "/s/%04u", id);
-  // jeweils den ersten Eintrag löschen und neu öffnen (Löschen während des Durchlaufs kann Einträge überspringen)
+  // always delete the first entry and reopen (deleting while iterating can skip entries)
   for (uint32_t n = 0; n < 2000; n++) {
     Dir d = LittleFS.openDir(p);
     if (!d.next()) break;
     char f[64];
     snprintf(f, sizeof(f), "%s/%s", p, d.fileName().c_str());
     if (!LittleFS.remove(f)) break;
-    if ((n & 15) == 15) afterWrite();         // viele Dateien: Watchdog zwischendurch bedienen
+    if ((n & 15) == 15) afterWrite();         // many files: feed the watchdog in between
   }
   LittleFS.rmdir(p);
 }
 
-static constexpr const char *IMPORT_MARKER = "import.lauf";   // liegt im Ordner, solange ein Import läuft
+static constexpr const char *IMPORT_MARKER = "import.lauf";   // is in the folder while an import is running
 
-// Ordner mit Importmarke stammen von einem unterbrochenen Import (meta.bin fehlt dort noch)
+// Folders with an import marker come from an interrupted import (meta.bin is still missing there)
 static void removeImportLeftovers() {
   uint16_t leftovers[8];
   uint8_t n = 0;
@@ -170,18 +170,18 @@ static void removeImportLeftovers() {
 }
 
 // ===========================================================================
-// Start, Uhr
+// Start, clock
 // ===========================================================================
 bool batchesStart() {
-  fsOk = LittleFS.begin();         // formatiert beim ersten Start selbst
+  fsOk = LittleFS.begin();         // formats itself on the first start
   afterWrite();
   if (!fsOk) {
     msg.println(F("# FEHLER: Dateisystem (LittleFS) nicht verfuegbar - Flash-Aufteilung '4MB (Sketch: 2MB, FS: 2MB)' waehlen."));
     return false;
   }
   if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
-  removeImportLeftovers();          // unterbrochener Import (Stromausfall): halben Ordner entfernen
-  afterWrite();                 // auch: Belegung bestimmen
+  removeImportLeftovers();          // interrupted import (power failure): remove the half-written folder
+  afterWrite();                 // also: determine the usage
 
   File f = LittleFS.open("/aktiv", "r");
   if (f) {
@@ -203,7 +203,7 @@ bool batchesStart() {
 }
 
 void timeSet(uint32_t unix, int32_t tzMinutes) {
-  if (unix < 1600000000UL) return;                       // offensichtlich ungültig
+  if (unix < 1600000000UL) return;                       // obviously invalid
   timeBase = unix - millis() / 1000;
   if (tzMinutes >= -14 * 60 && tzMinutes <= 14 * 60) timeZone = tzMinutes;
 }
@@ -223,7 +223,7 @@ void timeText(uint32_t unix, char *buf, size_t n) {
 }
 
 // ===========================================================================
-// Speicher
+// Storage
 // ===========================================================================
 void storageUsage(uint32_t &used, uint32_t &total) {
   used = usedCache;
@@ -237,7 +237,7 @@ bool storageEnoughForPress() {
 }
 
 // ===========================================================================
-// Aktive Sitzung
+// Active batch
 // ===========================================================================
 uint16_t           batchActive()       { return activeId; }
 const BatchMeta &batchActiveMeta()   { return activeMeta; }
@@ -277,7 +277,7 @@ bool batchSavePress(PressHeader &k, const PressPoint *points, uint16_t n) {
 }
 
 // ===========================================================================
-// Verwaltung
+// Management
 // ===========================================================================
 uint16_t batchNew(const char *name, const char *comment) {
   if (!writeAllowed()) return 0;
@@ -295,7 +295,7 @@ uint16_t batchNew(const char *name, const char *comment) {
 
   char p[32];
   snprintf(p, sizeof(p), "/s/%04u", id);
-  // Elternordner fehlt (z. B. Dateisystem neu formatiert) oder Ordner existiert schon: kein Fehler
+  // Parent folder missing (e.g. file system freshly formatted) or folder already exists: not an error
   if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
   const bool folderOk = LittleFS.mkdir(p) || LittleFS.exists(p);
   const bool ok = folderOk && writeMeta(m);
@@ -376,20 +376,20 @@ bool batchDeletePress(uint16_t id, uint32_t nr) {
     return ix.seek(i * sizeof(PressHeader)) && ix.read((uint8_t *)&k, sizeof(k)) == sizeof(k) &&
            k.magic == PRESS_MAGIC && k.nr == nr;
   };
-  if (nr >= 1 && nr <= n && readEntry(nr - 1)) slot = (int32_t)(nr - 1);   // Normalfall: Eintrag nr-1
+  if (nr >= 1 && nr <= n && readEntry(nr - 1)) slot = (int32_t)(nr - 1);   // normal case: entry nr-1
   for (uint32_t i = 0; slot < 0 && i < n; i++) if (readEntry(i)) slot = (int32_t)i;
   if (slot < 0 || k.status == PRESS_DELETED) {
     ix.close();
     msg.printf("# Pressung %lu gibt es in Sitzung %u nicht (mehr).\n", (unsigned long)nr, id);
     return false;
   }
-  k.status = PRESS_DELETED;                           // Grabstein: Nummer bleibt belegt
+  k.status = PRESS_DELETED;                           // tombstone: the number stays taken
   k.points = 0;
   const bool ok = ix.seek((uint32_t)slot * sizeof(PressHeader)) && ix.write((const uint8_t *)&k, sizeof(k)) == sizeof(k);
   ix.close();
   if (ok) {
     pressPath(p, sizeof(p), id, nr);
-    LittleFS.remove(p);                                 // Kurve entfernen, gibt den Flash-Block frei
+    LittleFS.remove(p);                                 // remove the curve, frees the flash block
   }
   afterWrite();
   if (ok) msg.printf("# Pressung %lu in Sitzung %u geloescht.\n", (unsigned long)nr, id);
@@ -397,8 +397,8 @@ bool batchDeletePress(uint16_t id, uint32_t nr) {
   return ok;
 }
 
-// JSON-Objekt atomar ersetzen: neu schreiben, Größe zurücklesen, auf ziel umbenennen. Geprüft wird nur der
-// Rahmen { ... } und die Größe; was = Name für Meldungen.
+// Replace a JSON object atomically: write new, read the size back, rename to target. Only the frame { ... } and
+// the size are checked; what = name for messages.
 static bool writeJsonFile(const char *newVal, const char *target, const char *data, size_t n, size_t max,
                                const char *what) {
   size_t a = 0, e = n;
@@ -415,12 +415,12 @@ static bool writeJsonFile(const char *newVal, const char *target, const char *da
   File f = LittleFS.open(newVal, "w");
   bool ok = f && f.write((const uint8_t *)data + a, e - a) == e - a;
   if (f) f.close();
-  if (ok) {                                               // zurücklesen: Größe stimmt?
+  if (ok) {                                               // read back: does the size match?
     File r = LittleFS.open(newVal, "r");
     ok = r && r.size() == e - a;
     if (r) r.close();
   }
-  ok = ok && LittleFS.rename(newVal, target);                  // ersetzt die alte Datei in einem Schritt
+  ok = ok && LittleFS.rename(newVal, target);                  // replaces the old file in one step
   if (!ok) LittleFS.remove(newVal);
   afterWrite();
   if (!ok) msg.printf("# FEHLER: %s konnten nicht gespeichert werden.\n", what);
@@ -447,7 +447,7 @@ bool writeStiffness(const char *data, size_t n) {
 
 void listBatches(void (*cb)(const BatchMeta &m, uint32_t count, void *ctx), void *ctx) {
   if (!fsOk) return;
-  // Nummern einsammeln und sortieren (Verzeichnisreihenfolge ist nicht garantiert)
+  // collect and sort the numbers (directory order is not guaranteed)
   static uint16_t ids[256];
   uint16_t count = 0;
   Dir d = LittleFS.openDir("/s");
@@ -485,14 +485,14 @@ void batchesInfo() {
 }
 
 // ===========================================================================
-// Los-Archiv (.wza, archiv.h): Export und Import
+// Batch archive (.wza, archiv.h): export and import
 // ===========================================================================
 uint16_t batchArchiveFiles(uint16_t id, void (*cb)(const char *name, uint32_t size, void *ctx), void *ctx) {
   BatchMeta m;
   uint32_t count;
   if (!batchReadMeta(id, m, count)) return 0;
   uint16_t n = 1;
-  cb("meta.bin", sizeof(BatchMeta), ctx);                // zuerst
+  cb("meta.bin", sizeof(BatchMeta), ctx);                // first
   char p[40];
   snprintf(p, sizeof(p), "/s/%04u", id);
   Dir d = LittleFS.openDir(p);
@@ -507,8 +507,8 @@ uint16_t batchArchiveFiles(uint16_t id, void (*cb)(const char *name, uint32_t si
   return n;
 }
 
-// Empfänger des Imports: schreibt in einen neuen Ordner (mit Importmarke), meta.bin mit der
-// neuen Nummer erst ganz am Ende - bis dahin taucht das Los nirgends auf.
+// Receiver of the import: writes into a new folder (with an import marker), meta.bin with the
+// new number only at the very end - until then the batch does not appear anywhere.
 class ImportSink : public ArchiveSink {
  public:
   uint16_t    id = 0;
@@ -521,7 +521,7 @@ class ImportSink : public ArchiveSink {
   }
 
   bool header(uint16_t oldId, uint16_t files, uint32_t sum) override {
-    const uint64_t needed = (uint64_t)sum + (uint64_t)files * 4096u + RESERVE_BYTES;   // je Datei bis ein Block mehr
+    const uint64_t needed = (uint64_t)sum + (uint64_t)files * 4096u + RESERVE_BYTES;   // up to one block more per file
     const uint32_t freeBytes = totalCache > usedCache ? totalCache - usedCache : 0;
     if (needed > freeBytes) {
       msg.printf("# FEHLER: Speicher reicht nicht - das Archiv braucht ca. %lu KB, frei sind %lu KB.\n",
@@ -530,7 +530,7 @@ class ImportSink : public ArchiveSink {
     }
     char p[40];
     snprintf(p, sizeof(p), "/s/%04u", oldId);
-    id = (oldId > 0 && oldId < 9999 && !LittleFS.exists(p)) ? oldId : nextNumber();   // alte Nummer, wenn frei
+    id = (oldId > 0 && oldId < 9999 && !LittleFS.exists(p)) ? oldId : nextNumber();   // old number if free
     snprintf(p, sizeof(p), "/s/%04u", id);
     if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
     if (!LittleFS.mkdir(p) && !LittleFS.exists(p)) {
@@ -614,7 +614,7 @@ class ImportSink : public ArchiveSink {
     msg.printf("# FEHLER: %s im Archiv hat eine unpassende Groesse.\n", name);
     return false;
   }
-  static void written() { watchdogHold(); sampleTimeoutRestart(); }   // Flash schreiben hält Kern 1 an
+  static void written() { watchdogHold(); sampleTimeoutRestart(); }   // writing flash stops core 1
 };
 
 static ImportSink  importSink;
@@ -630,7 +630,7 @@ bool batchImportStart() {
 }
 
 bool batchImportData(const uint8_t *p, size_t n) {
-  if (!importActive || importReader.error() != ArchiveError::NO_ERROR) return false;   // nach Fehler: Rest verwerfen
+  if (!importActive || importReader.error() != ArchiveError::NO_ERROR) return false;   // after an error: discard the rest
   return importReader.write(p, n);
 }
 
@@ -647,7 +647,7 @@ uint16_t batchImportEnd(bool aborted) {
     ok = false;
   }
   if (ok) {
-    m.id = id;                                             // Nummer auf diesem Pico
+    m.id = id;                                             // number on this Pico
     m.name[sizeof(m.name) - 1] = '\0';
     m.comment[sizeof(m.comment) - 1] = '\0';
     char p[40];
@@ -656,7 +656,7 @@ uint16_t batchImportEnd(bool aborted) {
     if (!ok) msg.println(F("# FEHLER: Import - meta.bin nicht schreibbar."));
   }
   importSink.resetAll();
-  if (!ok && id) removeFolder(id);                      // nichts Halbes stehen lassen
+  if (!ok && id) removeFolder(id);                      // leave nothing half-finished
   afterWrite();
   if (!ok) return 0;
   msg.printf("# Sitzung %u '%s' importiert (%lu Pressungen).\n", id, m.name, (unsigned long)batchValidCount(id));

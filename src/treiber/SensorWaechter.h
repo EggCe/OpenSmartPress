@@ -1,15 +1,15 @@
 /*
- * SensorGuard.h - Erkennt einen Sensorfehler am Rohwert des ADS1256
+ * SensorWaechter.h - Detects a sensor fault from the raw value of the ADS1256
  *
- * Aderbruch, fehlende Brückenspeisung oder eine gestörte SPI-Leitung zeigen sich als
- *   a) Übersteuerung: der Wert steht am positiven oder negativen Anschlag, oder
- *   b) eingefrorener Wert: SAME_MAX gleiche Rohwerte hintereinander. Bei 24 Bit und
- *      dem Eigenrauschen der Messkette kommt das im Betrieb praktisch nicht vor.
- * In beiden Fällen ist die Last unbekannt - eine Abwärtsfahrt darf nicht weiterlaufen,
- * weil die Maximalkraft sonst nie erkannt würde (z. B. Anschlag negativ bei Aderbruch).
+ * A broken wire, missing bridge excitation or a disturbed SPI line show up as
+ *   a) clipping: the value is at the positive or negative limit, or
+ *   b) a frozen value: SAME_MAX equal raw values in a row. With 24 bits and the
+ *      inherent noise of the measuring chain this practically never happens in use.
+ * In both cases the load is unknown - a downward move must not continue, because the
+ * maximum force would never be detected (e.g. negative limit with a broken wire).
  *
- * Läuft im ADC-Interrupt (Kern 1): nur Ganzzahlen, alles inline. Ohne Arduino-
- * Abhängigkeit, damit tests/ es auf dem PC prüfen kann.
+ * Runs in the ADC interrupt (core 1): integers only, everything inline. No Arduino
+ * dependency, so that tests/ can check it on a PC.
  */
 #pragma once
 
@@ -18,15 +18,15 @@
 struct SensorGuard {
   enum Kind : uint8_t { OK = 0, CLIPPED = 1, FROZEN = 2 };
 
-  // Wie ADS1256::isClipped(): ca. 0,1 % Abstand zum Vollausschlag (adc.cpp prüft die Gleichheit)
+  // Like ADS1256::isClipped(): approx. 0.1 % distance to full scale (adc.cpp checks that they are equal)
   static constexpr int32_t  CLIP_LIMIT = 0x7FFFFF - 8388;
-  static constexpr uint16_t SAME_MAX  = 64;   // bei 2000 SPS 32 ms, bei 30000 SPS ca. 2 ms
+  static constexpr uint16_t SAME_MAX  = 64;   // 32 ms at 2000 SPS, approx. 2 ms at 30000 SPS
 
   int32_t  last = 0;
-  uint16_t same  = 0;      // so viele Werte gleich dem vorherigen
+  uint16_t same  = 0;      // this many values equal to the previous one
   uint8_t  kind     = OK;
 
-  // Neuen Rohwert prüfen. Rückgabe: aktueller Fehlerzustand (Art), OK = Sensor plausibel.
+  // Check a new raw value. Returns the current fault state (Kind), OK = sensor plausible.
   inline __attribute__((always_inline)) uint8_t check(int32_t raw) {
     if (raw == last) {
       if (same < SAME_MAX) same++;

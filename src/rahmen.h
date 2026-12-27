@@ -1,10 +1,10 @@
 /*
- * rahmen.h - USB-Binärrahmen (Modus 'm 4'), 8 Byte je Messwert
+ * rahmen.h - USB binary frame (mode 'm 4'), 8 bytes per sample
  *
- *   A5 5A | seq u16 LE | counts i24 LE | CRC-8 (Polynom 0x07, Start 0) über Byte 2..6
+ *   A5 5A | seq u16 LE | counts i24 LE | CRC-8 (polynomial 0x07, initial 0) over bytes 2..6
  *
- * Format im README (Datenformate) beschrieben - beide zusammen ändern.
- * Ohne Arduino-Abhängigkeit, damit tests/host es auf dem PC prüfen kann.
+ * The format is described in the README (data formats) - change both together.
+ * No Arduino dependency, so that tests/host can check it on a PC.
  */
 #pragma once
 
@@ -13,7 +13,7 @@
 
 constexpr uint8_t FRAME_LENGTH = 8;
 
-// crc8Init() muss vorher gelaufen sein
+// crc8Init() must have run before
 inline void binaryFrame(uint8_t f[FRAME_LENGTH], uint32_t seq, int32_t counts) {
   const uint32_t c = (uint32_t)counts;
   f[0] = 0xA5;

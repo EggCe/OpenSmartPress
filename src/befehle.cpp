@@ -17,7 +17,7 @@
 #include "web/livedaten.h"
 #include "web/wlan.h"
 
-// Serielle Eingabe
+// Serial input
 static char    line[COMMAND_MAX_LENGTH];
 static uint8_t lineLen = 0;
 
@@ -76,7 +76,7 @@ static void showHelp() {
   msg.println(F("# ---------------------------------------------------------------"));
 }
 
-// Befehl 'einr': Stand der Erstinbetriebnahme (Einrichtungs-Assistent /einrichtung)
+// Command 'einr': state of the first start-up (setup assistant /einrichtung)
 static void setupCommand(const char *a1, const char *a2) {
   if (!a1) {
     const WifiState w = wifiStatus();
@@ -119,7 +119,7 @@ static void setupCommand(const char *a1, const char *a2) {
 static void showInfo() {
   msg.println(F("# ---------------- Status ----------------"));
   msg.printf("# Firmware:       %s (übersetzt %s)\n", FW_VERSION, fwDate());
-  // Stepping aus der ROM-Version (2 = A2, 3 = A3, 4 = A4); A2 hat das GPIO-Erratum E9 (siehe docs/hardware.md)
+  // Stepping from the ROM version (2 = A2, 3 = A3, 4 = A4); A2 has GPIO erratum E9 (see docs/hardware.md)
   msg.printf("# Prozessor:      RP2350 A%u (ARM), %lu MHz\n", (unsigned)rp2350_rom_version(),
               (unsigned long)(rp2040.f_cpu() / 1000000UL));
   msg.printf("# ADS1256:        %s\n", adsOk ? "bereit" : "NICHT initialisiert");
@@ -163,7 +163,7 @@ static void registerDump() {
   };
   uint8_t r[ADS1256::REG_COUNT];
   bool continuousOk = false;
-  if (!adcReadRegisters(r, continuousOk)) return;  // Kern 1 hält RDATAC kurz an
+  if (!adcReadRegisters(r, continuousOk)) return;  // core 1 pauses RDATAC briefly
   if (!continuousOk) msg.println(F("# FEHLER: Dauerbetrieb nach dem Lesen nicht wieder gestartet ('init')."));
 
   msg.println(F("# ---------------- Register ADS1256 ----------------"));
@@ -195,13 +195,13 @@ static void showRates() {
 }
 
 void processCommand(char *text) {
-  // 'wlan ...' vor der Umwandlung in Kleinbuchstaben: SSID und Passwort unterscheiden sie
+  // 'wlan ...' before converting to lower case: SSID and password are case-sensitive
   while (*text == ' ' || *text == '\t') text++;
   if (strncasecmp(text, "wlan", 4) == 0 && (text[4] == ' ' || text[4] == '\t' || text[4] == '\0')) {
     wifiCommand(text + 4);
     return;
   }
-  // Kleinbuchstaben; deutsches Dezimalkomma in Punkt umwandeln
+  // Lower case; convert a German decimal comma to a point
   for (char *p = text; *p; p++) {
     if (*p == ',') *p = '.';
     else *p = (char)tolower((unsigned char)*p);
@@ -215,12 +215,12 @@ void processCommand(char *text) {
   char *a1 = argc > 0 ? arg[0] : nullptr;
   char *a2 = argc > 1 ? arg[1] : nullptr;
 
-  // ----- immer erlaubt -----
+  // ----- always allowed -----
   if (is(cmd, "h", "hilfe") || strcmp(cmd, "?") == 0) { showHelp(); return; }
   if (is(cmd, "i", "info")) { showInfo(); return; }
   if (strcmp(cmd, "cfg") == 0) { sendCfg(); return; }
   if (is(cmd, "x", "stop")) {
-    if (drive::busy()) {           // Motor hat Vorrang
+    if (drive::busy()) {           // the motor has priority
       drive::stop();
       msg.println(F("# Antrieb: STOPP."));
       return;
@@ -233,7 +233,7 @@ void processCommand(char *text) {
   if (strcmp(cmd, "mp") == 0)  { motorParameter(a1, a2); return; }
   if (strcmp(cmd, "einr") == 0) { setupCommand(a1, a2); return; }
   if (strcmp(cmd, "enc") == 0) { encoderCommand(a1); return; }
-  if (is(cmd, "m", "modus")) {    // auch während eines Auftrags erlaubt
+  if (is(cmd, "m", "modus")) {    // also allowed during a job
     long m = -1;
     if (a1) {
       if (strcmp(a1, "aus") == 0) m = MODE_OFF;
@@ -263,7 +263,7 @@ void processCommand(char *text) {
   }
   if (strcmp(cmd, "sit") == 0) {
     if (!a1) { batchesInfo(); return; }
-    // Name/Notiz dürfen Leerzeichen enthalten: alles ab dem zweiten Wort wieder zusammensetzen
+    // Name/note may contain spaces: join everything from the second word on again
     char text[64] = "";
     for (uint8_t i = 1; i < argc; i++) {
       if (i > 1) strlcat(text, " ", sizeof(text));
@@ -277,7 +277,7 @@ void processCommand(char *text) {
       batchDelete((uint16_t)strtoul(a2, nullptr, 10));
       return;
     }
-    if (strcmp(a1, "pl") == 0 && a2) {                  // Pressung der aktiven Sitzung löschen
+    if (strcmp(a1, "pl") == 0 && a2) {                  // delete a press of the active batch
       if (!batchActive()) { msg.println(F("# Keine aktive Sitzung.")); return; }
       if (argc < 3 || strcmp(arg[2], "ja") != 0) { msg.printf("# Zur Bestaetigung: sit pl %s ja\n", a2); return; }
       if (pressRunning() || drive::busy()) { msg.println(F("# Antrieb faehrt - erst im Stillstand loeschen.")); return; }
@@ -304,7 +304,7 @@ void processCommand(char *text) {
     msg.printf("# Live-Statistik im Web ueber %.1f s.\n", webStatSec);
     return;
   }
-  if (is(cmd, "fl", "filter")) {  // Glättung, auch während eines Auftrags (Aufträge nutzen Rohwerte)
+  if (is(cmd, "fl", "filter")) {  // Smoothing, also during a job (jobs use raw values)
     float s = -1.0f;
     if (a1 && strcmp(a1, "aus") == 0) s = 0.0f;
     else if (a1) s = strtof(a1, nullptr);
@@ -324,8 +324,8 @@ void processCommand(char *text) {
     sendCfg();
     return;
   }
-  // Alle folgenden Befehle halten den ADC an, schreiben Flash oder ändern Tara/Faktor:
-  // nicht während einer Fahrt (Kraftüberwachung!)
+  // All following commands stop the ADC, write to flash or change tare/factor:
+  // not during a move (force monitoring!)
   if (drive::busy()) {
     msg.println(F("# Antrieb faehrt - Befehl erst danach moeglich (Stopp mit 'x')."));
     return;
@@ -336,7 +336,7 @@ void processCommand(char *text) {
   }
   if (strcmp(cmd, "init") == 0) { initADS(); return; }
 
-  // ----- Befehle ohne ADC -----
+  // ----- Commands without the ADC -----
   if (is(cmd, "f", "faktor")) {
     float f = a1 ? strtof(a1, nullptr) : 0.0f;
     if (!a1 || !isfinite(f) || f == 0.0f) { msg.println(F("# Aufruf: f <Counts pro Gramm>, ungleich 0")); return; }
@@ -358,7 +358,7 @@ void processCommand(char *text) {
       msg.println(F("# Loescht Tara und Kalibrierung! Zur Bestaetigung 'w ja' eingeben."));
       return;
     }
-    uint8_t mode = cfg.mode;     // Ausgabemodus beibehalten
+    uint8_t mode = cfg.mode;     // keep the output mode
     defaultSettings();
     driveSend(drive::CommandType::PARAM, 0);
     filterReset();
@@ -371,7 +371,7 @@ void processCommand(char *text) {
     return;
   }
 
-  // ----- Befehle, die den ADC brauchen -----
+  // ----- Commands that need the ADC -----
   if (!adsOk) {
     msg.println(F("# ADS1256 nicht initialisiert - Befehl nicht moeglich ('init' versuchen) oder unbekannt ('h')."));
     return;
@@ -411,7 +411,7 @@ void processCommand(char *text) {
         showRates();
         return;
       }
-      rates[count++] = ADS1256::rateFromCode(code);   // als Stufe
+      rates[count++] = ADS1256::rateFromCode(code);   // as rate name
     }
     if (count == 0) {
       for (float r : COMPARE_DEFAULT) rates[count++] = r;
@@ -423,7 +423,7 @@ void processCommand(char *text) {
     uint8_t code = 0;
     float sps = a1 ? strtof(a1, nullptr) : 0.0f;
     if (!a1 || !ads.codeForRate(sps, code)) { showRates(); return; }
-    // blockiert für die Dauer der Selbstkalibrierung (bei 10 SPS ca. 0,3 s)
+    // blocks for the duration of the self-calibration (approx. 0.3 s at 10 SPS)
     if (setRate(code, true) && ADS1256::rateFromCode(code) > 2000.0f && cfg.mode != MODE_BINARY && cfg.mode != MODE_OFF) {
       msg.println(F("# Hinweis: Ueber 2000 SPS fuer Datenaufzeichnung ueber USB den Binaermodus ('m 4') verwenden."));
     }
@@ -431,7 +431,7 @@ void processCommand(char *text) {
   }
   if (is(cmd, "d", "reg")) { registerDump(); return; }
   if (is(cmd, "c", "selfcal")) {
-    bool ok = adcSelfCalibration();                     // Kern 1 hält RDATAC kurz an
+    bool ok = adcSelfCalibration();                     // core 1 pauses RDATAC briefly
     filterReset();
     msg.println(ok ? F("# Selbstkalibrierung des ADC abgeschlossen.") : F("# FEHLER: DRDY-Timeout bei der Selbstkalibrierung."));
     return;
@@ -441,7 +441,7 @@ void processCommand(char *text) {
 }
 
 // ===========================================================================
-// Zeichen einsammeln, bei Zeilenende Befehl ausführen (nicht blockierend)
+// Collect characters, execute the command at the end of the line (non-blocking)
 // ===========================================================================
 void readSerial() {
   while (Serial.available() > 0) {

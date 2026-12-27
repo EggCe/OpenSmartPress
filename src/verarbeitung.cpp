@@ -12,20 +12,20 @@
 #include "treiber/Antrieb.h"
 #include "web/livedaten.h"
 
-// Überwachung
+// Monitoring
 static uint8_t  warnLevel = 0;            // 0 = ok, 1 = >= 100 %, 2 = >= 120 %
 static bool     adcClip = false;
 static uint32_t clipLastMs = 0;
 static uint32_t lastWarningMs = 0;
 
-// Nullpunkt in Ruhe (Drift, Rauschen) für die MCP-Diagnose
+// Zero point at rest (drift, noise) for the MCP diagnosis
 static ZeroHistory zeroPoint;
-static uint32_t         sampleMs = 0;       // millis() beim Abholen (für alle Werte dieses Aufrufs)
+static uint32_t         sampleMs = 0;       // millis() when fetching (for all values of this call)
 static bool             sampleQuiet = false;
 
 const ZeroHistory &zeroHistory() { return zeroPoint; }
 
-// DRDY-Timeout
+// DRDY timeout
 static uint32_t lastMeasurementMs = 0;
 static bool     timeoutActive = false;
 static uint32_t lastTimeoutReportMs = 0;
@@ -36,13 +36,13 @@ void sampleTimeoutRestart(bool resetReport) {
 }
 
 // ===========================================================================
-// Überwachung: Überlast der Zelle und Übersteuerung des ADC
+// Monitoring: overload of the cell and clipping of the ADC
 // ===========================================================================
 static void monitorLoad(int32_t raw) {
   uint32_t now = millis();
   bool immediately = false;
 
-  // --- ADC-Übersteuerung ---
+  // --- ADC clipping ---
   if (ADS1256::isClipped(raw)) {
     clipLastMs = now;
     jobClipped();
@@ -53,7 +53,7 @@ static void monitorLoad(int32_t raw) {
     msg.println(F("# ADC nicht mehr uebersteuert."));
   }
 
-  // --- Last (ungefilterter Einzelwert, damit die Warnung sofort kommt) ---
+  // --- Load (unfiltered single value, so that the warning comes immediately) ---
   double load = fabs(toGrams((double)raw));
   uint8_t newVal;
   if (load >= ALARM_LIMIT_G)                                        newVal = 2;
@@ -65,19 +65,19 @@ static void monitorLoad(int32_t raw) {
   if (newVal > warnLevel) immediately = true;
   if (newVal == 0 && warnLevel > 0) msg.println(F("# Last wieder unter 100 % Nennlast."));
   if (newVal != warnLevel) {
-    // Pico 2 W: LED hängt am WLAN-Chip, Schalten ist langsam -> nur bei Zustandswechsel
+    // Pico 2 W: the LED is on the WLAN chip, switching is slow -> only when the state changes
     digitalWrite(LED_BUILTIN, newVal > 0 ? HIGH : LOW);
     warnLevel = newVal;
   }
 
-  // --- Meldungen: sofort bei Verschlechterung, sonst höchstens 1x pro Sekunde ---
+  // --- Messages: immediately when it gets worse, otherwise at most once per second ---
   if (!(adcClip || warnLevel > 0)) return;
   if (!immediately && now - lastWarningMs < 1000) return;
   lastWarningMs = now;
 
   if (adcClip) {
     msg.printf("# !!! ADC UEBERSTEUERT (Rohwert %ld) - Bruecke/Verdrahtung pruefen (Aderbruch, Kurzschluss)!\n", (long)raw);
-    return;   // Lastwert ist dann ohnehin ungültig
+    return;   // the load value is invalid then anyway
   }
   const char *note = cfg.calibrated ? "" : " [Faktor unkalibriert]";
   if (warnLevel == 2) {
@@ -88,7 +88,7 @@ static void monitorLoad(int32_t raw) {
 }
 
 // ===========================================================================
-// Verarbeitung eines neuen Messwerts
+// Processing a new sample
 // ===========================================================================
 static void processAdcSample(const ADS1256::Sample &m) {
   filterUpdate(m.counts);
@@ -96,12 +96,12 @@ static void processAdcSample(const ADS1256::Sample &m) {
   webRecord(m);
   zeroPoint.sample(m.counts, sampleMs, sampleQuiet && !ADS1256::isClipped(m.counts));
 
-  // Während eines Auftrags nur die Datenströme (CSV/Binär) weiterlaufen lassen
+  // During a job, only keep the data streams (CSV/binary) running
   if (jobSample(m) && cfg.mode != MODE_CSV && cfg.mode != MODE_BINARY) return;
   outputSample(m);
 }
 
-// DRDY-Timeout: kommt länger als 3 Messperioden + 100 ms kein Messwert?
+// DRDY timeout: no sample for longer than 3 periods + 100 ms?
 static void checkTimeout() {
   uint32_t limit = (uint32_t)(3000.0f / ads.sampleRate()) + 100;
   uint32_t now = millis();
@@ -117,7 +117,7 @@ static void checkTimeout() {
 void fetchSamples() {
   if (!adsOk) return;
 
-  // Alle angefallenen Messwerte verarbeiten (begrenzt, damit Befehle zügig drankommen)
+  // Process all pending samples (limited, so that commands get their turn quickly)
   ADS1256::Sample m;
   uint16_t count = 0;
   sampleMs = millis();

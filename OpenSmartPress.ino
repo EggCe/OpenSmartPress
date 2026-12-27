@@ -1,45 +1,45 @@
 /*
  * OpenSmartPress.ino
- * Testsoftware für eine 50-kg-Wägezelle am ADS1256 mit Raspberry Pi Pico 2 W / WH (RP2350)
- * und kraftüberwachtem Schrittmotor-Antrieb (HB808C)
+ * Firmware for a 50 kg load cell on an ADS1256 with a Raspberry Pi Pico 2 W / WH (RP2350)
+ * and a force-monitored stepper drive (HB808C)
  *
- * Umgebung: Arduino IDE, Core "Raspberry Pi Pico/RP2040/RP2350" (Earle Philhower),
- *           Board "Raspberry Pi Pico 2W", CPU Architecture "ARM",
- *           Flash Size "4MB (Sketch: 2MB, FS: 2MB)".
- *           Pins und Grenzwerte: src/konfig.h
+ * Environment: Arduino IDE, core "Raspberry Pi Pico/RP2040/RP2350" (Earle Philhower),
+ *              board "Raspberry Pi Pico 2W", CPU Architecture "ARM",
+ *              Flash Size "4MB (Sketch: 2MB, FS: 2MB)".
+ *              Pins and limits: src/konfig.h
  *
- * Aufteilung auf die beiden Kerne:
- *   Kern 1: ADS1256 komplett (DRDY-Interrupt, SPI, Init, Datenrate, Kalibrierung) und
- *           der Antrieb (PWM-Schritte, Rampen, Kraftüberwachung im ADC-Interrupt).
- *           Kern 0 schickt ADC-Aufträge über ein Postfach (src/adc.cpp) und wartet.
- *   Kern 0: Verarbeitung (Filter, Überwachung, Aufträge), USB, WLAN und Weboberfläche.
- *           (Laut arduino-pico darf WLAN-Code ohne FreeRTOS nur auf Kern 0 laufen.)
- *   Die Messwerte laufen über den Ringpuffer des Treibers von Kern 1 zu Kern 0.
+ * Split between the two cores:
+ *   Core 1: everything on the ADS1256 (DRDY interrupt, SPI, init, data rate, calibration) and
+ *           the drive (PWM steps, ramps, force monitoring in the ADC interrupt).
+ *           Core 0 sends ADC jobs through a mailbox (src/adc.cpp) and waits.
+ *   Core 0: processing (filter, monitoring, jobs), USB, WLAN and web UI.
+ *           (According to arduino-pico, WLAN code without FreeRTOS may only run on core 0.)
+ *   Samples travel from core 1 to core 0 through the driver's ring buffer.
  *
- * Module (src/):
- *   konfig.h          Pins, Referenz, Nennlast, Grenzwerte
- *   adc               ADS1256-Objekt, Postfach Kern 0 -> Kern 1, Init, Datenrate
- *   verarbeitung      Messwerte abholen, Überwachung, DRDY-Timeout
- *   filter            Glättung (gleitender Mittelwert über eine Zeit)
- *   auftraege         Tara, Kalibrierung, Rauschanalyse, Rauschvergleich
- *   usb_ausgabe       Ausgabemodi (lesbar, CSV, Plotter, binär), #CFG-Zeile
- *   befehle           Befehle aus seriellem Monitor und Weboberfläche
- *   motor             Antrieb auf Kern 0: Parameter, Prüfungen, Meldungen
- *   einstellungen     Flash-Speicher (Tara, Faktor, Antrieb)
- *   meldung           Meldungen an USB und Web-Log
- *   watchdog          Hardware-Watchdog für Kern 0, Herzschlag von Kern 1
- *   presse            Pressvorgang: Start, Kraft-Weg-Kurve, Kennwerte
- *   sitzungen         Sitzungen und Pressungen im Flash (LittleFS)
- *   web/              WLAN, Webserver, Live-Daten, Seiten (HTML/CSS)
- *   treiber/          ADS1256 und Antrieb (HB808C)
+ * Modules (src/):
+ *   konfig.h          pins, reference, rated load, limits
+ *   adc               ADS1256 object, mailbox core 0 -> core 1, init, data rate
+ *   verarbeitung      fetch samples, monitoring, DRDY timeout
+ *   filter            smoothing (moving average over a time span)
+ *   auftraege         tare, calibration, noise analysis, noise comparison
+ *   usb_ausgabe       output modes (readable, CSV, plotter, binary), #CFG line
+ *   befehle           commands from the serial monitor and the web UI
+ *   motor             drive on core 0: parameters, checks, messages
+ *   einstellungen     flash storage (tare, factor, drive)
+ *   meldung           messages to USB and the web log
+ *   watchdog          hardware watchdog for core 0, heartbeat of core 1
+ *   presse            press process: start, force-path curve, statistics
+ *   sitzungen         batches and presses in flash (LittleFS)
+ *   web/              WLAN, web server, live data, pages (HTML/CSS)
+ *   treiber/          ADS1256 and drive (HB808C)
  *
- * Bedienung:
- *   - Serieller Monitor, Zeilenende "Neue Zeile". Befehl "h" zeigt die Hilfe.
- *   - Weboberfläche: http://opensmartpress.local oder die IP aus dem seriellen Monitor.
- *     WLAN einrichten: ohne Zugangsdaten öffnet die Waage den Hotspot "OpenSmartPress-XXXX" mit der
- *     Seite /wlan (auch: START + STOPP beim Einschalten gedrückt halten). Für die Entwicklung
- *     optional Vorgabewerte in wlan_zugang.h (Vorlage: wlan_zugang.beispiel.h).
- *   Datenformate (USB und HTTP): siehe README.md.
+ * Operation:
+ *   - Serial monitor, line ending "Newline". Command "h" shows the help.
+ *   - Web UI: http://opensmartpress.local or the IP from the serial monitor.
+ *     WLAN setup: without credentials the device opens the hotspot "OpenSmartPress-XXXX" with the
+ *     page /wlan (also: hold START + STOP while switching on). For development, defaults can be
+ *     put into wlan_zugang.h (template: wlan_zugang.beispiel.h).
+ *   Data formats (USB and HTTP): see README.md.
  */
 #include <Arduino.h>
 #include "src/konfig.h"
@@ -61,17 +61,17 @@
 #include "src/geber.h"
 #include "src/version.h"
 
-// Kern 1 bekommt einen eigenen 8-KB-Stack (statt 4 KB geteilt mit Kern 0)
+// Core 1 gets its own 8 KB stack (instead of 4 KB shared with core 0)
 bool core1_separate_stack = true;
 
 // ===========================================================================
-// Kern 0
+// Core 0
 // ===========================================================================
 void setup() {
-  markStack();               // zuerst: freien Stapel markieren (Hochwassermarke, 'wd')
-  Serial.begin(115200);            // USB-CDC: Baudrate ohne Bedeutung
+  markStack();               // first: mark the free stack (high-water mark, 'wd')
+  Serial.begin(115200);            // USB CDC: baud rate has no meaning
   uint32_t start = millis();
-  while (!Serial && millis() - start < 3000) { }   // kurz auf den seriellen Monitor warten
+  while (!Serial && millis() - start < 3000) { }   // wait briefly for the serial monitor
 
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, LOW);
@@ -83,15 +83,15 @@ void setup() {
   msg.printf("#  Firmware %s (%s)\n", FW_VERSION, fwDate());
   msg.println(F("# ================================================="));
 
-  batchesStart();              // Dateisystem (LittleFS) mit den Sitzungen
-  settingsStart();          // Einstellungen und Antrieb-Parameter (LittleFS, sonst EEPROM)
+  batchesStart();              // file system (LittleFS) with the batches
+  settingsStart();          // settings and drive parameters (LittleFS, else EEPROM)
 
-  // Jeder Messwert geht im Interrupt auch an die Kraftüberwachung des Antriebs
+  // Every sample also goes to the drive's force monitoring, inside the interrupt
   adcStart(drive::sampleIsr);
   driveSend(drive::CommandType::PARAM, 0);
 
-  // START und STOPP beim Einschalten gedrückt (Taster gegen GND) -> WLAN-Einrichtungs-Hotspot.
-  // Pull-ups wie in antrieb::init() (gleiche Einstellung, falls Kern 1 noch nicht so weit ist).
+  // START and STOP held while switching on (buttons to GND) -> WLAN setup hotspot.
+  // Pull-ups as in drive::init() (same setting, in case core 1 has not got that far yet).
   pinMode(PIN_BUTTON_START, INPUT_PULLUP);
   pinMode(PIN_BUTTON_STOP, INPUT_PULLUP);
   delay(2);
@@ -100,39 +100,39 @@ void setup() {
   webserverStart();
   wifiStart(wifiConfigure);
 
-  watchdogStart();               // ab hier: Neustart, wenn ein Kern hängt
+  watchdogStart();               // from here on: restart if a core hangs
 
   msg.println(F("# Befehl 'h' zeigt die Hilfe."));
   if (cfg.mode == MODE_CSV) Serial.println(F("seq,t_us,roh"));
 }
 
 void loop() {
-  watchdogFeed();              // nur solange auch Kern 1 lebt
-  if (compareDue()) compareStep();   // vor den Befehlen, damit kein Befehl dazwischenfunkt
+  watchdogFeed();              // only while core 1 is alive too
+  if (compareDue()) compareStep();   // before the commands, so that no command gets in between
   readSerial();
 
   if (wifiOn) webserverHandle();
   wifiStep();
 
-  pressStep();                 // Proben der laufenden Pressung (Kraft über Weg) verarbeiten
-  driveEvents();             // Meldungen von Kern 1 (Fahrt, Kalibrierung, Pressung, Taster, Alarm)
+  pressStep();                 // process the samples of the running press (force over path)
+  driveEvents();             // messages from core 1 (move, calibration, press, button, alarm)
   fetchSamples();
-  encoderStep();                  // Prüfbefehl 'enc': Encoder-Zählerstand melden
+  encoderStep();                  // test command 'enc': report the encoder count
 }
 
 // ===========================================================================
-// Kern 1
+// Core 1
 // ===========================================================================
 void setup1() {
-  markStack();               // eigener 8-KB-Stapel von Kern 1
-  // Antrieb auf Kern 1 (PWM-Interrupt hier); ohne 'mp spmm' bewegt er sich nicht.
-  // Den ADS1256 initialisiert Kern 0 per Auftrag, sobald er bereit ist.
+  markStack();               // core 1's own 8 KB stack
+  // Drive on core 1 (PWM interrupt here); it does not move without 'mp spmm'.
+  // Core 0 initialises the ADS1256 through a job as soon as it is ready.
   drive::init(PIN_MOT_PUL, PIN_MOT_DIR, PIN_MOT_ENA, PIN_MOT_ALM, PIN_BUTTON_START, PIN_BUTTON_STOP);
 }
 
 void loop1() {
-  watchdogHeartbeat();            // Lebenszeichen für Kern 0
-  drive::step();              // Rampen, Ablauf, Taster, Alarm (kehrt sofort zurück)
-  adcCore1Step();               // offenen ADC-Auftrag von Kern 0 erledigen
-  encoderCore1Step();             // Prüfbefehl 'enc': Encoder-Pins abfragen (nur wenn aktiv)
+  watchdogHeartbeat();            // sign of life for core 0
+  drive::step();              // ramps, sequence, buttons, alarm (returns immediately)
+  adcCore1Step();               // handle a pending ADC job from core 0
+  encoderCore1Step();             // test command 'enc': poll the encoder pins (only if active)
 }

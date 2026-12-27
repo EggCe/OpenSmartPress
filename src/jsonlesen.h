@@ -1,12 +1,12 @@
 /*
- * jsonlesen.h - Minimaler JSON-Leser für Anfragen an den Pico (MCP / JSON-RPC, src/web/mcp_web.cpp)
+ * jsonlesen.h - Minimal JSON reader for requests to the Pico (MCP / JSON-RPC, src/web/mcp_web.cpp)
  *
- * Kein Baum, kein Heap: Werte werden als Ausschnitt (Zeiger + Länge) im Originaltext gefunden. Überspringen
- * geht ohne Rekursion (nur Klammertiefe zählen), damit tief verschachtelte Anfragen den Stapel von Kern 0
- * (ca. 8 KB) nicht sprengen. Geprüft wird nur so viel, wie zum sicheren Finden nötig ist; ungültiges JSON
- * führt zu "nicht gefunden", nie zu Lesen hinter dem Ende.
+ * No tree, no heap: values are found as a span (pointer + length) in the original text. Skipping works
+ * without recursion (only the bracket depth is counted), so that deeply nested requests do not overflow
+ * core 0's stack (approx. 8 KB). Only as much is checked as is needed to find values safely; invalid JSON
+ * leads to "not found", never to reading past the end.
  *
- * Ohne Arduino-Abhängigkeit, damit tests/host es auf dem PC prüfen kann.
+ * No Arduino dependency, so that tests/host can check it on a PC.
  */
 #pragma once
 
@@ -29,7 +29,7 @@ inline size_t skipSpace(const char *s, size_t n, size_t i) {
   return i;
 }
 
-// s[i] == '"': Index hinter dem schließenden Anführungszeichen
+// s[i] == '"': index after the closing quotation mark
 inline size_t textEnd(const char *s, size_t n, size_t i) {
   for (i++; i < n; i++) {
     if (s[i] == '\\') i++;
@@ -38,7 +38,7 @@ inline size_t textEnd(const char *s, size_t n, size_t i) {
   return ERROR_POS;
 }
 
-// Index hinter dem Wert ab s[i]
+// Index after the value starting at s[i]
 inline size_t valueEnd(const char *s, size_t n, size_t i) {
   if (i >= n) return ERROR_POS;
   const char c = s[i];
@@ -66,13 +66,13 @@ inline size_t valueEnd(const char *s, size_t n, size_t i) {
   return i > a ? i : ERROR_POS;
 }
 
-// Erstes Nicht-Leerzeichen des Werts ('{', '[', '"', Ziffer, ...), 0 bei leerem Wert
+// First non-space character of the value ('{', '[', '"', digit, ...), 0 for an empty value
 inline char kind(const JsonSpan &w) {
   const size_t i = skipSpace(w.p, w.n, 0);
   return (w.p && i < w.n) ? w.p[i] : 0;
 }
 
-// Wert zum Schlüssel im Objekt obj (Schlüssel nur ASCII ohne Escapes verglichen)
+// Value for a key in the object obj (keys are compared as ASCII without escapes only)
 inline bool field(const JsonSpan &obj, const char *key, JsonSpan &w) {
   const char *s = obj.p;
   const size_t n = obj.n;
@@ -83,7 +83,7 @@ inline bool field(const JsonSpan &obj, const char *key, JsonSpan &w) {
   const size_t keyLen = strlen(key);
   for (;;) {
     i = skipSpace(s, n, i);
-    if (i >= n || s[i] != '"') return false;          // auch '}' (leer bzw. nicht gefunden)
+    if (i >= n || s[i] != '"') return false;          // also '}' (empty or not found)
     const size_t e = textEnd(s, n, i);
     if (e == ERROR_POS) return false;
     const bool same = (e - i - 2 == keyLen) && memcmp(s + i + 1, key, keyLen) == 0;
@@ -99,7 +99,7 @@ inline bool field(const JsonSpan &obj, const char *key, JsonSpan &w) {
   }
 }
 
-// Wert über einen Pfad von Schlüsseln, z. B. {"params", "arguments", "nr"}
+// Value along a path of keys, e.g. {"params", "arguments", "nr"}
 inline bool path(const JsonSpan &root, const char *const *names, size_t depth, JsonSpan &w) {
   JsonSpan cur = root;
   for (size_t k = 0; k < depth; k++) {
@@ -117,11 +117,11 @@ inline void utf8(char *buf, size_t m, size_t &j, uint32_t c) {
   else                { b[0] = (char)(0xE0 | (c >> 12)); b[1] = (char)(0x80 | ((c >> 6) & 0x3F));
                         b[2] = (char)(0x80 | (c & 0x3F)); k = 3; }
   if (j + k < m) { memcpy(buf + j, b, k); j += k; }
-  else j = m;                                        // passt nicht: als zu lang markieren
+  else j = m;                                        // does not fit: mark as too long
 }
 
-// Text-Wert ohne Escapes nach puf (Nullbyte am Ende). false: kein Text oder länger als m - 1.
-// \uXXXX wird UTF-8 (Ersatzpaare werden '?').
+// Text value without escapes to buf (null byte at the end). false: not a text or longer than m - 1.
+// \uXXXX becomes UTF-8 (surrogate pairs become '?').
 inline bool asText(const JsonSpan &w, char *buf, size_t m) {
   if (m == 0) return false;
   buf[0] = '\0';
@@ -164,7 +164,7 @@ inline bool asText(const JsonSpan &w, char *buf, size_t m) {
   return false;
 }
 
-// Zahl (auch als Text "12", das schicken manche Agenten). false: keine Zahl.
+// Number (also as text "12", which some agents send). false: not a number.
 inline bool asNumber(const JsonSpan &w, double &x) {
   size_t i = skipSpace(w.p, w.n, 0);
   if (!w.p || i >= w.n) return false;
@@ -193,4 +193,4 @@ inline bool asBool(const JsonSpan &w, bool &b) {
   return false;
 }
 
-}  // namespace jsonlesen
+}  // namespace jsonread

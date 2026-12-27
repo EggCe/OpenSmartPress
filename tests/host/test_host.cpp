@@ -1,13 +1,12 @@
 /*
- * test_host.cpp - Tests der hardwareunabhängigen Logik auf dem PC (g++, ohne Arduino)
+ * test_host.cpp - Tests of the hardware-independent logic on a PC (g++, without Arduino)
  *
- * Aufruf: sh tests/host/run.sh   (läuft auch in .github/workflows/firmware.yml)
+ * Usage: sh tests/host/run.sh   (also runs in .github/workflows/firmware.yml)
  *
- * Geprüft: CRC-8/CRC-32, USB-Binärrahmen, Welford-Statistik, SensorGuard, Los-Archiv (.wza),
- * Anschlagerkennung (auch an den aufgezeichneten Pressungen aus begleiter/beispiel.wza), Lastfilter,
- * JSON-Leser der MCP-Schnittstelle, Nullpunktverlauf.
- * Der Ordner tests/ wird von der Arduino IDE nicht übersetzt (nur das Sketch-
- * Verzeichnis und src/).
+ * Covered: CRC-8/CRC-32, USB binary frame, Welford statistics, SensorGuard, batch archive (.wza),
+ * die stop detection (also on the recorded presses from begleiter/beispiel.wza), load filter,
+ * JSON reader of the MCP interface, zero-point history.
+ * The folder tests/ is not compiled by the Arduino IDE (only the sketch folder and src/).
  */
 #include <math.h>
 #include <stdio.h>
@@ -33,7 +32,7 @@ static int error = 0, checks = 0;
     checks++;                                                          \
     if (!(bed)) {                                                          \
       error++;                                                            \
-      printf("FEHLER %s:%d: %s\n", __FILE__, __LINE__, #bed);              \
+      printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #bed);              \
     }                                                                      \
   } while (0)
 
@@ -43,16 +42,16 @@ static int error = 0, checks = 0;
 static void testCrc() {
   const uint8_t text[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
   crc8Init();
-  CHECK(crc8(text, sizeof(text)) == 0xF4);                // Prüfwert CRC-8/SMBUS
-  CHECK(crc32(text, sizeof(text)) == 0xCBF43926UL);       // Prüfwert CRC-32 (IEEE)
+  CHECK(crc8(text, sizeof(text)) == 0xF4);                // check value CRC-8/SMBUS
+  CHECK(crc32(text, sizeof(text)) == 0xCBF43926UL);       // check value CRC-32 (IEEE)
   CHECK(crc8(text, 0) == 0x00);
-  uint32_t c = CRC32_START;                                // stückweise = am Stück
+  uint32_t c = CRC32_START;                                // piecewise = in one go
   c = crc32Update(c, text, 4);
   c = crc32Update(c, text + 4, 5);
   CHECK((c ^ CRC32_START) == 0xCBF43926UL);
 }
 
-// Gegenstück zu binaryFrame(): Rahmen prüfen und zerlegen
+// Counterpart of binaryFrame(): check and take apart a frame
 static bool readFrame(const uint8_t f[8], uint16_t &seq, int32_t &counts) {
   if (f[0] != 0xA5 || f[1] != 0x5A || crc8(&f[2], 5) != f[7]) return false;
   seq = (uint16_t)(f[2] | (f[3] << 8));
@@ -67,8 +66,8 @@ static void testFrame() {
   uint8_t f[FRAME_LENGTH];
   binaryFrame(f, 0x00051234UL, -2);
   CHECK(f[0] == 0xA5 && f[1] == 0x5A);
-  CHECK(f[2] == 0x34 && f[3] == 0x12);                    // seq: nur die unteren 16 Bit
-  CHECK(f[4] == 0xFE && f[5] == 0xFF && f[6] == 0xFF);    // -2 als int24 LE
+  CHECK(f[2] == 0x34 && f[3] == 0x12);                    // seq: only the lower 16 bits
+  CHECK(f[4] == 0xFE && f[5] == 0xFF && f[6] == 0xFF);    // -2 as int24 LE
   CHECK(f[7] == crc8(&f[2], 5));
 
   const int32_t values[] = {0, 1, -1, 0x7FFFFF, -0x800000, 123456, -654321};
@@ -80,7 +79,7 @@ static void testFrame() {
     CHECK(s == 777 && c == w);
   }
   binaryFrame(f, 1, 1000);
-  f[5] ^= 0x01;                                            // ein gekipptes Bit
+  f[5] ^= 0x01;                                            // one flipped bit
   uint16_t s;
   int32_t c;
   CHECK(!readFrame(f, s, c));
@@ -91,13 +90,13 @@ static void testWelford() {
   Welford w;
   w.reset();
   CHECK(w.n == 0 && w.stdDev() == 0.0);
-  const double x[] = {2, 4, 4, 4, 5, 5, 7, 9};             // Mittel 5, Stichproben-sigma sqrt(32/7)
+  const double x[] = {2, 4, 4, 4, 5, 5, 7, 9};             // mean 5, sample sigma sqrt(32/7)
   for (double v : x) w.add(v);
   CHECK(w.n == 8);
   CHECK_NEAR(w.mean, 5.0, 1e-12);
   CHECK_NEAR(w.stdDev(), sqrt(32.0 / 7.0), 1e-12);
 
-  // numerisch stabil bei großem Gleichanteil (typisch: Rohwerte um 8 Mio. Counts)
+  // numerically stable with a large offset (typical: raw values around 8 million counts)
   Welford g;
   g.reset();
   for (int i = 0; i < 100000; i++) g.add(8000000.0 + ((i & 1) ? 1.0 : -1.0));
@@ -110,38 +109,38 @@ static void testSensorGuard() {
   SensorGuard s;
   s.reset();
 
-  // Rauschen um einen normalen Messwert: nie ein Fehler
+  // Noise around a normal reading: never a fault
   uint32_t z = 12345;
   for (int i = 0; i < 100000; i++) {
     z = z * 1664525u + 1013904223u;
     CHECK(s.check(250000 + (int32_t)(z >> 28) - 8) == SensorGuard::OK);
   }
 
-  // Übersteuerung in beide Richtungen, sofort beim ersten Wert
+  // Clipping in both directions, immediately with the first value
   s.reset();
   CHECK(s.check(SensorGuard::CLIP_LIMIT - 1) == SensorGuard::OK);
   CHECK(s.check(SensorGuard::CLIP_LIMIT) == SensorGuard::CLIPPED);
   CHECK(s.check(0x7FFFFF) == SensorGuard::CLIPPED);
-  CHECK(s.check(-0x800000) == SensorGuard::CLIPPED);   // z. B. Aderbruch
+  CHECK(s.check(-0x800000) == SensorGuard::CLIPPED);   // e.g. broken wire
   CHECK(s.check(-SensorGuard::CLIP_LIMIT) == SensorGuard::CLIPPED);
-  CHECK(s.check(1000) == SensorGuard::OK);                  // wieder im Bereich
+  CHECK(s.check(1000) == SensorGuard::OK);                  // back in range
 
-  // eingefrorener Wert: SAME_MAX Wiederholungen nach dem ersten Wert
+  // frozen value: SAME_MAX repetitions after the first value
   s.reset();
   CHECK(s.check(4711) == SensorGuard::OK);
   for (int i = 1; i < SensorGuard::SAME_MAX; i++) CHECK(s.check(4711) == SensorGuard::OK);
   CHECK(s.check(4711) == SensorGuard::FROZEN);
-  CHECK(s.check(4711) == SensorGuard::FROZEN);         // bleibt, Zähler läuft nicht über
-  CHECK(s.check(4712) == SensorGuard::OK);                  // ein anderer Wert hebt auf
+  CHECK(s.check(4711) == SensorGuard::FROZEN);         // stays, the counter does not overflow
+  CHECK(s.check(4712) == SensorGuard::OK);                  // a different value clears it
 
-  // gleicher Wert am Anschlag: Übersteuerung hat Vorrang
+  // same value at the limit: clipping has priority
   s.reset();
   for (int i = 0; i < 200; i++) s.check(0x7FFFFF);
   CHECK(s.kind == SensorGuard::CLIPPED);
 }
 
 // ---------------------------------------------------------------------------
-// Los-Archiv: Ziel sammelt die Dateien
+// Batch archive: the sink collects the files
 struct TestSink : ArchiveSink {
   struct FileEntry { std::string name; std::vector<uint8_t> content; bool done = false; };
   std::vector<FileEntry> files;
@@ -171,7 +170,7 @@ static std::vector<uint8_t> sampleArchive() {
   archiveWriteHeader(a.data(), 42, 3, (uint32_t)(meta.size() + index.size()));
   archiveFile(a, "meta.bin", meta);
   archiveFile(a, "index.bin", index);
-  archiveFile(a, "zusatz.json", skipSpace);                    // leere Datei ist erlaubt
+  archiveFile(a, "zusatz.json", skipSpace);                    // an empty file is allowed
   return a;
 }
 
@@ -191,7 +190,7 @@ static void testArchive() {
          !archiveNameOk("A.bin") && !archiveNameOk("sechzehn_zeichen"));
 
   const std::vector<uint8_t> a = sampleArchive();
-  for (size_t piece : {(size_t)1, (size_t)3, (size_t)20, (size_t)1436, a.size()}) {   // jede Stückelung
+  for (size_t piece : {(size_t)1, (size_t)3, (size_t)20, (size_t)1436, a.size()}) {   // every chunk size
     TestSink z;
     CHECK(readArchive(a, piece, z) == ArchiveError::NO_ERROR);
     CHECK(z.id == 42 && z.count == 3 && z.sum == 156 + 384);
@@ -209,17 +208,17 @@ static void testArchive() {
   CHECK(readArchive(b, 64, z) == ArchiveError::FORMAT);
   b = a; b[4] = 9;
   CHECK(readArchive(b, 64, z) == ArchiveError::VERSION);
-  b = a; b[ARCHIVE_HEADER + ARCHIVE_ENTRY + 10] ^= 0x80;    // ein Bit im Inhalt von meta.bin
+  b = a; b[ARCHIVE_HEADER + ARCHIVE_ENTRY + 10] ^= 0x80;    // one bit in the content of meta.bin
   CHECK(readArchive(b, 64, z) == ArchiveError::CHECKSUM);
-  b = a; b[ARCHIVE_HEADER] = '/';                            // Pfad statt Name
+  b = a; b[ARCHIVE_HEADER] = '/';                            // path instead of a name
   CHECK(readArchive(b, 64, z) == ArchiveError::NAME);
-  b = a; b.resize(b.size() - 1);                          // abgeschnitten
+  b = a; b.resize(b.size() - 1);                          // truncated
   CHECK(readArchive(b, 64, z) == ArchiveError::INCOMPLETE);
   b = a; b.push_back(0);
   CHECK(readArchive(b, 64, z) == ArchiveError::TOO_LONG);
-  b = a; archivePutU32(b.data() + 8, 156 + 384 + 1);          // Kopf verspricht ein Byte mehr
+  b = a; archivePutU32(b.data() + 8, 156 + 384 + 1);          // the header promises one byte more
   CHECK(readArchive(b, 64, z) == ArchiveError::LENGTH);
-  b = a; archivePutU32(b.data() + 8, 100);                    // meta.bin größer als die Summe
+  b = a; archivePutU32(b.data() + 8, 100);                    // meta.bin larger than the sum
   CHECK(readArchive(b, 64, z) == ArchiveError::LENGTH);
   TestSink refusing;
   refusing.reject = true;
@@ -237,12 +236,12 @@ static void testJsonRead() {
   CHECK(jsonread::field(w, "method", v) && jsonread::asText(v, buf, sizeof(buf)) && strcmp(buf, "tools/call") == 0);
   CHECK(jsonread::field(w, "id", v) && v.n == 1 && v.p[0] == '7');
   const char *p1[] = {"params", "arguments", "nr"};
-  CHECK(jsonread::path(w, p1, 3, v) && jsonread::asNumber(v, x) && x == 12.0);   // nicht das "nr" im Array
+  CHECK(jsonread::path(w, p1, 3, v) && jsonread::asNumber(v, x) && x == 12.0);   // not the "nr" in the array
   const char *p2[] = {"params", "arguments", "los"};
-  CHECK(jsonread::path(w, p2, 3, v) && jsonread::asNumber(v, x) && x == 3.0);    // Zahl als Text
+  CHECK(jsonread::path(w, p2, 3, v) && jsonread::asNumber(v, x) && x == 3.0);    // number as text
   const char *p3[] = {"params", "arguments", "text"};
   CHECK(jsonread::path(w, p3, 3, v) && jsonread::asText(v, buf, sizeof(buf)) && strcmp(buf, "a\"b\xC3\xA4") == 0);
-  CHECK(!jsonread::asText(v, buf, 4));                                          // zu lang
+  CHECK(!jsonread::asText(v, buf, 4));                                          // too long
   const char *p4[] = {"params", "arguments", "b"};
   CHECK(jsonread::path(w, p4, 3, v) && jsonread::asBool(v, b) && b);
   const char *p5[] = {"params", "fehlt"};
@@ -250,7 +249,7 @@ static void testJsonRead() {
   CHECK(jsonread::field(w, "params", v) && jsonread::kind(v) == '{');
   CHECK(!jsonread::asNumber(JsonSpan{"12x", 3}, x));
 
-  // kaputt, abgeschnitten oder sehr tief verschachtelt: nie hinter das Ende lesen, nicht abstürzen
+  // broken, truncated or very deeply nested: never read past the end, do not crash
   const char *broken[] = {"", "{", "{\"a\"", "{\"a\":", "{\"a\":\"x", "{\"a\":1,", "[1,2]", "{\"a\" 1}", "{\"a\":}"};
   for (const char *k : broken) CHECK(!jsonread::field(JsonSpan{k, strlen(k)}, "a", v) || v.n > 0);
   CHECK(!jsonread::field(JsonSpan{"{\"a\":\"x", 7}, "a", v));
@@ -267,32 +266,32 @@ static void testJsonRead() {
 
 // ---------------------------------------------------------------------------
 static void testZeroPoint() {
-  static ZeroHistory nv;                               // 2,9 KB: nicht auf den Stapel
+  static ZeroHistory nv;                               // 2.9 KB: not on the stack
   nv.reset();
   CHECK(nv.count() == 0);
-  // 1000 SPS: je ms ein Wert. Abschnitt 1: 2 min Ruhe um 1000 (+-1), nach dem Start 1 s beruhigen
+  // 1000 SPS: one value per ms. Section 1: 2 min at rest around 1000 (+-1), settle for 1 s after the start
   uint32_t t = 5000;
   for (uint32_t i = 0; i < ZeroHistory::SECTION_MS; i++, t++) nv.sample(1000 + ((i & 1) ? 1 : -1), t, true);
-  // Abschnitt 2: erst 30 s Bewegung mit großer Last, danach Ruhe um 1010 (die erste Sekunde nach der Bewegung zählt nicht)
+  // Section 2: first 30 s of movement with a large load, then rest around 1010 (the first second after the movement does not count)
   for (uint32_t i = 0; i < ZeroHistory::SECTION_MS; i++, t++) {
     const bool quiet = i >= 30000;
     const int32_t c = !quiet ? 500000 : (i < 30500 ? 900000 : 1010);
     nv.sample(c, t, quiet);
   }
-  // Abschnitt 3: nur 1 s Ruhe -> kein Eintrag
+  // Section 3: only 1 s at rest -> no entry
   for (uint32_t i = 0; i < ZeroHistory::SECTION_MS; i++, t++) nv.sample(1000, t, i > 118000);
-  nv.sample(1000, t, true);                                  // schließt Abschnitt 3
+  nv.sample(1000, t, true);                                  // closes section 3
   CHECK(nv.count() == 2);
   const ZeroEntry &a = nv.entry(0), &b = nv.entry(1);
   CHECK_NEAR(a.mean, 1000.0, 1e-3);
   CHECK_NEAR(a.sigma100, 100, 1);                           // sigma 1 Count
-  CHECK_NEAR(a.quietDs, 1190, 2);                            // 120 s - 1 s Beruhigen
+  CHECK_NEAR(a.quietDs, 1190, 2);                            // 120 s - 1 s settling
   CHECK_NEAR(b.mean, 1010.0, 1e-3);
   CHECK(b.sigma100 == 0);
   CHECK_NEAR(b.quietDs, 890, 2);                             // 120 - 30 - 1 s
   CHECK(b.tMs - a.tMs == ZeroHistory::SECTION_MS);
 
-  // Ring läuft über: nur die letzten N Einträge, ältester zuerst
+  // Ring overflows: only the last N entries, oldest first
   nv.reset();
   t = 0;
   for (uint32_t k = 0; k < ZeroHistory::N + 10u; k++) {
@@ -307,29 +306,29 @@ static void testZeroPoint() {
 // ---------------------------------------------------------------------------
 static void testLoadFilter() {
   LoadFilter f;
-  for (int i = 0; i < 2000; i++) f.newVal((8000 - 1000) * 1);   // Rohwert 8000, Tara 1000
+  for (int i = 0; i < 2000; i++) f.add((8000 - 1000) * 1);   // raw value 8000, tare 1000
   CHECK(f.mean() == 7000);
   CHECK_NEAR(f.slow(), 7000, 3);
-  f.changeReference(1000, 1, 8000, 1);                        // neue Tara 8000: Last sofort 0
+  f.changeReference(1000, 1, 8000, 1);                        // new tare 8000: load immediately 0
   CHECK(f.mean() == 0);
   CHECK_NEAR(f.slow(), 0, 3);
-  CHECK(f.newVal(0) == 0);
-  f.changeReference(8000, 1, 7500, -1);                       // Vorzeichen gedreht: (8000 - 7500) * -1
+  CHECK(f.add(0) == 0);
+  f.changeReference(8000, 1, 7500, -1);                       // sign flipped: (8000 - 7500) * -1
   CHECK(f.mean() == -500);
   CHECK_NEAR(f.slow(), -500, 3);
-  f.changeReference(7500, -1, 7500, -1);                      // unverändert
+  f.changeReference(7500, -1, 7500, -1);                      // unchanged
   CHECK(f.mean() == -500);
   f.set(42);
   CHECK(f.mean() == 42 && f.slow() == 42);
 }
 
-// Drücken wie checkCompensation() in Antrieb.cpp: Ende bei Ziel, Anschlag oder Kurvenende
+// Press like checkCompensation() in Antrieb.cpp: ends at the target, the die stop or the end of the curve
 enum class EndKind { CURVE, TARGET, DIE_STOP };
 struct PressRun { EndKind end; int32_t pos; double forceN; };
-// kraft[i] = N an Position start + i; umN = Nachgiebigkeit, refN = Kraft am kalibrierten Endpunkt
+// force[i] = N at position start + i; umN = compliance, refN = force at the calibrated endpoint
 static PressRun runPress(const std::vector<double> &force, int32_t start, int32_t calEnd, double spmm, double umN,
                          double refN) {
-  const double countsPerN = 1190.0;                              // Counts je N (11,67 Counts/g)
+  const double countsPerN = 1190.0;                              // counts per N (11.67 counts/g)
   const double stepsPerCountNm = umN * 1e-3 * spmm / countsPerN;
   const DieStopGuard::Limit shortLimit = DieStopGuard::limitShort(stepsPerCountNm, spmm);
   const DieStopGuard::Limit longLimit = DieStopGuard::limitLong(stepsPerCountNm, spmm);
@@ -346,7 +345,7 @@ static PressRun runPress(const std::vector<double> &force, int32_t start, int32_
 
 static void testDieStop() {
   const double spmm = 800.0;
-  // 80 N/mm beim Setzen, ab 0,3 mm Motorweg vor dem ausgeglichenen Ziel Anschlag mit 1/Nachgiebigkeit
+  // 80 N/mm while seating, from 0.3 mm motor travel before the compensated target die stop with 1/compliance
   std::vector<double> f;
   double n = 100.0;
   int32_t dieStopAt = 0;
@@ -358,19 +357,19 @@ static void testDieStop() {
   }
   const PressRun d = runPress(f, -2000, 45, spmm, 2.6, 20.0);
   CHECK(d.end == EndKind::DIE_STOP);
-  CHECK(d.pos > dieStopAt && d.pos <= dieStopAt + 65);  // höchstens das lange Fenster (0,08 mm) später
-  // Ohne Anschlag endet es am Ziel
+  CHECK(d.pos > dieStopAt && d.pos <= dieStopAt + 65);  // at most the long window (0.08 mm) later
+  // Without a die stop it ends at the target
   f.clear();
   n = 100.0;
   for (int32_t p = -2000; p < 1500; p++) { n += 80.0 / spmm; f.push_back(n); }
   CHECK(runPress(f, -2000, 45, spmm, 2.6, 20.0).end == EndKind::TARGET);
-  // Fenster bleiben bei jeder Auflösung im Ring
+  // the windows stay within the ring at every resolution
   for (double s : {1.0, 320.0, 800.0, 100000.0})
     CHECK(DieStopGuard::limitLong(1e-3, s).window < DieStopGuard::N && DieStopGuard::limitShort(1e-3, s).window >= 2);
 }
 
-// 45 echte Pressungen: 14 liefen am Anschlag vorbei bis zur Maximalkraft (50 kg), 31 endeten richtig.
-// Die Nachgiebigkeit steht nicht in den Daten; 2,6-2,8 um/N passen zu den aufgezeichneten Endlagen.
+// 45 real presses: 14 ran past the die stop up to the maximum force (50 kg), 31 ended correctly.
+// The compliance is not in the data; 2.6-2.8 um/N fit the recorded end positions.
 class CollectSink : public ArchiveSink {
  public:
   std::vector<std::pair<std::string, std::string>> files;
@@ -400,7 +399,7 @@ static void testDieStopRecorded() {
       const double startMm = f32(20), pointMm = f32(24), endMm = f32(32), spmm = f32(100);
       int32_t calEnd;
       memcpy(&calEnd, b + 112, 4);
-      // Kurve (ein Punkt je 5 Schritte) auf Schritte umrechnen
+      // convert the curve (one point per 5 steps) to steps
       std::vector<double> f;
       double old = 0.0;
       const int32_t per = (int32_t)lround(pointMm * spmm);
@@ -413,13 +412,13 @@ static void testDieStopRecorded() {
       }
       const int32_t start = (int32_t)lround((startMm - 0.5 * pointMm) * spmm);
       const PressRun e = runPress(f, start, calEnd, spmm, umN, calEnd / spmm / (umN * 1e-3));
-      if (b[16] == 3) {                                     // endete bei der Maximalkraft
+      if (b[16] == 3) {                                     // ended at the maximum force
         force++;
         CHECK(e.end == EndKind::DIE_STOP);
         CHECK(e.forceN < 400.0);
       } else {
         correct++;
-        CHECK(e.pos >= (int32_t)lround((endMm - 0.08) * spmm));   // nicht früher als aufgezeichnet
+        CHECK(e.pos >= (int32_t)lround((endMm - 0.08) * spmm));   // not earlier than recorded
       }
     }
     CHECK(force == 14 && correct == 31);
@@ -437,6 +436,6 @@ int main() {
   testLoadFilter();
   testDieStop();
   testDieStopRecorded();
-  printf("%d Pruefungen, %d Fehler\n", checks, error);
+  printf("%d checks, %d failed\n", checks, error);
   return error ? 1 : 0;
 }

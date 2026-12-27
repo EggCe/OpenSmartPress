@@ -1,63 +1,63 @@
 /*
- * wlan.h - WLAN-Verbindung, mDNS und Einrichtungs-Hotspot (nur Kern 0; arduino-pico ohne FreeRTOS)
+ * wlan.h - WLAN connection, mDNS and setup hotspot (core 0 only; arduino-pico without FreeRTOS)
  *
- * Zugangsdaten: /wlan.bin im LittleFS (einstellungen.h, WifiCredentials), gesetzt über die Seite /wlan,
- * den Einrichtungs-Hotspot oder die Befehle 'wlan netz/pw/name/ok'. Fehlt /wlan.bin, gelten die
- * Werte aus wlan_zugang.h, falls es diese Datei im Sketch-Ordner gibt (Entwicklung).
+ * Credentials: /wlan.bin in LittleFS (einstellungen.h, WifiCredentials), set through the page /wlan,
+ * the setup hotspot or the commands 'wlan netz/pw/name/ok'. If /wlan.bin is missing, the values from
+ * wlan_zugang.h apply, provided that file exists in the sketch folder (development).
  *
- * Einrichtungs-Hotspot (offenes WLAN "OpenSmartPress-XXXX", XXXX = Ende der MAC-Adresse):
- *   - an, wenn keine Zugangsdaten da sind, das Netz seit dem Einschalten bzw. seit dem Ändern der
- *     Zugangsdaten 2 Minuten lang nicht erreichbar war, START und STOPP beim Einschalten gedrückt
- *     sind oder per 'wlan hotspot' bzw. Knopf auf der Seite /wlan,
- *   - ein DNS-Server beantwortet jeden Namen mit der eigenen Adresse; über den Hotspot ist nur die
- *     Seite /wlan erreichbar (alles andere wird dorthin umgeleitet, so öffnen Handys sie von selbst),
- *   - aus, 60 s nachdem die Verbindung mit dem eingestellten Netz steht, oder per Knopf/Befehl.
- *     Von Hand geöffnet (Tasten, Befehl, Knopf) bleibt er offen, bis neue Zugangsdaten gespeichert
- *     sind, und schließt sonst erst nach 10 min ohne Gerät im Hotspot bei bestehender Verbindung.
+ * Setup hotspot (open WLAN "OpenSmartPress-XXXX", XXXX = end of the MAC address):
+ *   - on if there are no credentials, if the network could not be reached for 2 minutes since power-on
+ *     or since the credentials were changed, if START and STOP are held while switching on, or by
+ *     'wlan hotspot' or the button on the page /wlan,
+ *   - a DNS server answers every name with its own address; through the hotspot only the page /wlan
+ *     can be reached (everything else is redirected there, so phones open it by themselves),
+ *   - off 60 s after the connection to the configured network is up, or by button/command.
+ *     If opened manually (buttons, command, on-screen button) it stays open until new credentials are
+ *     saved, and otherwise closes only after 10 min without a device in the hotspot while connected.
  *
- * Ein Verbindungsversuch blockiert Kern 0 bis zu einige Sekunden (arduino-pico wartet in
- * WiFi.beginNoBlock() auf das Ergebnis). Er läuft deshalb nie, solange der Antrieb fährt, und bei
- * offenem Hotspot nur, wenn kein Gerät mit dem Hotspot verbunden ist (der Funkchip springt dabei
- * zwischen den Kanälen).
+ * A connection attempt blocks core 0 for up to a few seconds (arduino-pico waits for the result in
+ * WiFi.beginNoBlock()). It therefore never runs while the drive is moving, and with an open hotspot
+ * only if no device is connected to the hotspot (the radio chip hops between the channels
+ * meanwhile).
  */
 #pragma once
 
 #include <Arduino.h>
 #include <IPAddress.h>
 
-extern bool wifiOn;            // false nach 'wlan aus'
+extern bool wifiOn;            // false after 'wlan aus'
 
-void wifiStart(bool configure);   // einrichten = Hotspot sofort öffnen (Tasten beim Einschalten)
-void wifiStep();            // aus loop(): fällige Aktionen, alle 500 ms Verbindung prüfen
-void wifiTurnOff();        // erst im nächsten wifiStep() (Befehl kann aus HTTP kommen)
+void wifiStart(bool configure);   // configure = open the hotspot immediately (buttons while switching on)
+void wifiStep();            // from loop(): due actions, check the connection every 500 ms
+void wifiTurnOff();        // only in the next wifiStep() (the command can come from HTTP)
 void wifiTurnOn();
 void wifiInfo();
-long wifiRssi();               // 0, wenn nicht verbunden
-void wifiCommand(char *remaining);   // Befehl 'wlan ...' ohne das Wort "wlan", Groß-/Kleinschreibung erhalten
+long wifiRssi();               // 0 if not connected
+void wifiCommand(char *remaining);   // command 'wlan ...' without the word "wlan", case preserved
 
-// ----- Einrichtung (Seite /wlan, wlan_web.cpp) -----
+// ----- Setup (page /wlan, wlan_web.cpp) -----
 struct WifiState {
-  bool        hotspot;         // Einrichtungs-Hotspot offen
-  bool        connected;       // mit dem eingestellten Netz verbunden (IP vorhanden)
-  bool        credentials;          // Zugangsdaten vorhanden
-  const char *ssid;            // eingestelltes Netz
-  const char *name;            // Gerätename (http://<name>.local)
+  bool        hotspot;         // setup hotspot open
+  bool        connected;       // connected to the configured network (IP present)
+  bool        credentials;          // credentials present
+  const char *ssid;            // configured network
+  const char *name;            // device name (http://<name>.local)
   const char *hotspotSsid;
-  IPAddress   ip;              // im eingestellten Netz
+  IPAddress   ip;              // in the configured network
   IPAddress   hotspotIp;
   long        rssi;
-  uint16_t    attempts;        // Verbindungsversuche seit dem letzten Ändern der Zugangsdaten
-  uint8_t     error;          // letzter Versuch: 0 -, 1 Netz nicht gefunden, 2 Passwort falsch, 3 fehlgeschlagen
-  uint8_t     hotspotOffS;     // > 0: Hotspot geht in so vielen Sekunden aus
+  uint16_t    attempts;        // connection attempts since the credentials were last changed
+  uint8_t     error;          // last attempt: 0 -, 1 network not found, 2 wrong password, 3 failed
+  uint8_t     hotspotOffS;     // > 0: the hotspot switches off in this many seconds
 };
 WifiState wifiStatus();
-bool wifiHotspotRequest(const IPAddress &local);   // Anfrage kam über den Hotspot herein
-void wifiHotspotOpen();     // im nächsten wifiStep()
-void wifiHotspotClose();  // im nächsten wifiStep()
-// Zugangsdaten prüfen, speichern und neu verbinden (im nächsten wifiStep()).
-// passwort == nullptr: bisheriges behalten (nur bei gleicher SSID), name == nullptr: behalten.
-// Rückgabe nullptr = ok, sonst Fehlertext (ASCII).
+bool wifiHotspotRequest(const IPAddress &local);   // the request came in through the hotspot
+void wifiHotspotOpen();     // in the next wifiStep()
+void wifiHotspotClose();  // in the next wifiStep()
+// Check and save the credentials and reconnect (in the next wifiStep()).
+// password == nullptr: keep the existing one (only for the same SSID), name == nullptr: keep.
+// Returns nullptr = ok, otherwise an error text (ASCII).
 const char *setWifiCredentials(const char *ssid, const char *password, const char *name);
-bool wifiForget();          // Zugangsdaten löschen, Hotspot öffnen
-bool wifiScanStart();       // Netzsuche im Hintergrund (false: Antrieb fährt)
-int  wifiScanResult();      // -1 läuft noch, sonst Anzahl Einträge (WiFi.SSID(i) usw.)
+bool wifiForget();          // delete the credentials, open the hotspot
+bool wifiScanStart();       // network scan in the background (false: drive moving)
+int  wifiScanResult();      // -1 still running, otherwise the number of entries (WiFi.SSID(i) etc.)

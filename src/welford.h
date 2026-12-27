@@ -1,7 +1,7 @@
 /*
- * welford.h - Mittelwert und Varianz nach Welford (numerisch stabil)
+ * welford.h - Mean and variance according to Welford (numerically stable)
  *
- * Ohne Arduino-Abhängigkeit, damit tests/host es auf dem PC prüfen kann.
+ * No Arduino dependency, so that tests/host can check it on a PC.
  */
 #pragma once
 

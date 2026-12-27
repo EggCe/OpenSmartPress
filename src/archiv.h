@@ -1,17 +1,17 @@
 /*
- * archiv.h - Los-Archiv (.wza): alle Dateien eines Sitzungsordners verlustfrei in einer Datei
+ * archiv.h - Batch archive (.wza): all files of a batch folder, lossless in one file
  *
- * Export (GET /sitzung/archiv) schreibt es, Import (POST /sitzung/import) liest es stückweise,
- * so wie die Daten aus dem WLAN kommen - die Datei muss nie ganz in den RAM.
+ * Export (GET /sitzung/archiv) writes it, import (POST /sitzung/import) reads it piece by piece,
+ * just as the data arrives over WLAN - the file never has to fit into RAM.
  *
- * Aufbau (little-endian):
- *   Kopf 16 Byte:  0 magic "WZA1" | 4 version u16 | 6 dateien u16 | 8 summe u32 (Summe der Dateigrößen)
- *                  12 id u16 (Nummer des Loses beim Export) | 14 frei (0)
- *   je Datei:      name char[16] (mit '\0' aufgefüllt, [a-z0-9._]) | groesse u32 | Inhalt | crc32 u32 über den Inhalt
- * Nach der letzten Datei folgt nichts mehr.
+ * Layout (little-endian):
+ *   Header 16 bytes: 0 magic "WZA1" | 4 version u16 | 6 files u16 | 8 sum u32 (sum of the file sizes)
+ *                    12 id u16 (batch number at export) | 14 unused (0)
+ *   per file:        name char[16] (padded with '\0', [a-z0-9._]) | size u32 | content | crc32 u32 over the content
+ * Nothing follows after the last file.
  *
- * Ohne Arduino-Abhängigkeit (tests/host). Welche Namen und Größen erlaubt sind, prüft das Ziel
- * (sitzungen.cpp); der Leser prüft nur den Aufbau und die Prüfsummen.
+ * No Arduino dependency (tests/host). Which names and sizes are allowed is checked by the sink
+ * (sitzungen.cpp); the reader only checks the layout and the checksums.
  */
 #pragma once
 
@@ -23,16 +23,16 @@
 constexpr uint32_t ARCHIVE_MAGIC   = 0x31415A57UL;   // "WZA1"
 constexpr uint16_t ARCHIVE_VERSION = 1;
 constexpr size_t   ARCHIVE_HEADER    = 16;
-constexpr size_t   ARCHIVE_NAME    = 16;             // Name einschließlich '\0'
+constexpr size_t   ARCHIVE_NAME    = 16;             // name including '\0'
 constexpr size_t   ARCHIVE_ENTRY = ARCHIVE_NAME + 4;
 
-// Empfänger der gelesenen Dateien; false bricht den Import ab (ArchiveError::ZIEL)
+// Receiver of the files read; false aborts the import (ArchiveError::TARGET)
 class ArchiveSink {
  public:
   virtual bool header(uint16_t id, uint16_t files, uint32_t sum) = 0;
   virtual bool beginFile(const char *name, uint32_t size) = 0;
   virtual bool data(const uint8_t *p, size_t n) = 0;
-  virtual bool end() = 0;                          // Datei vollständig, Prüfsumme stimmt
+  virtual bool end() = 0;                          // file complete, checksum matches
  protected:
   ~ArchiveSink() = default;
 };
@@ -61,7 +61,7 @@ inline uint32_t archiveGetU32(const uint8_t *p) {
   return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-// Name erlaubt? 1..15 Zeichen aus [a-z0-9._], nicht mit '.' beginnend (kein "..", keine Pfade)
+// Name allowed? 1..15 characters from [a-z0-9._], not starting with '.' (no "..", no paths)
 inline bool archiveNameOk(const char *name) {
   size_t n = 0;
   for (; n < ARCHIVE_NAME && name[n]; n++) {
@@ -80,7 +80,7 @@ inline void archiveWriteHeader(uint8_t k[ARCHIVE_HEADER], uint16_t id, uint16_t 
   archivePutU16(k + 12, id);
 }
 
-// false: Name nicht archivierbar
+// false: name cannot be archived
 inline bool archiveWriteEntry(uint8_t e[ARCHIVE_ENTRY], const char *name, uint32_t size) {
   if (!archiveNameOk(name)) return false;
   memset(e, 0, ARCHIVE_ENTRY);
@@ -89,14 +89,14 @@ inline bool archiveWriteEntry(uint8_t e[ARCHIVE_ENTRY], const char *name, uint32
   return true;
 }
 
-// Liest ein Archiv in beliebig großen Stücken
+// Reads an archive in pieces of any size
 class ArchiveReader {
  public:
   void start(ArchiveSink *z) {
     target = z; state = HEADER; err = ArchiveError::NO_ERROR; bufN = 0; remaining = 0; sumLeft = 0; filesLeft = 0;
   }
 
-  // false: Fehler (error()), weitere Daten werden ignoriert
+  // false: error (error()), further data is ignored
   bool write(const uint8_t *p, size_t n) {
     while (n && err == ArchiveError::NO_ERROR) {
       if (state == DONE) { err = ArchiveError::TOO_LONG; break; }
@@ -115,7 +115,7 @@ class ArchiveReader {
     return err == ArchiveError::NO_ERROR;
   }
 
-  // nach dem letzten Stück: true = vollständig und fehlerfrei
+  // after the last piece: true = complete and without errors
   bool done() {
     if (err == ArchiveError::NO_ERROR && state != DONE) err = ArchiveError::INCOMPLETE;
     return err == ArchiveError::NO_ERROR;
@@ -155,7 +155,7 @@ class ArchiveReader {
 
   void nextFile() {
     if (filesLeft) { state = ENTRY; return; }
-    if (sumLeft) { err = ArchiveError::LENGTH; return; }   // Kopf verspricht mehr Daten
+    if (sumLeft) { err = ArchiveError::LENGTH; return; }   // header promises more data
     state = DONE;
   }
 
