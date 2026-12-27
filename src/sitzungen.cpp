@@ -13,103 +13,103 @@ static constexpr uint16_t META_VERSION = 1;
 static constexpr uint32_t RESERVE_BYTES = 16384;         // so viel muss für eine weitere Pressung frei bleiben
 
 static bool        fsOk = false;
-static uint16_t    aktivId = 0;
-static SitzungMeta aktivMeta;
-static uint32_t    aktivAnzahl = 0;
+static uint16_t    activeId = 0;
+static BatchMeta activeMeta;
+static uint32_t    activeCount = 0;
 
-static uint32_t belegtCache = 0, gesamtCache = 0;   // LittleFS.info() durchläuft das ganze Dateisystem
+static uint32_t usedCache = 0, totalCache = 0;   // LittleFS.info() durchläuft das ganze Dateisystem
 
-static uint32_t zeitBasis = 0;      // Unix-Zeit bei millis() == 0 (0 = unbekannt)
-static int32_t  zeitZone = 0;       // Minuten östlich von UTC
+static uint32_t timeBase = 0;      // Unix-Zeit bei millis() == 0 (0 = unbekannt)
+static int32_t  timeZone = 0;       // Minuten östlich von UTC
 
 // ===========================================================================
 // Hilfsfunktionen
 // ===========================================================================
-bool dateisystemOk() { return fsOk; }
+bool filesystemOk() { return fsOk; }
 
-void sitzungPfad(char *puf, size_t n, uint16_t id, const char *datei) {
-  snprintf(puf, n, "/s/%04u/%s", id, datei);
+void batchPath(char *buf, size_t n, uint16_t id, const char *file) {
+  snprintf(buf, n, "/s/%04u/%s", id, file);
 }
 
-void pressePfad(char *puf, size_t n, uint16_t id, uint32_t nr) {
-  snprintf(puf, n, "/s/%04u/p%04lu.bin", id, (unsigned long)nr);
+void pressPath(char *buf, size_t n, uint16_t id, uint32_t nr) {
+  snprintf(buf, n, "/s/%04u/p%04lu.bin", id, (unsigned long)nr);
 }
 
 // Flash schreiben hält Kern 1 an: nur im Stillstand
-static bool schreibenErlaubt() {
-  if (!fsOk) { meld.println(F("# FEHLER: Dateisystem nicht verfuegbar (Flash-Aufteilung 'FS: 2MB' gewaehlt?).")); return false; }
-  if (antrieb::beschaeftigt()) { meld.println(F("# Antrieb faehrt - Speichern erst im Stillstand.")); return false; }
+static bool writeAllowed() {
+  if (!fsOk) { msg.println(F("# FEHLER: Dateisystem nicht verfuegbar (Flash-Aufteilung 'FS: 2MB' gewaehlt?).")); return false; }
+  if (drive::busy()) { msg.println(F("# Antrieb faehrt - Speichern erst im Stillstand.")); return false; }
   return true;
 }
 
-static void belegungAktualisieren() {
-  belegtCache = gesamtCache = 0;
+static void updateUsage() {
+  usedCache = totalCache = 0;
   if (!fsOk) return;
   FSInfo i;
-  if (LittleFS.info(i)) { belegtCache = (uint32_t)i.usedBytes; gesamtCache = (uint32_t)i.totalBytes; }
+  if (LittleFS.info(i)) { usedCache = (uint32_t)i.usedBytes; totalCache = (uint32_t)i.totalBytes; }
 }
 
 // nach jedem Schreibzugriff: Kern 1 war angehalten; Belegung neu bestimmen
-static void nachSchreiben() {
-  watchdogWarten();
-  belegungAktualisieren();
-  watchdogWarten();
-  messTimeoutNeustart();
+static void afterWrite() {
+  watchdogHold();
+  updateUsage();
+  watchdogHold();
+  sampleTimeoutRestart();
 }
 
-static void textKopieren(char *ziel, size_t n, const char *quelle) {
+static void copyText(char *target, size_t n, const char *source) {
   size_t j = 0;
-  for (size_t i = 0; quelle && quelle[i] && j + 1 < n; i++) {
-    const char c = quelle[i];
-    if ((uint8_t)c >= 0x20 && c != '"' && c != '\\' && c != ';') ziel[j++] = c;   // CSV/JSON-sicher
+  for (size_t i = 0; source && source[i] && j + 1 < n; i++) {
+    const char c = source[i];
+    if ((uint8_t)c >= 0x20 && c != '"' && c != '\\' && c != ';') target[j++] = c;   // CSV/JSON-sicher
   }
-  ziel[j] = '\0';
+  target[j] = '\0';
 }
 
-static uint32_t anzahlPressungen(uint16_t id) {
+static uint32_t pressCount(uint16_t id) {
   char p[32];
-  sitzungPfad(p, sizeof(p), id, "index.bin");
+  batchPath(p, sizeof(p), id, "index.bin");
   File f = LittleFS.open(p, "r");
   if (!f) return 0;
-  const uint32_t n = f.size() / sizeof(PressKopf);
+  const uint32_t n = f.size() / sizeof(PressHeader);
   f.close();
   return n;
 }
 
-bool sitzungMetaLesen(uint16_t id, SitzungMeta &m, uint32_t &anzahl) {
+bool batchReadMeta(uint16_t id, BatchMeta &m, uint32_t &count) {
   if (!fsOk || id == 0) return false;
   char p[32];
-  sitzungPfad(p, sizeof(p), id, "meta.bin");
+  batchPath(p, sizeof(p), id, "meta.bin");
   File f = LittleFS.open(p, "r");
   if (!f) return false;
   const bool ok = f.read((uint8_t *)&m, sizeof(m)) == sizeof(m) && m.magic == META_MAGIC && m.id == id;
   f.close();
   m.name[sizeof(m.name) - 1] = '\0';
-  m.notiz[sizeof(m.notiz) - 1] = '\0';
-  anzahl = ok ? anzahlPressungen(id) : 0;
+  m.comment[sizeof(m.comment) - 1] = '\0';
+  count = ok ? pressCount(id) : 0;
   return ok;
 }
 
-uint32_t sitzungAnzahlGueltig(uint16_t id) {
+uint32_t batchValidCount(uint16_t id) {
   if (!fsOk || id == 0) return 0;
   char p[32];
-  sitzungPfad(p, sizeof(p), id, "index.bin");
+  batchPath(p, sizeof(p), id, "index.bin");
   File f = LittleFS.open(p, "r");
   if (!f) return 0;
-  const uint32_t n = f.size() / sizeof(PressKopf);
+  const uint32_t n = f.size() / sizeof(PressHeader);
   uint32_t g = 0;
   for (uint32_t i = 0; i < n; i++) {                   // nur das Statusbyte jedes Eintrags lesen
     uint8_t s;
-    if (!f.seek(i * sizeof(PressKopf) + offsetof(PressKopf, status)) || f.read(&s, 1) != 1) break;
-    if (s != PRESS_GELOESCHT) g++;
+    if (!f.seek(i * sizeof(PressHeader) + offsetof(PressHeader, status)) || f.read(&s, 1) != 1) break;
+    if (s != PRESS_DELETED) g++;
   }
   f.close();
   return g;
 }
 
-static bool metaSchreiben(const SitzungMeta &m) {
+static bool writeMeta(const BatchMeta &m) {
   char p[32];
-  sitzungPfad(p, sizeof(p), m.id, "meta.bin");
+  batchPath(p, sizeof(p), m.id, "meta.bin");
   File f = LittleFS.open(p, "w");
   if (!f) return false;
   const bool ok = f.write((const uint8_t *)&m, sizeof(m)) == sizeof(m);
@@ -117,13 +117,13 @@ static bool metaSchreiben(const SitzungMeta &m) {
   return ok;
 }
 
-static void aktivSpeichern() {
+static void saveActive() {
   File f = LittleFS.open("/aktiv", "w");
-  if (f) { f.printf("%u", aktivId); f.close(); }
+  if (f) { f.printf("%u", activeId); f.close(); }
 }
 
 // nächste freie Nummer: eins über der höchsten vorhandenen
-static uint16_t naechsteNummer() {
+static uint16_t nextNumber() {
   uint16_t id = 0;
   Dir d = LittleFS.openDir("/s");
   while (d.next()) {
@@ -134,7 +134,7 @@ static uint16_t naechsteNummer() {
 }
 
 // Ordner /s/<id> mit allen Dateien entfernen
-static void ordnerEntfernen(uint16_t id) {
+static void removeFolder(uint16_t id) {
   char p[40];
   snprintf(p, sizeof(p), "/s/%04u", id);
   // jeweils den ersten Eintrag löschen und neu öffnen (Löschen während des Durchlaufs kann Einträge überspringen)
@@ -144,134 +144,134 @@ static void ordnerEntfernen(uint16_t id) {
     char f[64];
     snprintf(f, sizeof(f), "%s/%s", p, d.fileName().c_str());
     if (!LittleFS.remove(f)) break;
-    if ((n & 15) == 15) nachSchreiben();         // viele Dateien: Watchdog zwischendurch bedienen
+    if ((n & 15) == 15) afterWrite();         // viele Dateien: Watchdog zwischendurch bedienen
   }
   LittleFS.rmdir(p);
 }
 
-static constexpr const char *IMPORT_MARKE = "import.lauf";   // liegt im Ordner, solange ein Import läuft
+static constexpr const char *IMPORT_MARKER = "import.lauf";   // liegt im Ordner, solange ein Import läuft
 
 // Ordner mit Importmarke stammen von einem unterbrochenen Import (meta.bin fehlt dort noch)
-static void importResteEntfernen() {
-  uint16_t reste[8];
+static void removeImportLeftovers() {
+  uint16_t leftovers[8];
   uint8_t n = 0;
   Dir d = LittleFS.openDir("/s");
   while (d.next() && n < 8) {
     const long id = d.fileName().toInt();
     if (id <= 0 || id >= 10000) continue;
     char p[40];
-    sitzungPfad(p, sizeof(p), (uint16_t)id, IMPORT_MARKE);
-    if (LittleFS.exists(p)) reste[n++] = (uint16_t)id;
+    batchPath(p, sizeof(p), (uint16_t)id, IMPORT_MARKER);
+    if (LittleFS.exists(p)) leftovers[n++] = (uint16_t)id;
   }
   for (uint8_t i = 0; i < n; i++) {
-    ordnerEntfernen(reste[i]);
-    meld.printf("# Unterbrochenen Import (Sitzung %u) entfernt.\n", reste[i]);
+    removeFolder(leftovers[i]);
+    msg.printf("# Unterbrochenen Import (Sitzung %u) entfernt.\n", leftovers[i]);
   }
 }
 
 // ===========================================================================
 // Start, Uhr
 // ===========================================================================
-bool sitzungenStarten() {
+bool batchesStart() {
   fsOk = LittleFS.begin();         // formatiert beim ersten Start selbst
-  nachSchreiben();
+  afterWrite();
   if (!fsOk) {
-    meld.println(F("# FEHLER: Dateisystem (LittleFS) nicht verfuegbar - Flash-Aufteilung '4MB (Sketch: 2MB, FS: 2MB)' waehlen."));
+    msg.println(F("# FEHLER: Dateisystem (LittleFS) nicht verfuegbar - Flash-Aufteilung '4MB (Sketch: 2MB, FS: 2MB)' waehlen."));
     return false;
   }
   if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
-  importResteEntfernen();          // unterbrochener Import (Stromausfall): halben Ordner entfernen
-  nachSchreiben();                 // auch: Belegung bestimmen
+  removeImportLeftovers();          // unterbrochener Import (Stromausfall): halben Ordner entfernen
+  afterWrite();                 // auch: Belegung bestimmen
 
   File f = LittleFS.open("/aktiv", "r");
   if (f) {
     const uint16_t id = (uint16_t)f.readString().toInt();
     f.close();
     uint32_t n = 0;
-    if (id && sitzungMetaLesen(id, aktivMeta, n)) { aktivId = id; aktivAnzahl = n; }
+    if (id && batchReadMeta(id, activeMeta, n)) { activeId = id; activeCount = n; }
   }
-  uint32_t belegt = 0, gesamt = 0;
-  speicherBelegung(belegt, gesamt);
-  if (aktivId) {
-    meld.printf("# Sitzung %u '%s' aktiv (%lu Pressungen). Speicher: %lu von %lu KB belegt.\n", aktivId, aktivMeta.name,
-                (unsigned long)aktivAnzahl, (unsigned long)(belegt / 1024), (unsigned long)(gesamt / 1024));
+  uint32_t used = 0, total = 0;
+  storageUsage(used, total);
+  if (activeId) {
+    msg.printf("# Sitzung %u '%s' aktiv (%lu Pressungen). Speicher: %lu von %lu KB belegt.\n", activeId, activeMeta.name,
+                (unsigned long)activeCount, (unsigned long)(used / 1024), (unsigned long)(total / 1024));
   } else {
-    meld.printf("# Keine aktive Sitzung. Speicher: %lu von %lu KB belegt.\n",
-                (unsigned long)(belegt / 1024), (unsigned long)(gesamt / 1024));
+    msg.printf("# Keine aktive Sitzung. Speicher: %lu von %lu KB belegt.\n",
+                (unsigned long)(used / 1024), (unsigned long)(total / 1024));
   }
   return true;
 }
 
-void zeitSetzen(uint32_t unix, int32_t tzMinuten) {
+void timeSet(uint32_t unix, int32_t tzMinutes) {
   if (unix < 1600000000UL) return;                       // offensichtlich ungültig
-  zeitBasis = unix - millis() / 1000;
-  if (tzMinuten >= -14 * 60 && tzMinuten <= 14 * 60) zeitZone = tzMinuten;
+  timeBase = unix - millis() / 1000;
+  if (tzMinutes >= -14 * 60 && tzMinutes <= 14 * 60) timeZone = tzMinutes;
 }
 
-uint32_t zeitJetzt() {
-  return zeitBasis ? zeitBasis + millis() / 1000 : 0;
+uint32_t timeNow() {
+  return timeBase ? timeBase + millis() / 1000 : 0;
 }
 
-int32_t zeitZoneMinuten() { return zeitZone; }
+int32_t timeZoneMinutes() { return timeZone; }
 
-void zeitText(uint32_t unix, char *puf, size_t n) {
-  if (!unix) { snprintf(puf, n, "-"); return; }
-  const time_t t = (time_t)unix + (time_t)zeitZone * 60;
+void timeText(uint32_t unix, char *buf, size_t n) {
+  if (!unix) { snprintf(buf, n, "-"); return; }
+  const time_t t = (time_t)unix + (time_t)timeZone * 60;
   struct tm z;
   gmtime_r(&t, &z);
-  snprintf(puf, n, "%04d-%02d-%02d %02d:%02d", z.tm_year + 1900, z.tm_mon + 1, z.tm_mday, z.tm_hour, z.tm_min);
+  snprintf(buf, n, "%04d-%02d-%02d %02d:%02d", z.tm_year + 1900, z.tm_mon + 1, z.tm_mday, z.tm_hour, z.tm_min);
 }
 
 // ===========================================================================
 // Speicher
 // ===========================================================================
-void speicherBelegung(uint32_t &belegt, uint32_t &gesamt) {
-  belegt = belegtCache;
-  gesamt = gesamtCache;
+void storageUsage(uint32_t &used, uint32_t &total) {
+  used = usedCache;
+  total = totalCache;
 }
 
-bool speicherReichtFuerPresse() {
+bool storageEnoughForPress() {
   uint32_t b, g;
-  speicherBelegung(b, g);
+  storageUsage(b, g);
   return fsOk && g > b && g - b >= RESERVE_BYTES;
 }
 
 // ===========================================================================
 // Aktive Sitzung
 // ===========================================================================
-uint16_t           sitzungAktiv()       { return aktivId; }
-const SitzungMeta &sitzungAktivMeta()   { return aktivMeta; }
-uint32_t           sitzungAktivAnzahl() { return aktivAnzahl; }
+uint16_t           batchActive()       { return activeId; }
+const BatchMeta &batchActiveMeta()   { return activeMeta; }
+uint32_t           batchActiveCount() { return activeCount; }
 
-bool sitzungPresseSpeichern(PressKopf &k, const PressPunkt *punkte, uint16_t n) {
-  if (!aktivId) { meld.println(F("# FEHLER: keine aktive Sitzung - Pressung nicht gespeichert.")); return false; }
-  if (!schreibenErlaubt()) return false;
-  if (n > PRESSE_PUNKTE_MAX) n = PRESSE_PUNKTE_MAX;
+bool batchSavePress(PressHeader &k, const PressPoint *points, uint16_t n) {
+  if (!activeId) { msg.println(F("# FEHLER: keine aktive Sitzung - Pressung nicht gespeichert.")); return false; }
+  if (!writeAllowed()) return false;
+  if (n > PRESS_POINTS_MAX) n = PRESS_POINTS_MAX;
   k.magic   = PRESS_MAGIC;
   k.version = PRESS_VERSION;
-  k.punkte  = n;
-  k.nr      = aktivAnzahl + 1;
+  k.points  = n;
+  k.nr      = activeCount + 1;
 
   char p[40];
-  pressePfad(p, sizeof(p), aktivId, k.nr);
+  pressPath(p, sizeof(p), activeId, k.nr);
   File f = LittleFS.open(p, "w");
   bool ok = f && f.write((const uint8_t *)&k, sizeof(k)) == sizeof(k) &&
-            f.write((const uint8_t *)punkte, n * sizeof(PressPunkt)) == n * sizeof(PressPunkt);
+            f.write((const uint8_t *)points, n * sizeof(PressPoint)) == n * sizeof(PressPoint);
   if (f) f.close();
   if (ok) {
-    sitzungPfad(p, sizeof(p), aktivId, "index.bin");
+    batchPath(p, sizeof(p), activeId, "index.bin");
     File ix = LittleFS.open(p, "a");
     ok = ix && ix.write((const uint8_t *)&k, sizeof(k)) == sizeof(k);
     if (ix) ix.close();
   }
-  nachSchreiben();
+  afterWrite();
   if (!ok) {
-    meld.println(F("# FEHLER: Pressung konnte nicht gespeichert werden (Speicher voll?)."));
+    msg.println(F("# FEHLER: Pressung konnte nicht gespeichert werden (Speicher voll?)."));
     return false;
   }
-  aktivAnzahl = k.nr;
-  if (!speicherReichtFuerPresse()) {
-    meld.println(F("# WARNUNG: Speicher fast voll - Sitzungen exportieren und alte loeschen."));
+  activeCount = k.nr;
+  if (!storageEnoughForPress()) {
+    msg.println(F("# WARNUNG: Speicher fast voll - Sitzungen exportieren und alte loeschen."));
   }
   return true;
 }
@@ -279,227 +279,227 @@ bool sitzungPresseSpeichern(PressKopf &k, const PressPunkt *punkte, uint16_t n) 
 // ===========================================================================
 // Verwaltung
 // ===========================================================================
-uint16_t sitzungNeu(const char *name, const char *notiz) {
-  if (!schreibenErlaubt()) return 0;
-  if (!speicherReichtFuerPresse()) { meld.println(F("# Speicher voll - erst alte Sitzungen loeschen.")); return 0; }
-  const uint16_t id = naechsteNummer();
+uint16_t batchNew(const char *name, const char *comment) {
+  if (!writeAllowed()) return 0;
+  if (!storageEnoughForPress()) { msg.println(F("# Speicher voll - erst alte Sitzungen loeschen.")); return 0; }
+  const uint16_t id = nextNumber();
 
-  SitzungMeta m;
+  BatchMeta m;
   memset(&m, 0, sizeof(m));
   m.magic    = META_MAGIC;
   m.version  = META_VERSION;
   m.id       = id;
-  m.erstellt = zeitJetzt();
-  textKopieren(m.name, sizeof(m.name), (name && *name) ? name : "Sitzung");
-  textKopieren(m.notiz, sizeof(m.notiz), notiz);
+  m.created = timeNow();
+  copyText(m.name, sizeof(m.name), (name && *name) ? name : "Sitzung");
+  copyText(m.comment, sizeof(m.comment), comment);
 
   char p[32];
   snprintf(p, sizeof(p), "/s/%04u", id);
   // Elternordner fehlt (z. B. Dateisystem neu formatiert) oder Ordner existiert schon: kein Fehler
   if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
-  const bool ordnerOk = LittleFS.mkdir(p) || LittleFS.exists(p);
-  const bool ok = ordnerOk && metaSchreiben(m);
+  const bool folderOk = LittleFS.mkdir(p) || LittleFS.exists(p);
+  const bool ok = folderOk && writeMeta(m);
   if (ok) {
-    aktivId = id; aktivMeta = m; aktivAnzahl = 0;
-    aktivSpeichern();
+    activeId = id; activeMeta = m; activeCount = 0;
+    saveActive();
   }
-  nachSchreiben();
+  afterWrite();
   if (!ok) {
     uint32_t b, g;
-    speicherBelegung(b, g);
-    meld.printf("# FEHLER: Sitzung %u konnte nicht angelegt werden (%s). Speicher %lu/%lu KB, freier Heap %lu Byte.\n",
-                id, ordnerOk ? "meta.bin nicht schreibbar" : "Ordner nicht anlegbar", (unsigned long)(b / 1024),
+    storageUsage(b, g);
+    msg.printf("# FEHLER: Sitzung %u konnte nicht angelegt werden (%s). Speicher %lu/%lu KB, freier Heap %lu Byte.\n",
+                id, folderOk ? "meta.bin nicht schreibbar" : "Ordner nicht anlegbar", (unsigned long)(b / 1024),
                 (unsigned long)(g / 1024), (unsigned long)rp2040.getFreeHeap());
     return 0;
   }
-  meld.printf("# Sitzung %u '%s' angelegt und aktiv.\n", id, m.name);
+  msg.printf("# Sitzung %u '%s' angelegt und aktiv.\n", id, m.name);
   return id;
 }
 
-bool sitzungWaehlen(uint16_t id) {
-  if (!schreibenErlaubt()) return false;
-  SitzungMeta m;
+bool batchSelect(uint16_t id) {
+  if (!writeAllowed()) return false;
+  BatchMeta m;
   uint32_t n;
-  if (!sitzungMetaLesen(id, m, n)) { meld.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
-  aktivId = id; aktivMeta = m; aktivAnzahl = n;
-  aktivSpeichern();
-  nachSchreiben();
-  meld.printf("# Sitzung %u '%s' aktiv (%lu Pressungen).\n", id, m.name, (unsigned long)sitzungAnzahlGueltig(id));
+  if (!batchReadMeta(id, m, n)) { msg.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
+  activeId = id; activeMeta = m; activeCount = n;
+  saveActive();
+  afterWrite();
+  msg.printf("# Sitzung %u '%s' aktiv (%lu Pressungen).\n", id, m.name, (unsigned long)batchValidCount(id));
   return true;
 }
 
-void sitzungSchliessen() {
-  if (!aktivId || !schreibenErlaubt()) return;
-  aktivId = 0;
-  aktivAnzahl = 0;
+void batchClose() {
+  if (!activeId || !writeAllowed()) return;
+  activeId = 0;
+  activeCount = 0;
   LittleFS.remove("/aktiv");
-  nachSchreiben();
-  meld.println(F("# Sitzung geschlossen."));
+  afterWrite();
+  msg.println(F("# Sitzung geschlossen."));
 }
 
-bool sitzungAendern(uint16_t id, const char *name, const char *notiz) {
-  if (!schreibenErlaubt()) return false;
-  SitzungMeta m;
+bool batchEdit(uint16_t id, const char *name, const char *comment) {
+  if (!writeAllowed()) return false;
+  BatchMeta m;
   uint32_t n;
-  if (!sitzungMetaLesen(id, m, n)) { meld.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
-  if (name && *name) textKopieren(m.name, sizeof(m.name), name);
-  if (notiz) textKopieren(m.notiz, sizeof(m.notiz), notiz);
-  const bool ok = metaSchreiben(m);
-  nachSchreiben();
-  if (ok && id == aktivId) aktivMeta = m;
-  meld.println(ok ? F("# Sitzung geaendert.") : F("# FEHLER: Sitzung konnte nicht geaendert werden."));
+  if (!batchReadMeta(id, m, n)) { msg.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
+  if (name && *name) copyText(m.name, sizeof(m.name), name);
+  if (comment) copyText(m.comment, sizeof(m.comment), comment);
+  const bool ok = writeMeta(m);
+  afterWrite();
+  if (ok && id == activeId) activeMeta = m;
+  msg.println(ok ? F("# Sitzung geaendert.") : F("# FEHLER: Sitzung konnte nicht geaendert werden."));
   return ok;
 }
 
-bool sitzungLoeschen(uint16_t id) {
-  if (!schreibenErlaubt()) return false;
+bool batchDelete(uint16_t id) {
+  if (!writeAllowed()) return false;
   char p[40];
   snprintf(p, sizeof(p), "/s/%04u", id);
-  if (!LittleFS.exists(p)) { meld.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
-  ordnerEntfernen(id);
-  if (id == aktivId) { aktivId = 0; aktivAnzahl = 0; LittleFS.remove("/aktiv"); }
-  nachSchreiben();
-  meld.printf("# Sitzung %u geloescht.\n", id);
+  if (!LittleFS.exists(p)) { msg.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
+  removeFolder(id);
+  if (id == activeId) { activeId = 0; activeCount = 0; LittleFS.remove("/aktiv"); }
+  afterWrite();
+  msg.printf("# Sitzung %u geloescht.\n", id);
   return true;
 }
 
-bool sitzungPresseLoeschen(uint16_t id, uint32_t nr) {
-  if (!schreibenErlaubt()) return false;
+bool batchDeletePress(uint16_t id, uint32_t nr) {
+  if (!writeAllowed()) return false;
   char p[40];
-  sitzungPfad(p, sizeof(p), id, "index.bin");
+  batchPath(p, sizeof(p), id, "index.bin");
   File ix = LittleFS.open(p, "r+");
-  if (!ix) { meld.printf("# Sitzung %u gibt es nicht oder sie hat keine Pressungen.\n", id); return false; }
-  const uint32_t n = ix.size() / sizeof(PressKopf);
-  PressKopf k;
-  int32_t stelle = -1;
-  auto lesen = [&](uint32_t i) {
-    return ix.seek(i * sizeof(PressKopf)) && ix.read((uint8_t *)&k, sizeof(k)) == sizeof(k) &&
+  if (!ix) { msg.printf("# Sitzung %u gibt es nicht oder sie hat keine Pressungen.\n", id); return false; }
+  const uint32_t n = ix.size() / sizeof(PressHeader);
+  PressHeader k;
+  int32_t slot = -1;
+  auto readEntry = [&](uint32_t i) {
+    return ix.seek(i * sizeof(PressHeader)) && ix.read((uint8_t *)&k, sizeof(k)) == sizeof(k) &&
            k.magic == PRESS_MAGIC && k.nr == nr;
   };
-  if (nr >= 1 && nr <= n && lesen(nr - 1)) stelle = (int32_t)(nr - 1);   // Normalfall: Eintrag nr-1
-  for (uint32_t i = 0; stelle < 0 && i < n; i++) if (lesen(i)) stelle = (int32_t)i;
-  if (stelle < 0 || k.status == PRESS_GELOESCHT) {
+  if (nr >= 1 && nr <= n && readEntry(nr - 1)) slot = (int32_t)(nr - 1);   // Normalfall: Eintrag nr-1
+  for (uint32_t i = 0; slot < 0 && i < n; i++) if (readEntry(i)) slot = (int32_t)i;
+  if (slot < 0 || k.status == PRESS_DELETED) {
     ix.close();
-    meld.printf("# Pressung %lu gibt es in Sitzung %u nicht (mehr).\n", (unsigned long)nr, id);
+    msg.printf("# Pressung %lu gibt es in Sitzung %u nicht (mehr).\n", (unsigned long)nr, id);
     return false;
   }
-  k.status = PRESS_GELOESCHT;                           // Grabstein: Nummer bleibt belegt
-  k.punkte = 0;
-  const bool ok = ix.seek((uint32_t)stelle * sizeof(PressKopf)) && ix.write((const uint8_t *)&k, sizeof(k)) == sizeof(k);
+  k.status = PRESS_DELETED;                           // Grabstein: Nummer bleibt belegt
+  k.points = 0;
+  const bool ok = ix.seek((uint32_t)slot * sizeof(PressHeader)) && ix.write((const uint8_t *)&k, sizeof(k)) == sizeof(k);
   ix.close();
   if (ok) {
-    pressePfad(p, sizeof(p), id, nr);
+    pressPath(p, sizeof(p), id, nr);
     LittleFS.remove(p);                                 // Kurve entfernen, gibt den Flash-Block frei
   }
-  nachSchreiben();
-  if (ok) meld.printf("# Pressung %lu in Sitzung %u geloescht.\n", (unsigned long)nr, id);
-  else    meld.printf("# FEHLER: Pressung %lu konnte nicht geloescht werden.\n", (unsigned long)nr);
+  afterWrite();
+  if (ok) msg.printf("# Pressung %lu in Sitzung %u geloescht.\n", (unsigned long)nr, id);
+  else    msg.printf("# FEHLER: Pressung %lu konnte nicht geloescht werden.\n", (unsigned long)nr);
   return ok;
 }
 
 // JSON-Objekt atomar ersetzen: neu schreiben, Größe zurücklesen, auf ziel umbenennen. Geprüft wird nur der
 // Rahmen { ... } und die Größe; was = Name für Meldungen.
-static bool jsonDateiSchreiben(const char *neu, const char *ziel, const char *daten, size_t n, size_t max,
-                               const char *was) {
+static bool writeJsonFile(const char *newVal, const char *target, const char *data, size_t n, size_t max,
+                               const char *what) {
   size_t a = 0, e = n;
-  while (a < e && (daten[a] == ' ' || daten[a] == '\n' || daten[a] == '\r' || daten[a] == '\t')) a++;
-  while (e > a && (daten[e - 1] == ' ' || daten[e - 1] == '\n' || daten[e - 1] == '\r' || daten[e - 1] == '\t')) e--;
-  if (n > max || e - a < 2 || daten[a] != '{' || daten[e - 1] != '}') {
-    meld.printf("# FEHLER: %s ungueltig oder zu gross.\n", was);
+  while (a < e && (data[a] == ' ' || data[a] == '\n' || data[a] == '\r' || data[a] == '\t')) a++;
+  while (e > a && (data[e - 1] == ' ' || data[e - 1] == '\n' || data[e - 1] == '\r' || data[e - 1] == '\t')) e--;
+  if (n > max || e - a < 2 || data[a] != '{' || data[e - 1] != '}') {
+    msg.printf("# FEHLER: %s ungueltig oder zu gross.\n", what);
     return false;
   }
-  if (gesamtCache && belegtCache + n + RESERVE_BYTES > gesamtCache) {
-    meld.printf("# FEHLER: Speicher voll - %s nicht gespeichert.\n", was);
+  if (totalCache && usedCache + n + RESERVE_BYTES > totalCache) {
+    msg.printf("# FEHLER: Speicher voll - %s nicht gespeichert.\n", what);
     return false;
   }
-  File f = LittleFS.open(neu, "w");
-  bool ok = f && f.write((const uint8_t *)daten + a, e - a) == e - a;
+  File f = LittleFS.open(newVal, "w");
+  bool ok = f && f.write((const uint8_t *)data + a, e - a) == e - a;
   if (f) f.close();
   if (ok) {                                               // zurücklesen: Größe stimmt?
-    File r = LittleFS.open(neu, "r");
+    File r = LittleFS.open(newVal, "r");
     ok = r && r.size() == e - a;
     if (r) r.close();
   }
-  ok = ok && LittleFS.rename(neu, ziel);                  // ersetzt die alte Datei in einem Schritt
-  if (!ok) LittleFS.remove(neu);
-  nachSchreiben();
-  if (!ok) meld.printf("# FEHLER: %s konnten nicht gespeichert werden.\n", was);
+  ok = ok && LittleFS.rename(newVal, target);                  // ersetzt die alte Datei in einem Schritt
+  if (!ok) LittleFS.remove(newVal);
+  afterWrite();
+  if (!ok) msg.printf("# FEHLER: %s konnten nicht gespeichert werden.\n", what);
   return ok;
 }
 
-bool sitzungZusatzSchreiben(uint16_t id, const char *daten, size_t n) {
-  if (!schreibenErlaubt()) return false;
-  SitzungMeta m;
-  uint32_t anzahl;
-  if (!sitzungMetaLesen(id, m, anzahl)) { meld.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
-  char neu[40], ziel[40];
-  sitzungPfad(neu, sizeof(neu), id, "zusatz.neu");
-  sitzungPfad(ziel, sizeof(ziel), id, "zusatz.json");
-  return jsonDateiSchreiben(neu, ziel, daten, n, SITZUNG_ZUSATZ_MAX, "Zusatzdaten");
+bool batchWriteExtra(uint16_t id, const char *data, size_t n) {
+  if (!writeAllowed()) return false;
+  BatchMeta m;
+  uint32_t count;
+  if (!batchReadMeta(id, m, count)) { msg.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
+  char newVal[40], target[40];
+  batchPath(newVal, sizeof(newVal), id, "zusatz.neu");
+  batchPath(target, sizeof(target), id, "zusatz.json");
+  return writeJsonFile(newVal, target, data, n, BATCH_EXTRA_MAX, "Zusatzdaten");
 }
 
-bool steifigkeitSchreiben(const char *daten, size_t n) {
-  if (!schreibenErlaubt()) return false;
-  if (!jsonDateiSchreiben("/steif.neu", STEIF_DATEI, daten, n, STEIF_MAX, "Steifigkeitsdaten")) return false;
-  meld.println(F("# Ergebnis der Steifigkeitspruefung gespeichert (/steif.json)."));
+bool writeStiffness(const char *data, size_t n) {
+  if (!writeAllowed()) return false;
+  if (!writeJsonFile("/steif.neu", STIFF_FILE, data, n, STIFF_MAX, "Steifigkeitsdaten")) return false;
+  msg.println(F("# Ergebnis der Steifigkeitspruefung gespeichert (/steif.json)."));
   return true;
 }
 
-void sitzungenAuflisten(void (*cb)(const SitzungMeta &m, uint32_t anzahl, void *ctx), void *ctx) {
+void listBatches(void (*cb)(const BatchMeta &m, uint32_t count, void *ctx), void *ctx) {
   if (!fsOk) return;
   // Nummern einsammeln und sortieren (Verzeichnisreihenfolge ist nicht garantiert)
   static uint16_t ids[256];
-  uint16_t anzahl = 0;
+  uint16_t count = 0;
   Dir d = LittleFS.openDir("/s");
-  while (d.next() && anzahl < 256) {
+  while (d.next() && count < 256) {
     const long n = d.fileName().toInt();
-    if (n > 0 && n < 10000) ids[anzahl++] = (uint16_t)n;
+    if (n > 0 && n < 10000) ids[count++] = (uint16_t)n;
   }
-  for (uint16_t i = 1; i < anzahl; i++) {
+  for (uint16_t i = 1; i < count; i++) {
     const uint16_t v = ids[i];
     uint16_t j = i;
     while (j > 0 && ids[j - 1] > v) { ids[j] = ids[j - 1]; j--; }
     ids[j] = v;
   }
-  for (uint16_t i = 0; i < anzahl; i++) {
-    SitzungMeta m;
+  for (uint16_t i = 0; i < count; i++) {
+    BatchMeta m;
     uint32_t n;
-    if (sitzungMetaLesen(ids[i], m, n)) cb(m, sitzungAnzahlGueltig(ids[i]), ctx);
+    if (batchReadMeta(ids[i], m, n)) cb(m, batchValidCount(ids[i]), ctx);
   }
 }
 
-static void infoZeile(const SitzungMeta &m, uint32_t anzahl, void *) {
+static void infoLine(const BatchMeta &m, uint32_t count, void *) {
   char t[20];
-  zeitText(m.erstellt, t, sizeof(t));
-  meld.printf("# %c %4u  %-24s %5lu Pressungen  %s\n", m.id == aktivId ? '*' : ' ', m.id, m.name,
-              (unsigned long)anzahl, t);
+  timeText(m.created, t, sizeof(t));
+  msg.printf("# %c %4u  %-24s %5lu Pressungen  %s\n", m.id == activeId ? '*' : ' ', m.id, m.name,
+              (unsigned long)count, t);
 }
 
-void sitzungenInfo() {
+void batchesInfo() {
   uint32_t b, g;
-  speicherBelegung(b, g);
-  meld.printf("# ---------------- Sitzungen (Speicher %lu von %lu KB belegt) ----------------\n",
+  storageUsage(b, g);
+  msg.printf("# ---------------- Sitzungen (Speicher %lu von %lu KB belegt) ----------------\n",
               (unsigned long)(b / 1024), (unsigned long)(g / 1024));
-  sitzungenAuflisten(infoZeile, nullptr);
-  if (!aktivId) meld.println(F("# Keine aktive Sitzung ('sit neu <Name>' oder 'sit wahl <Nr>')."));
+  listBatches(infoLine, nullptr);
+  if (!activeId) msg.println(F("# Keine aktive Sitzung ('sit neu <Name>' oder 'sit wahl <Nr>')."));
 }
 
 // ===========================================================================
 // Los-Archiv (.wza, archiv.h): Export und Import
 // ===========================================================================
-uint16_t sitzungArchivDateien(uint16_t id, void (*cb)(const char *name, uint32_t groesse, void *ctx), void *ctx) {
-  SitzungMeta m;
-  uint32_t anzahl;
-  if (!sitzungMetaLesen(id, m, anzahl)) return 0;
+uint16_t batchArchiveFiles(uint16_t id, void (*cb)(const char *name, uint32_t size, void *ctx), void *ctx) {
+  BatchMeta m;
+  uint32_t count;
+  if (!batchReadMeta(id, m, count)) return 0;
   uint16_t n = 1;
-  cb("meta.bin", sizeof(SitzungMeta), ctx);                // zuerst
+  cb("meta.bin", sizeof(BatchMeta), ctx);                // zuerst
   char p[40];
   snprintf(p, sizeof(p), "/s/%04u", id);
   Dir d = LittleFS.openDir(p);
   while (d.next()) {
     const String name = d.fileName();
-    if (d.isDirectory() || name == "meta.bin" || name == "zusatz.neu" || name == IMPORT_MARKE ||
-        !archivNameOk(name.c_str()))
+    if (d.isDirectory() || name == "meta.bin" || name == "zusatz.neu" || name == IMPORT_MARKER ||
+        !archiveNameOk(name.c_str()))
       continue;
     cb(name.c_str(), (uint32_t)d.fileSize(), ctx);
     n++;
@@ -509,156 +509,156 @@ uint16_t sitzungArchivDateien(uint16_t id, void (*cb)(const char *name, uint32_t
 
 // Empfänger des Imports: schreibt in einen neuen Ordner (mit Importmarke), meta.bin mit der
 // neuen Nummer erst ganz am Ende - bis dahin taucht das Los nirgends auf.
-class ImportZiel : public ArchivZiel {
+class ImportSink : public ArchiveSink {
  public:
   uint16_t    id = 0;
-  bool        metaDa = false;
-  SitzungMeta meta;
+  bool        metaPresent = false;
+  BatchMeta meta;
 
-  void zuruecksetzen() {
-    id = 0; metaDa = false; art = NICHTS;
+  void resetAll() {
+    id = 0; metaPresent = false; kind = NOTHING;
     if (f) f.close();
   }
 
-  bool kopf(uint16_t altId, uint16_t dateien, uint32_t summe) override {
-    const uint64_t bedarf = (uint64_t)summe + (uint64_t)dateien * 4096u + RESERVE_BYTES;   // je Datei bis ein Block mehr
-    const uint32_t frei = gesamtCache > belegtCache ? gesamtCache - belegtCache : 0;
-    if (bedarf > frei) {
-      meld.printf("# FEHLER: Speicher reicht nicht - das Archiv braucht ca. %lu KB, frei sind %lu KB.\n",
-                  (unsigned long)(bedarf / 1024), (unsigned long)(frei / 1024));
+  bool header(uint16_t oldId, uint16_t files, uint32_t sum) override {
+    const uint64_t needed = (uint64_t)sum + (uint64_t)files * 4096u + RESERVE_BYTES;   // je Datei bis ein Block mehr
+    const uint32_t freeBytes = totalCache > usedCache ? totalCache - usedCache : 0;
+    if (needed > freeBytes) {
+      msg.printf("# FEHLER: Speicher reicht nicht - das Archiv braucht ca. %lu KB, frei sind %lu KB.\n",
+                  (unsigned long)(needed / 1024), (unsigned long)(freeBytes / 1024));
       return false;
     }
     char p[40];
-    snprintf(p, sizeof(p), "/s/%04u", altId);
-    id = (altId > 0 && altId < 9999 && !LittleFS.exists(p)) ? altId : naechsteNummer();   // alte Nummer, wenn frei
+    snprintf(p, sizeof(p), "/s/%04u", oldId);
+    id = (oldId > 0 && oldId < 9999 && !LittleFS.exists(p)) ? oldId : nextNumber();   // alte Nummer, wenn frei
     snprintf(p, sizeof(p), "/s/%04u", id);
     if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
     if (!LittleFS.mkdir(p) && !LittleFS.exists(p)) {
-      meld.println(F("# FEHLER: Ordner fuer den Import nicht anlegbar."));
+      msg.println(F("# FEHLER: Ordner fuer den Import nicht anlegbar."));
       id = 0;
       return false;
     }
-    sitzungPfad(p, sizeof(p), id, IMPORT_MARKE);
+    batchPath(p, sizeof(p), id, IMPORT_MARKER);
     File m = LittleFS.open(p, "w");
     const bool ok = (bool)m;
     if (m) m.close();
-    geschrieben();
-    if (!ok) meld.println(F("# FEHLER: Import nicht moeglich (Dateisystem)."));
+    written();
+    if (!ok) msg.println(F("# FEHLER: Import nicht moeglich (Dateisystem)."));
     return ok;
   }
 
-  bool beginn(const char *name, uint32_t groesse) override {
-    if (antrieb::beschaeftigt()) { meld.println(F("# Antrieb faehrt - Import abgebrochen.")); return false; }
+  bool beginFile(const char *name, uint32_t size) override {
+    if (drive::busy()) { msg.println(F("# Antrieb faehrt - Import abgebrochen.")); return false; }
     pos = 0;
     if (strcmp(name, "meta.bin") == 0) {
-      if (groesse != sizeof(SitzungMeta)) return falscheGroesse(name);
-      art = META;
+      if (size != sizeof(BatchMeta)) return wrongSize(name);
+      kind = META;
       return true;
     }
     bool ok;
     if (strcmp(name, "index.bin") == 0) {
-      ok = groesse % sizeof(PressKopf) == 0;
+      ok = size % sizeof(PressHeader) == 0;
     } else if (strcmp(name, "zusatz.json") == 0) {
-      ok = groesse <= SITZUNG_ZUSATZ_MAX;
-    } else if (istPressdatei(name)) {
-      ok = groesse >= sizeof(PressKopf) && (groesse - sizeof(PressKopf)) % sizeof(PressPunkt) == 0 &&
-           groesse <= sizeof(PressKopf) + PRESSE_PUNKTE_MAX * sizeof(PressPunkt);
+      ok = size <= BATCH_EXTRA_MAX;
+    } else if (isPressFile(name)) {
+      ok = size >= sizeof(PressHeader) && (size - sizeof(PressHeader)) % sizeof(PressPoint) == 0 &&
+           size <= sizeof(PressHeader) + PRESS_POINTS_MAX * sizeof(PressPoint);
     } else {
-      meld.printf("# Import: unbekannte Datei '%s' uebersprungen.\n", name);
-      art = UEBERSPRINGEN;
+      msg.printf("# Import: unbekannte Datei '%s' uebersprungen.\n", name);
+      kind = SKIP;
       return true;
     }
-    if (!ok) return falscheGroesse(name);
+    if (!ok) return wrongSize(name);
     char p[40];
-    sitzungPfad(p, sizeof(p), id, name);
+    batchPath(p, sizeof(p), id, name);
     f = LittleFS.open(p, "w");
-    if (!f) { meld.printf("# FEHLER: %s nicht schreibbar (Speicher voll?).\n", name); return false; }
-    art = DATEI;
+    if (!f) { msg.printf("# FEHLER: %s nicht schreibbar (Speicher voll?).\n", name); return false; }
+    kind = FILE_ENTRY;
     return true;
   }
 
-  bool daten(const uint8_t *p, size_t n) override {
-    if (art == META) {
+  bool data(const uint8_t *p, size_t n) override {
+    if (kind == META) {
       if (pos + n > sizeof(meta)) return false;
       memcpy((uint8_t *)&meta + pos, p, n);
       pos += n;
       return true;
     }
-    if (art != DATEI) return true;
-    if (antrieb::beschaeftigt()) { meld.println(F("# Antrieb faehrt - Import abgebrochen.")); return false; }
+    if (kind != FILE_ENTRY) return true;
+    if (drive::busy()) { msg.println(F("# Antrieb faehrt - Import abgebrochen.")); return false; }
     const bool ok = f.write(p, n) == n;
-    geschrieben();
-    if (!ok) meld.println(F("# FEHLER: Schreiben beim Import fehlgeschlagen (Speicher voll?)."));
+    written();
+    if (!ok) msg.println(F("# FEHLER: Schreiben beim Import fehlgeschlagen (Speicher voll?)."));
     return ok;
   }
 
-  bool ende() override {
-    if (art == META) metaDa = true;
-    if (art == DATEI) { f.close(); geschrieben(); }
-    art = NICHTS;
+  bool end() override {
+    if (kind == META) metaPresent = true;
+    if (kind == FILE_ENTRY) { f.close(); written(); }
+    kind = NOTHING;
     return true;
   }
 
  private:
-  enum Art : uint8_t { NICHTS, META, DATEI, UEBERSPRINGEN };
-  Art      art = NICHTS;
+  enum Kind : uint8_t { NOTHING, META, FILE_ENTRY, SKIP };
+  Kind      kind = NOTHING;
   File     f;
   uint32_t pos = 0;
 
-  static bool istPressdatei(const char *n) {               // "p0001.bin"
+  static bool isPressFile(const char *n) {               // "p0001.bin"
     if (strlen(n) != 9 || n[0] != 'p' || strcmp(n + 5, ".bin") != 0) return false;
     for (int i = 1; i < 5; i++) if (n[i] < '0' || n[i] > '9') return false;
     return true;
   }
-  static bool falscheGroesse(const char *name) {
-    meld.printf("# FEHLER: %s im Archiv hat eine unpassende Groesse.\n", name);
+  static bool wrongSize(const char *name) {
+    msg.printf("# FEHLER: %s im Archiv hat eine unpassende Groesse.\n", name);
     return false;
   }
-  static void geschrieben() { watchdogWarten(); messTimeoutNeustart(); }   // Flash schreiben hält Kern 1 an
+  static void written() { watchdogHold(); sampleTimeoutRestart(); }   // Flash schreiben hält Kern 1 an
 };
 
-static ImportZiel  importZiel;
-static ArchivLeser importLeser;
-static bool        importAktiv = false;
+static ImportSink  importSink;
+static ArchiveReader importReader;
+static bool        importActive = false;
 
-bool sitzungImportStart() {
-  if (!schreibenErlaubt()) return false;
-  importZiel.zuruecksetzen();
-  importLeser.start(&importZiel);
-  importAktiv = true;
+bool batchImportStart() {
+  if (!writeAllowed()) return false;
+  importSink.resetAll();
+  importReader.start(&importSink);
+  importActive = true;
   return true;
 }
 
-bool sitzungImportDaten(const uint8_t *p, size_t n) {
-  if (!importAktiv || importLeser.fehler() != ArchivFehler::KEINER) return false;   // nach Fehler: Rest verwerfen
-  return importLeser.schreiben(p, n);
+bool batchImportData(const uint8_t *p, size_t n) {
+  if (!importActive || importReader.error() != ArchiveError::NO_ERROR) return false;   // nach Fehler: Rest verwerfen
+  return importReader.write(p, n);
 }
 
-uint16_t sitzungImportEnde(bool abgebrochen) {
-  if (!importAktiv) return 0;
-  importAktiv = false;
-  bool ok = !abgebrochen && importLeser.fertig();
-  if (abgebrochen) meld.println(F("# Import abgebrochen (Verbindung unterbrochen)."));
-  else if (!ok)    meld.printf("# FEHLER: Import - %s.\n", archivFehlerText(importLeser.fehler()));
-  const uint16_t id = importZiel.id;
-  SitzungMeta &m = importZiel.meta;
-  if (ok && (!importZiel.metaDa || m.magic != META_MAGIC || m.version != META_VERSION)) {
-    meld.println(F("# FEHLER: Import - meta.bin fehlt oder ist ungueltig."));
+uint16_t batchImportEnd(bool aborted) {
+  if (!importActive) return 0;
+  importActive = false;
+  bool ok = !aborted && importReader.done();
+  if (aborted) msg.println(F("# Import abgebrochen (Verbindung unterbrochen)."));
+  else if (!ok)    msg.printf("# FEHLER: Import - %s.\n", archiveErrorText(importReader.error()));
+  const uint16_t id = importSink.id;
+  BatchMeta &m = importSink.meta;
+  if (ok && (!importSink.metaPresent || m.magic != META_MAGIC || m.version != META_VERSION)) {
+    msg.println(F("# FEHLER: Import - meta.bin fehlt oder ist ungueltig."));
     ok = false;
   }
   if (ok) {
     m.id = id;                                             // Nummer auf diesem Pico
     m.name[sizeof(m.name) - 1] = '\0';
-    m.notiz[sizeof(m.notiz) - 1] = '\0';
+    m.comment[sizeof(m.comment) - 1] = '\0';
     char p[40];
-    sitzungPfad(p, sizeof(p), id, IMPORT_MARKE);
-    ok = metaSchreiben(m) && LittleFS.remove(p);
-    if (!ok) meld.println(F("# FEHLER: Import - meta.bin nicht schreibbar."));
+    batchPath(p, sizeof(p), id, IMPORT_MARKER);
+    ok = writeMeta(m) && LittleFS.remove(p);
+    if (!ok) msg.println(F("# FEHLER: Import - meta.bin nicht schreibbar."));
   }
-  importZiel.zuruecksetzen();
-  if (!ok && id) ordnerEntfernen(id);                      // nichts Halbes stehen lassen
-  nachSchreiben();
+  importSink.resetAll();
+  if (!ok && id) removeFolder(id);                      // nichts Halbes stehen lassen
+  afterWrite();
   if (!ok) return 0;
-  meld.printf("# Sitzung %u '%s' importiert (%lu Pressungen).\n", id, m.name, (unsigned long)sitzungAnzahlGueltig(id));
+  msg.printf("# Sitzung %u '%s' importiert (%lu Pressungen).\n", id, m.name, (unsigned long)batchValidCount(id));
   return id;
 }

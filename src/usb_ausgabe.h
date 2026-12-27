@@ -12,11 +12,11 @@
 #include <Arduino.h>
 #include "treiber/ADS1256.h"
 
-enum Ausgabemodus : uint8_t {
-  MODUS_AUS = 0, MODUS_LESBAR = 1, MODUS_CSV = 2, MODUS_PLOTTER = 3, MODUS_BINAER = 4
+enum OutputMode : uint8_t {
+  MODE_OFF = 0, MODE_READABLE = 1, MODE_CSV = 2, MODE_PLOTTER = 3, MODE_BINARY = 4
 };
 
-void ausgabe(const ADS1256::Messwert &m);   // je Messwert, je nach cfg.modus
-void setzeModus(uint8_t m);
-void sendeCfg();                            // "#CFG ..." mit allen Umrechnungsgrößen
-void pufferSenden();                        // gepufferte CSV-/Binärdaten jetzt senden
+void outputSample(const ADS1256::Sample &m);   // je Messwert, je nach cfg.modus
+void setMode(uint8_t m);
+void sendCfg();                            // "#CFG ..." mit allen Umrechnungsgrößen
+void flushOutput();                        // gepufferte CSV-/Binärdaten jetzt senden

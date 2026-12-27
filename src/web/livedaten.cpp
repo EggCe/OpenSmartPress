@@ -4,89 +4,89 @@
 #include "../adc.h"
 #include "../filter.h"
 
-static constexpr float GRAPH_PUNKTE_PRO_S = 50.0f;
+static constexpr float GRAPH_POINTS_PER_S = 50.0f;
 
 // --- Diagrammpunkte ---
-Punkt           punkte[PUNKTE_GROESSE];
-uint32_t        punktZaehler = 0;
-uint32_t        graphLaenge = 1;
+GraphPoint           points[POINTS_SIZE];
+uint32_t        pointCounter = 0;
+uint32_t        graphLength = 1;
 static uint32_t graphN = 0;
-static int64_t  graphSumme = 0;
+static int64_t  graphSum = 0;
 static int32_t  graphMin = 0, graphMax = 0;
-static uint64_t tErweitert = 0;                // 64-Bit-Zeit in µs (ohne Überlauf)
-static uint32_t tLetzteRoh = 0;
-static bool     zeitStart = true;
+static uint64_t tExtended = 0;                // 64-Bit-Zeit in µs (ohne Überlauf)
+static uint32_t tLastRaw = 0;
+static bool     timeStart = true;
 
 // --- Live-Statistik ---
-static Statistik webStat;
-RauschErgebnis   webErg;
-uint32_t         webErgId = 0;
-float            webStatSek = 2.0f;
+static Statistics webStat;
+NoiseResult   webResult;
+uint32_t         webResultId = 0;
+float            webStatSec = 2.0f;
 static uint32_t  webStatN = 200;
 static bool      webClip = false;
-static Welford   webGlatt;                     // Streuung des geglätteten Signals (je Graphpunkt)
-double           webErgGlatt = 0.0;
+static Welford   webSmooth;                     // Streuung des geglätteten Signals (je Graphpunkt)
+double           webResultSmooth = 0.0;
 
 void graphReset() {
   float sps = ads.sampleRate();
-  uint32_t n = (uint32_t)lroundf(sps / GRAPH_PUNKTE_PRO_S);
-  graphLaenge = (n < 1) ? 1 : n;
+  uint32_t n = (uint32_t)lroundf(sps / GRAPH_POINTS_PER_S);
+  graphLength = (n < 1) ? 1 : n;
   graphN = 0;
 }
 
 void webStatReset() {
-  webStat.reset(blockLaenge10());
-  uint32_t n = (uint32_t)lroundf(ads.sampleRate() * webStatSek);
+  webStat.reset(blockLength10());
+  uint32_t n = (uint32_t)lroundf(ads.sampleRate() * webStatSec);
   webStatN = (n < 10) ? 10 : n;
   webClip = false;
-  webGlatt.reset();
+  webSmooth.reset();
 }
 
-void liveZeitNeustart() {
-  zeitStart = true;
+void liveTimeRestart() {
+  timeStart = true;
 }
 
-void webUebersteuert() {
+void webClipped() {
   webClip = true;
 }
 
-void webAufnehmen(const ADS1256::Messwert &m) {
+void webRecord(const ADS1256::Sample &m) {
   // 64-Bit-Zeit aus den 32-Bit-µs-Zeitstempeln (läuft sonst nach 71 min über)
-  if (zeitStart) {
-    zeitStart = false;
-    tErweitert = m.tMikros;
+  if (timeStart) {
+    timeStart = false;
+    tExtended = m.tMicros;
   } else {
-    tErweitert += (uint32_t)(m.tMikros - tLetzteRoh);
+    tExtended += (uint32_t)(m.tMicros - tLastRaw);
   }
-  tLetzteRoh = m.tMikros;
+  tLastRaw = m.tMicros;
 
-  // Diagrammpunkt: Mittel, Minimum und Maximum über graphLaenge Werte
+  // Diagrammpunkt: Mittel, Minimum und Maximum über graphLength Werte
   if (graphN == 0) {
-    graphSumme = 0;
+    graphSum = 0;
     graphMin = graphMax = m.counts;
   }
-  graphSumme += m.counts;
+  graphSum += m.counts;
   if (m.counts < graphMin) graphMin = m.counts;
   if (m.counts > graphMax) graphMax = m.counts;
-  if (++graphN >= graphLaenge) {
-    Punkt &p = punkte[punktZaehler & (PUNKTE_GROESSE - 1)];
-    p.tMs     = (uint32_t)(tErweitert / 1000u);
-    p.mittel  = (float)((double)graphSumme / (double)graphN);
+  if (++graphN >= graphLength) {
+    GraphPoint &p = points[pointCounter & (POINTS_SIZE - 1)];
+    p.tMs     = (uint32_t)(tExtended / 1000u);
+    p.mean  = (float)((double)graphSum / (double)graphN);
     p.minimum = graphMin;
     p.maximum = graphMax;
-    const double g = filterMittel();             // geglätteter Wert, ca. 50x pro Sekunde
-    p.geglaettet = (float)g;
-    webGlatt.add(g);
-    punktZaehler++;
+    const double g = filterMean();             // geglätteter Wert, ca. 50x pro Sekunde
+    p.smoothed = (float)g;
+    webSmooth.add(g);
+    pointCounter++;
     graphN = 0;
   }
 
   // Live-Statistik über die volle Datenrate
   webStat.add(m);
-  if (webStat.roh.n >= webStatN) {
-    webErg = rauschErgebnis(webStat, webClip);
-    webErgGlatt = (webGlatt.n >= 5) ? webGlatt.stdAbw() : 0.0;
-    webErgId++;
+  if (webStat.raw.n >= webStatN) {
+    webResult = noiseResult(webStat, webClip);
+    webResultSmooth = (webSmooth.n >= 5) ? webSmooth.stdDev() : 0.0;
+    webResultId++;
     webStatReset();
   }
 }

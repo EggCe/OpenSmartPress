@@ -13,111 +13,111 @@
 #include "treiber/ADS1256.h"
 #include "treiber/Antrieb.h"
 
-static constexpr uint32_t EINST_MAGIC      = 0x315A4C57UL;   // "WLZ1"
-static constexpr uint32_t EINST_VERSION    = 1;
-static constexpr int      EINST_EEPROM_ADR = 0;
+static constexpr uint32_t SETTINGS_MAGIC      = 0x315A4C57UL;   // "WLZ1"
+static constexpr uint32_t SETTINGS_VERSION    = 1;
+static constexpr int      SETTINGS_EEPROM_ADDR = 0;
 static constexpr uint32_t MOTOR_MAGIC      = 0x31544F4DUL;   // "MOT1"
 static constexpr uint32_t MOTOR_VERSION    = 1;
-static constexpr int      MOTOR_EEPROM_ADR = 64;
-static constexpr uint32_t PRESSE_MAGIC     = 0x31535250UL;   // "PRS1"
-static constexpr uint32_t PRESSE_VERSION   = 1;
-static constexpr int      PRESSE_EEPROM_ADR = 128;
-static constexpr size_t   EEPROM_GROESSE   = 256;
+static constexpr int      MOTOR_EEPROM_ADDR = 64;
+static constexpr uint32_t PRESS_SETTINGS_MAGIC     = 0x31535250UL;   // "PRS1"
+static constexpr uint32_t PRESS_SETTINGS_VERSION   = 1;
+static constexpr int      PRESS_EEPROM_ADDR = 128;
+static constexpr size_t   EEPROM_SIZE   = 256;
 
 // Datei im LittleFS: die drei Blöcke hintereinander (wie im EEPROM, ohne Lücken)
-static const char *const EINST_DATEI     = "/einst.bin";
-static const char *const EINST_DATEI_NEU = "/einst.neu";   // wird geschrieben und dann umbenannt
-struct EinstDatei {
-  Einstellungen e;
-  MotorEinst    m;
-  PresseEinst   p;
+static const char *const SETTINGS_FILE     = "/einst.bin";
+static const char *const SETTINGS_FILE_NEW = "/einst.neu";   // wird geschrieben und dann umbenannt
+struct SettingsFile {
+  Settings e;
+  MotorSettings    m;
+  PressSettings   p;
 };
-static_assert(sizeof(EinstDatei) == 128, "EinstDatei muss 128 Byte gross sein");
+static_assert(sizeof(SettingsFile) == 128, "EinstDatei muss 128 Byte gross sein");
 
-Einstellungen cfg;
-MotorEinst    mot;
-PresseEinst   pres;
+Settings cfg;
+MotorSettings    mot;
+PressSettings   pres;
 
 // ===========================================================================
 // Standardwerte und Prüfung
 // ===========================================================================
-void standardEinstellungen() {
+void defaultSettings() {
   memset(&cfg, 0, sizeof(cfg));
-  cfg.magic        = EINST_MAGIC;
-  cfg.version      = EINST_VERSION;
-  cfg.tara         = 0.0;
-  cfg.faktor       = STANDARD_FAKTOR;
-  cfg.filterMs     = FILTER_STANDARD_MS;
-  cfg.kalibriert   = 0;
+  cfg.magic        = SETTINGS_MAGIC;
+  cfg.version      = SETTINGS_VERSION;
+  cfg.tare         = 0.0;
+  cfg.factor       = DEFAULT_FACTOR;
+  cfg.filterMs     = FILTER_DEFAULT_MS;
+  cfg.calibrated   = 0;
   cfg.drateCode    = ADS1256::DR_100;
-  cfg.modus        = MODUS_LESBAR;
+  cfg.mode        = MODE_READABLE;
 }
 
-static bool gueltig(const Einstellungen &e) {
-  return e.magic == EINST_MAGIC && e.version == EINST_VERSION &&
+static bool valid(const Settings &e) {
+  return e.magic == SETTINGS_MAGIC && e.version == SETTINGS_VERSION &&
          e.crc == crc32((const uint8_t *)&e, sizeof(e) - sizeof(e.crc)) &&
-         isfinite(e.tara) && isfinite(e.faktor) && e.faktor != 0.0f &&
+         isfinite(e.tare) && isfinite(e.factor) && e.factor != 0.0f &&
          e.filterMs <= FILTER_MAX_MS &&
-         ADS1256::rateFromCode(e.drateCode) > 0.0f && e.modus <= MODUS_BINAER;
+         ADS1256::rateFromCode(e.drateCode) > 0.0f && e.mode <= MODE_BINARY;
 }
 
-void motorStandard() {
+void motorDefaults() {
   memset(&mot, 0, sizeof(mot));
   mot.magic         = MOTOR_MAGIC;
   mot.version       = MOTOR_VERSION;
-  mot.schritteProMm = 0.0f;          // muss eingestellt werden ('mp spmm')
-  mot.vSuchMmS      = 1.0f;
-  mot.vFahrtMmS     = 5.0f;
+  mot.stepsPerMm = 0.0f;          // muss eingestellt werden ('mp spmm')
+  mot.vSearchMmS      = 1.0f;
+  mot.vJogMmS     = 5.0f;
   mot.accMmS2       = 20.0f;
-  mot.hubMm         = 45.0f;
-  mot.kontaktG      = 100.0f;
-  mot.maxKraftG     = 50000.0f;
-  mot.ueberSchritte = 10;
-  mot.dirAb         = 1;
-  mot.invertiert    = 0;
-  mot.enaModus      = 0;
-  mot.almModus      = 0;
+  mot.strokeMm         = 45.0f;
+  mot.contactG      = 100.0f;
+  mot.maxForceG     = 50000.0f;
+  mot.overSteps = 10;
+  mot.dirDown         = 1;
+  mot.inverted    = 0;
+  mot.enaMode      = 0;
+  mot.almMode      = 0;
 }
 
-static bool gueltig(const MotorEinst &e) {
+static bool valid(const MotorSettings &e) {
   return e.magic == MOTOR_MAGIC && e.version == MOTOR_VERSION &&
          e.crc == crc32((const uint8_t *)&e, sizeof(e) - sizeof(e.crc)) &&
-         isfinite(e.schritteProMm) && e.schritteProMm >= 0.0f &&
-         isfinite(e.vSuchMmS) && isfinite(e.vFahrtMmS) && isfinite(e.accMmS2) &&
-         e.hubMm > 0.0f && e.hubMm <= 45.0f && e.maxKraftG > 0.0f && e.maxKraftG <= NENNLAST_G &&
-         e.dirAb <= 1 && e.invertiert <= 1 && e.enaModus <= 2 && e.almModus <= 2 &&
-         e.kalRueck100 <= (uint16_t)lroundf(KAL_RUECK_MAX_MM * 100.0f);
+         isfinite(e.stepsPerMm) && e.stepsPerMm >= 0.0f &&
+         isfinite(e.vSearchMmS) && isfinite(e.vJogMmS) && isfinite(e.accMmS2) &&
+         e.strokeMm > 0.0f && e.strokeMm <= 45.0f && e.maxForceG > 0.0f && e.maxForceG <= RATED_LOAD_G &&
+         e.dirDown <= 1 && e.inverted <= 1 && e.enaMode <= 2 && e.almMode <= 2 &&
+         e.calReturn100 <= (uint16_t)lroundf(CAL_RETURN_MAX_MM * 100.0f);
 }
 
-void presseStandard() {
+void pressDefaults() {
   memset(&pres, 0, sizeof(pres));
-  pres.magic     = PRESSE_MAGIC;
-  pres.version   = PRESSE_VERSION;
-  pres.anfahrtMm = PRESSWEG_STANDARD_MM;   // 5 mm pressen, darüber Eilgang (einstellbar bis PRESSWEG_MAX_MM)
+  pres.magic     = PRESS_SETTINGS_MAGIC;
+  pres.version   = PRESS_SETTINGS_VERSION;
+  pres.approachMm = PRESS_PATH_DEFAULT_MM;   // 5 mm pressen, darüber Eilgang (einstellbar bis PRESS_PATH_MAX_MM)
   pres.vPressMmS = 1.0f;
-  pres.haltMs    = 0;
-  pres.vAnfahrtMmS = PRESSE_V_STANDARD_MMS;
-  pres.vRueckMmS   = PRESSE_V_STANDARD_MMS;
+  pres.holdMs    = 0;
+  pres.vApproachMmS = PRESS_V_DEFAULT_MMS;
+  pres.vReturnMmS   = PRESS_V_DEFAULT_MMS;
 }
 
 // 0 = Block aus älterer Firmware (Reservebytes), sonst im erlaubten Bereich
-static bool vGueltig(float v) {
-  return v == 0.0f || (isfinite(v) && v >= PRESSE_V_MIN_MMS && v <= PRESSE_V_MAX_MMS);
+static bool speedValid(float v) {
+  return v == 0.0f || (isfinite(v) && v >= PRESS_V_MIN_MMS && v <= PRESS_V_MAX_MMS);
 }
 
-static bool gueltig(const PresseEinst &e) {
-  return e.magic == PRESSE_MAGIC && e.version == PRESSE_VERSION &&
+static bool valid(const PressSettings &e) {
+  return e.magic == PRESS_SETTINGS_MAGIC && e.version == PRESS_SETTINGS_VERSION &&
          e.crc == crc32((const uint8_t *)&e, sizeof(e) - sizeof(e.crc)) &&
-         isfinite(e.anfahrtMm) && e.anfahrtMm >= 0.0f && e.anfahrtMm <= 45.0f &&
+         isfinite(e.approachMm) && e.approachMm >= 0.0f && e.approachMm <= 45.0f &&
          isfinite(e.vPressMmS) && e.vPressMmS >= 0.01f && e.vPressMmS <= 20.0f &&
-         e.haltMs <= 60000 && vGueltig(e.vAnfahrtMmS) && vGueltig(e.vRueckMmS);
+         e.holdMs <= 60000 && speedValid(e.vApproachMmS) && speedValid(e.vReturnMmS);
 }
 
 // ===========================================================================
 // Laden
 // ===========================================================================
-static bool dateiLesen(const char *pfad, EinstDatei &d) {
-  File f = LittleFS.open(pfad, "r");
+static bool readFile(const char *path, SettingsFile &d) {
+  File f = LittleFS.open(path, "r");
   if (!f) return false;
   const bool ok = f.read((uint8_t *)&d, sizeof(d)) == sizeof(d);
   f.close();
@@ -126,60 +126,60 @@ static bool dateiLesen(const char *pfad, EinstDatei &d) {
 
 // Block aus der Datei (falls gültig), sonst aus dem alten EEPROM-Bereich, sonst false
 template <typename T>
-static bool blockLaden(T &ziel, bool dateiDa, const T &ausDatei, int eepromAdr, bool &ausEeprom) {
-  if (dateiDa && gueltig(ausDatei)) { ziel = ausDatei; return true; }
+static bool loadBlock(T &target, bool filePresent, const T &fromFile, int eepromAddr, bool &fromEeprom) {
+  if (filePresent && valid(fromFile)) { target = fromFile; return true; }
   T e;
-  EEPROM.get(eepromAdr, e);
-  if (!gueltig(e)) return false;
-  ziel = e;
-  ausEeprom = true;
+  EEPROM.get(eepromAddr, e);
+  if (!valid(e)) return false;
+  target = e;
+  fromEeprom = true;
   return true;
 }
 
-void einstellungenStarten() {
+void settingsStart() {
   // Ältere Firmware speicherte im EEPROM-Sektor; er bleibt als Rückfallebene lesbar.
-  EEPROM.begin(EEPROM_GROESSE);
-  EinstDatei d;
+  EEPROM.begin(EEPROM_SIZE);
+  SettingsFile d;
   memset(&d, 0, sizeof(d));
   // Normalfall /einst.bin. /einst.neu nur, falls der Strom beim allerersten Speichern
   // zwischen Schreiben und Umbenennen ausfiel (unvollständig -> CRC passt nicht).
-  const bool dateiDa = dateisystemOk() && (dateiLesen(EINST_DATEI, d) || dateiLesen(EINST_DATEI_NEU, d));
-  bool ausEeprom = false;
+  const bool filePresent = filesystemOk() && (readFile(SETTINGS_FILE, d) || readFile(SETTINGS_FILE_NEW, d));
+  bool fromEeprom = false;
 
-  if (blockLaden(cfg, dateiDa, d.e, EINST_EEPROM_ADR, ausEeprom)) {
-    meld.printf("# Einstellungen geladen: Tara %.1f Counts, Faktor %.5f Counts/g%s\n",
-                cfg.tara, cfg.faktor, cfg.kalibriert ? "" : " (unkalibriert)");
+  if (loadBlock(cfg, filePresent, d.e, SETTINGS_EEPROM_ADDR, fromEeprom)) {
+    msg.printf("# Einstellungen geladen: Tara %.1f Counts, Faktor %.5f Counts/g%s\n",
+                cfg.tare, cfg.factor, cfg.calibrated ? "" : " (unkalibriert)");
   } else {
-    standardEinstellungen();
-    meld.println(F("# Keine gueltigen Einstellungen im Flash - Standardwerte aktiv (unkalibriert)."));
+    defaultSettings();
+    msg.println(F("# Keine gueltigen Einstellungen im Flash - Standardwerte aktiv (unkalibriert)."));
   }
   // Binärmodus nicht automatisch starten (unlesbar im seriellen Monitor);
   // er wird nur mit 'm 4' eingeschaltet.
-  if (cfg.modus == MODUS_BINAER) cfg.modus = MODUS_LESBAR;
+  if (cfg.mode == MODE_BINARY) cfg.mode = MODE_READABLE;
 
-  if (blockLaden(mot, dateiDa, d.m, MOTOR_EEPROM_ADR, ausEeprom)) {
-    meld.printf("# Antrieb-Einstellungen geladen: %.3f Schritte/mm%s\n", mot.schritteProMm,
-                mot.schritteProMm > 0.0f ? "" : " (nicht eingerichtet: 'mp spmm <wert>')");
+  if (loadBlock(mot, filePresent, d.m, MOTOR_EEPROM_ADDR, fromEeprom)) {
+    msg.printf("# Antrieb-Einstellungen geladen: %.3f Schritte/mm%s\n", mot.stepsPerMm,
+                mot.stepsPerMm > 0.0f ? "" : " (nicht eingerichtet: 'mp spmm <wert>')");
   } else {
-    motorStandard();
-    meld.println(F("# Antrieb: Standardwerte, nicht eingerichtet ('mp' zeigt die Parameter)."));
-    cfg.einrichtung &= (uint8_t)~(EINR_ANTRIEB_GEPRUEFT | EINR_FERTIG);   // Prüfung galt den alten Werten
+    motorDefaults();
+    msg.println(F("# Antrieb: Standardwerte, nicht eingerichtet ('mp' zeigt die Parameter)."));
+    cfg.setupFlags &= (uint8_t)~(SETUP_DRIVE_CHECKED | SETUP_DONE);   // Prüfung galt den alten Werten
   }
-  if (!(cfg.einrichtung & EINR_FERTIG)) {
-    meld.println(F("# Einrichtung nicht abgeschlossen: Assistent unter http://<name>.local/einrichtung ('einr')."));
+  if (!(cfg.setupFlags & SETUP_DONE)) {
+    msg.println(F("# Einrichtung nicht abgeschlossen: Assistent unter http://<name>.local/einrichtung ('einr')."));
   }
 
-  if (blockLaden(pres, dateiDa, d.p, PRESSE_EEPROM_ADR, ausEeprom)) {
-    if (pres.anfahrtMm > PRESSWEG_MAX_MM) pres.anfahrtMm = PRESSWEG_MAX_MM;   // Werte außerhalb des erlaubten Bereichs begrenzen
-    if (pres.vAnfahrtMmS == 0.0f) pres.vAnfahrtMmS = PRESSE_V_STANDARD_MMS;  // ältere Blöcke: Reservebytes
-    if (pres.vRueckMmS == 0.0f)   pres.vRueckMmS   = PRESSE_V_STANDARD_MMS;
+  if (loadBlock(pres, filePresent, d.p, PRESS_EEPROM_ADDR, fromEeprom)) {
+    if (pres.approachMm > PRESS_PATH_MAX_MM) pres.approachMm = PRESS_PATH_MAX_MM;   // Werte außerhalb des erlaubten Bereichs begrenzen
+    if (pres.vApproachMmS == 0.0f) pres.vApproachMmS = PRESS_V_DEFAULT_MMS;  // ältere Blöcke: Reservebytes
+    if (pres.vReturnMmS == 0.0f)   pres.vReturnMmS   = PRESS_V_DEFAULT_MMS;
   } else {
-    presseStandard();
-    meld.println(F("# Pressvorgang: Standardwerte (Pressen ab 5 mm, 1 mm/s, An-/Rueckfahrt 3 mm/s, keine Haltezeit)."));
+    pressDefaults();
+    msg.println(F("# Pressvorgang: Standardwerte (Pressen ab 5 mm, 1 mm/s, An-/Rueckfahrt 3 mm/s, keine Haltezeit)."));
   }
 
-  if (ausEeprom && dateisystemOk()) {
-    meld.println(F("# Einstellungen stammen aus dem alten EEPROM-Bereich - mit 's' stromausfallsicher in /einst.bin speichern."));
+  if (fromEeprom && filesystemOk()) {
+    msg.println(F("# Einstellungen stammen aus dem alten EEPROM-Bereich - mit 's' stromausfallsicher in /einst.bin speichern."));
   }
 }
 
@@ -190,89 +190,89 @@ void einstellungenStarten() {
 // umbenennen. LittleFS ersetzt das Ziel dabei in einem Schritt - ein Stromausfall hinterlässt
 // immer die alte oder die neue, aber nie eine halbe Fassung. (Der EEPROM-Sektor dagegen wird
 // gelöscht und neu beschrieben; fällt dazwischen der Strom aus, sind alle Blöcke weg.)
-static bool dateiSchreiben() {
-  const EinstDatei d = {cfg, mot, pres};
-  File f = LittleFS.open(EINST_DATEI_NEU, "w");
+static bool writeFile() {
+  const SettingsFile d = {cfg, mot, pres};
+  File f = LittleFS.open(SETTINGS_FILE_NEW, "w");
   if (!f) return false;
-  const bool geschrieben = f.write((const uint8_t *)&d, sizeof(d)) == sizeof(d);
+  const bool written = f.write((const uint8_t *)&d, sizeof(d)) == sizeof(d);
   f.close();
-  EinstDatei probe;
-  if (!geschrieben || !dateiLesen(EINST_DATEI_NEU, probe) || memcmp(&probe, &d, sizeof(d)) != 0) return false;
-  return LittleFS.rename(EINST_DATEI_NEU, EINST_DATEI);
+  SettingsFile sample;
+  if (!written || !readFile(SETTINGS_FILE_NEW, sample) || memcmp(&sample, &d, sizeof(d)) != 0) return false;
+  return LittleFS.rename(SETTINGS_FILE_NEW, SETTINGS_FILE);
 }
 
-bool speichereEinstellungen() {
+bool saveSettings() {
   // Flash schreiben hält Kern 1 an (ADC-Interrupt, Schrittzählung): nie während einer Fahrt
-  if (antrieb::beschaeftigt()) return false;
+  if (drive::busy()) return false;
   cfg.crc  = crc32((const uint8_t *)&cfg, sizeof(cfg) - sizeof(cfg.crc));
   mot.crc  = crc32((const uint8_t *)&mot, sizeof(mot) - sizeof(mot.crc));
   pres.crc = crc32((const uint8_t *)&pres, sizeof(pres) - sizeof(pres.crc));
   // Flash-Schreiben sperrt die Interrupts und hält Kern 1 kurz an. Die dabei
   // verpassten Wandlungen erkennt der Treiber am Zeitstempel (Lücke in seq).
   bool ok;
-  if (dateisystemOk()) {
-    ok = dateiSchreiben();
+  if (filesystemOk()) {
+    ok = writeFile();
   } else {                         // ohne Dateisystem (falsche Flash-Aufteilung): EEPROM-Sektor
-    EEPROM.put(EINST_EEPROM_ADR, cfg);
-    EEPROM.put(MOTOR_EEPROM_ADR, mot);
-    EEPROM.put(PRESSE_EEPROM_ADR, pres);
+    EEPROM.put(SETTINGS_EEPROM_ADDR, cfg);
+    EEPROM.put(MOTOR_EEPROM_ADDR, mot);
+    EEPROM.put(PRESS_EEPROM_ADDR, pres);
     ok = EEPROM.commit();
   }
-  watchdogWarten();                // Kern 1 war während des Schreibens angehalten
-  messTimeoutNeustart();
+  watchdogHold();                // Kern 1 war während des Schreibens angehalten
+  sampleTimeoutRestart();
   return ok;
 }
 
 // ===========================================================================
 // WLAN-Zugangsdaten (/wlan.bin)
 // ===========================================================================
-static constexpr uint32_t WLAN_MAGIC = 0x314E4C57UL;   // "WLN1"
-static const char *const WLAN_DATEI     = "/wlan.bin";
-static const char *const WLAN_DATEI_NEU = "/wlan.neu";
+static constexpr uint32_t WIFI_MAGIC = 0x314E4C57UL;   // "WLN1"
+static const char *const WIFI_FILE     = "/wlan.bin";
+static const char *const WIFI_FILE_NEW = "/wlan.neu";
 
-static bool wlanDateiLesen(const char *pfad, WlanZugang &z) {
-  File f = LittleFS.open(pfad, "r");
+static bool readWifiFile(const char *path, WifiCredentials &z) {
+  File f = LittleFS.open(path, "r");
   if (!f) return false;
-  WlanZugang t;
-  const bool gelesen = f.read((uint8_t *)&t, sizeof(t)) == sizeof(t);
+  WifiCredentials t;
+  const bool readOk = f.read((uint8_t *)&t, sizeof(t)) == sizeof(t);
   f.close();
-  if (!gelesen || t.magic != WLAN_MAGIC || t.crc != crc32((const uint8_t *)&t, sizeof(t) - sizeof(t.crc))) return false;
-  t.ssid[WLAN_SSID_MAX] = '\0';                         // Zeichenketten sicher abschließen
-  t.passwort[WLAN_PASSWORT_MAX] = '\0';
-  t.name[WLAN_NAME_MAX] = '\0';
+  if (!readOk || t.magic != WIFI_MAGIC || t.crc != crc32((const uint8_t *)&t, sizeof(t) - sizeof(t.crc))) return false;
+  t.ssid[WIFI_SSID_MAX] = '\0';                         // Zeichenketten sicher abschließen
+  t.password[WIFI_PASSWORD_MAX] = '\0';
+  t.name[WIFI_NAME_MAX] = '\0';
   z = t;
   return true;
 }
 
-bool wlanZugangLaden(WlanZugang &z) {
-  return dateisystemOk() && (wlanDateiLesen(WLAN_DATEI, z) || wlanDateiLesen(WLAN_DATEI_NEU, z));
+bool loadWifiCredentials(WifiCredentials &z) {
+  return filesystemOk() && (readWifiFile(WIFI_FILE, z) || readWifiFile(WIFI_FILE_NEW, z));
 }
 
-bool wlanZugangSpeichern(WlanZugang &z) {
-  if (antrieb::beschaeftigt() || !dateisystemOk()) return false;   // Flash schreiben hält Kern 1 an
-  z.magic = WLAN_MAGIC;
+bool saveWifiCredentials(WifiCredentials &z) {
+  if (drive::busy() || !filesystemOk()) return false;   // Flash schreiben hält Kern 1 an
+  z.magic = WIFI_MAGIC;
   z.crc = crc32((const uint8_t *)&z, sizeof(z) - sizeof(z.crc));
   bool ok = false;
-  File f = LittleFS.open(WLAN_DATEI_NEU, "w");
+  File f = LittleFS.open(WIFI_FILE_NEW, "w");
   if (f) {
-    const bool geschrieben = f.write((const uint8_t *)&z, sizeof(z)) == sizeof(z);
+    const bool written = f.write((const uint8_t *)&z, sizeof(z)) == sizeof(z);
     f.close();
-    WlanZugang probe;
-    ok = geschrieben && wlanDateiLesen(WLAN_DATEI_NEU, probe) && memcmp(&probe, &z, sizeof(z)) == 0 &&
-         LittleFS.rename(WLAN_DATEI_NEU, WLAN_DATEI);
+    WifiCredentials sample;
+    ok = written && readWifiFile(WIFI_FILE_NEW, sample) && memcmp(&sample, &z, sizeof(z)) == 0 &&
+         LittleFS.rename(WIFI_FILE_NEW, WIFI_FILE);
   }
-  watchdogWarten();                // Kern 1 war während des Schreibens angehalten
-  messTimeoutNeustart();
+  watchdogHold();                // Kern 1 war während des Schreibens angehalten
+  sampleTimeoutRestart();
   return ok;
 }
 
-bool wlanZugangLoeschen() {
-  if (antrieb::beschaeftigt()) return false;
-  if (dateisystemOk()) {
-    LittleFS.remove(WLAN_DATEI_NEU);
-    LittleFS.remove(WLAN_DATEI);
+bool deleteWifiCredentials() {
+  if (drive::busy()) return false;
+  if (filesystemOk()) {
+    LittleFS.remove(WIFI_FILE_NEW);
+    LittleFS.remove(WIFI_FILE);
   }
-  watchdogWarten();
-  messTimeoutNeustart();
+  watchdogHold();
+  sampleTimeoutRestart();
   return true;
 }

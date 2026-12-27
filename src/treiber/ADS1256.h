@@ -81,26 +81,26 @@ public:
   static const uint8_t EXPECTED_ID = 3;   // Chip-ID des ADS1256
   static const int32_t FULLSCALE_POS = 0x7FFFFF;
   static const int32_t FULLSCALE_NEG = -0x800000;
-  static const int32_t CLIP_GRENZE   = FULLSCALE_POS - 8388;   // ca. 0,1 % unter Vollausschlag
+  static const int32_t CLIP_LIMIT   = FULLSCALE_POS - 8388;   // ca. 0,1 % unter Vollausschlag
 
   // Quarz, auf den sich die Namen der Datenraten (Stufen) beziehen
-  static constexpr float TAKT_NENN_HZ = 7680000.0f;
+  static constexpr float CLOCK_NOMINAL_HZ = 7680000.0f;
 
   // SCLK: max. fCLKIN/4 (1,92 MHz bei 7,68 MHz). Der RP2350 rundet immer nach unten.
-  static const uint32_t SPI_TAKT_STANDARD = 1900000;
+  static const uint32_t SPI_CLOCK_DEFAULT = 1900000;
 
   // Ringpuffer für den Dauerbetrieb (Zweierpotenz!). 4096 Werte = 48 KB,
   // reicht bei 30 kSPS für ca. 136 ms, bei 2 kSPS für ca. 2 s.
-  static const uint32_t RING_GROESSE = 4096;
+  static const uint32_t RING_SIZE = 4096;
 
   // Ergebnis der Initialisierung
   enum class Status : uint8_t {
-    ERFOLG = 0,
+    SUCCESS = 0,
     TIMEOUT_RESET,      // DRDY nach RESET nicht aktiv geworden
-    FALSCHE_CHIP_ID,    // ID-Bits im STATUS-Register != 3
-    TIMEOUT_KALIBRIERUNG,
-    REGISTER_FEHLER,    // zurückgelesene Register stimmen nicht
-    UNGUELTIGE_KONFIG
+    WRONG_CHIP_ID,    // ID-Bits im STATUS-Register != 3
+    TIMEOUT_CALIBRATION,
+    REGISTER_ERROR,    // zurückgelesene Register stimmen nicht
+    INVALID_CONFIG
   };
 
   // Konfiguration für begin()
@@ -114,18 +114,18 @@ public:
   };
 
   // Ein Messwert aus dem Dauerbetrieb
-  struct Messwert {
+  struct Sample {
     uint32_t seq;       // laufende Nummer der Wandlung (Lücken = verlorene Werte)
-    uint32_t tMikros;   // Zeitstempel der DRDY-Flanke in µs
+    uint32_t tMicros;   // Zeitstempel der DRDY-Flanke in µs
     int32_t  counts;    // vorzeichenrichtiger 24-Bit-Wert
   };
 
   // Callback, der im DRDY-Interrupt für jeden gültigen Messwert aufgerufen wird (kurz halten!)
-  typedef void (*DrdyCallback)(uint32_t zeitstempelMikros, int32_t counts);
+  typedef void (*DrdyCallback)(uint32_t stampMicros, int32_t counts);
 
-  // pinPDWN = -1, wenn der Pin nicht angeschlossen ist; taktHz = Quarzfrequenz (fCLKIN)
+  // pinPDWN = -1, wenn der Pin nicht angeschlossen ist; clockHz = Quarzfrequenz (fCLKIN)
   ADS1256(SPIClass &spi, uint8_t pinCS, uint8_t pinDRDY, int8_t pinPDWN = -1,
-          float vref = 2.5f, uint32_t spiTakt = SPI_TAKT_STANDARD, float taktHz = TAKT_NENN_HZ);
+          float vref = 2.5f, uint32_t spiClock = SPI_CLOCK_DEFAULT, float clockHz = CLOCK_NOMINAL_HZ);
 
   // Komplette Initialisierung: RESET, SDATAC, ID prüfen, Register schreiben,
   // SELFCAL, Register zurücklesen. Blockiert (je nach Datenrate bis ca. 1 s).
@@ -137,20 +137,20 @@ public:
   bool startContinuous();                 // false bei DRDY-Timeout
   void stopContinuous();
   bool isContinuous() const { return _continuous; }
-  bool popSample(Messwert &m);            // nächsten Wert aus dem Ringpuffer holen
+  bool popSample(Sample &m);            // nächsten Wert aus dem Ringpuffer holen
   uint32_t available() const;             // Anzahl Werte im Ringpuffer
   void     flush();                       // Ringpuffer leeren (nur aus loop)
-  uint32_t overruns() const { return _verlorenIsr + _verlorenVoll + _verlorenLuecke; }
-  uint32_t verlorenDrdy() const { return _verlorenIsr; }     // ISR zu spät (DRDY schon HIGH)
-  uint32_t verlorenVoll() const { return _verlorenVoll; }    // Ringpuffer war voll
-  uint32_t verlorenLuecke() const { return _verlorenLuecke; } // Interrupt war blockiert
+  uint32_t overruns() const { return _lostIsr + _lostFull + _lostGap; }
+  uint32_t lostDrdy() const { return _lostIsr; }     // ISR zu spät (DRDY schon HIGH)
+  uint32_t lostFull() const { return _lostFull; }    // Ringpuffer war voll
+  uint32_t lostGap() const { return _lostGap; } // Interrupt war blockiert
   uint32_t ringMaximum() const { return _ringMax; }          // höchster Füllstand
   void     clearOverruns();
   void     setDrdyCallback(DrdyCallback cb) { _callback = cb; }
 
   // ----- Einzelabfrage (nur außerhalb des Dauerbetriebs) -----
   bool    dataReady() const;                        // DRDY = LOW?
-  int32_t readData(uint32_t *zeitMikros = nullptr); // RDATA
+  int32_t readData(uint32_t *timeMicros = nullptr); // RDATA
   bool    waitDRDY(uint32_t timeoutMs) const;       // blockierend auf DRDY = LOW warten
 
   // ----- Konfiguration zur Laufzeit -----
@@ -159,34 +159,34 @@ public:
 
   // ----- Registerzugriff (unterbricht ggf. den Dauerbetrieb) -----
   uint8_t readRegister(uint8_t reg);
-  void    readRegisters(uint8_t start, uint8_t *puffer, uint8_t anzahl);
-  void    writeRegister(uint8_t reg, uint8_t wert);
-  void    writeRegisters(uint8_t start, const uint8_t *daten, uint8_t anzahl);
+  void    readRegisters(uint8_t start, uint8_t *buffer, uint8_t count);
+  void    writeRegister(uint8_t reg, uint8_t value);
+  void    writeRegisters(uint8_t start, const uint8_t *data, uint8_t count);
   void    sendCommand(uint8_t cmd);
 
   // ----- Hilfsfunktionen -----
   uint8_t  chipId() const { return _chipId; }
   uint8_t  gain() const { return (uint8_t)(1u << _cfg.pgaCode); }
   uint8_t  dataRateCode() const { return _cfg.drateCode; }
-  float    sampleRate() const { return rateFromCode(_cfg.drateCode) * _taktFaktor; }  // tatsächlich, SPS
-  float    stufe() const { return rateFromCode(_cfg.drateCode); }   // Name der Datenrate (bei 7,68 MHz)
-  float    taktFaktor() const { return _taktFaktor; }               // fCLKIN / 7,68 MHz
-  float    taktHz() const { return _taktFaktor * TAKT_NENN_HZ; }
-  bool     codeFuerRate(float sps, uint8_t &code) const;  // Stufe oder tatsächliche Rate (±1 %)
-  uint32_t spiTakt() const { return _spiTakt; }
+  float    sampleRate() const { return rateFromCode(_cfg.drateCode) * _clockFactor; }  // tatsächlich, SPS
+  float    rateName() const { return rateFromCode(_cfg.drateCode); }   // Name der Datenrate (bei 7,68 MHz)
+  float    clockFactor() const { return _clockFactor; }               // fCLKIN / 7,68 MHz
+  float    clockHz() const { return _clockFactor * CLOCK_NOMINAL_HZ; }
+  bool     codeForRate(float sps, uint8_t &code) const;  // Stufe oder tatsächliche Rate (±1 %)
+  uint32_t spiClock() const { return _spiClock; }
   double   microvoltsPerCount() const;               // LSB-Größe in µV
   double   countsToMicrovolts(double counts) const { return counts * microvoltsPerCount(); }
   double   fullScaleMicrovolts() const;              // +Vollausschlag in µV
 
   // 24-Bit-Zweierkomplement auf 32 Bit erweitern (inline: wird im Interrupt benutzt)
-  static inline int32_t signExtend24(uint32_t wert24) {
-    wert24 &= 0x00FFFFFFUL;
-    if (wert24 & 0x00800000UL) wert24 |= 0xFF000000UL;
-    return (int32_t)wert24;
+  static inline int32_t signExtend24(uint32_t value24) {
+    value24 &= 0x00FFFFFFUL;
+    if (value24 & 0x00800000UL) value24 |= 0xFF000000UL;
+    return (int32_t)value24;
   }
   static bool    isClipped(int32_t counts);         // ADC am Anschlag?
   // Stufen (Datenrate bei 7,68 MHz)
-  static bool    codeFromRate(float stufe, uint8_t &code);
+  static bool    codeFromRate(float rateName, uint8_t &code);
   static float   rateFromCode(uint8_t code);        // Stufe, 0 wenn Code ungültig
   static uint8_t rateCount();
   static float   rateByIndex(uint8_t index);
@@ -205,11 +205,11 @@ private:
   // Hält den Dauerbetrieb für die Lebensdauer des Objekts an (RAII)
   class Pause {
   public:
-    explicit Pause(ADS1256 &a) : _a(a), _war(a._continuous) { if (_war) _a.stopContinuous(); }
-    ~Pause() { if (_war) _a.startContinuous(); }
+    explicit Pause(ADS1256 &a) : _a(a), _was(a._continuous) { if (_was) _a.stopContinuous(); }
+    ~Pause() { if (_was) _a.startContinuous(); }
   private:
     ADS1256 &_a;
-    bool _war;
+    bool _was;
   };
 
   void select();
@@ -217,20 +217,20 @@ private:
   bool waitCalibrationDone(uint32_t timeoutMs);
   void enableDrdyInterrupt();
   void disableDrdyInterrupt();
-  void neuePeriode();
-  static void isrRoh();             // GPIO-Interrupt (Kern 1), ruft isrLesen()
-  void isrLesen();
+  void newPeriod();
+  static void isrRaw();             // GPIO-Interrupt (Kern 1), ruft isrRead()
+  void isrRead();
 
   // Rohzugriffe ohne Pause-Schutz (nur intern)
-  void sendCommandRoh(uint8_t cmd);
-  void readRegistersRoh(uint8_t start, uint8_t *puffer, uint8_t anzahl);
-  void writeRegistersRoh(uint8_t start, const uint8_t *daten, uint8_t anzahl);
+  void sendCommandRaw(uint8_t cmd);
+  void readRegistersRaw(uint8_t start, uint8_t *buffer, uint8_t count);
+  void writeRegistersRoh(uint8_t start, const uint8_t *data, uint8_t count);
 
   SPIClass   &_spi;
   spi_inst_t *_hwSpi = spi0;        // dieselbe Schnittstelle für das Lesen im Interrupt (Register)
   SPISettings _spiSettings;
-  uint32_t    _spiTakt;
-  float       _taktFaktor;
+  uint32_t    _spiClock;
+  float       _clockFactor;
   uint8_t     _pinCS;
   uint8_t     _pinDRDY;
   int8_t      _pinPDWN;
@@ -242,17 +242,17 @@ private:
   volatile bool     _continuous = false;
   bool              _irqEnabled = false;
   volatile DrdyCallback _callback = nullptr;
-  Messwert          _ring[RING_GROESSE];
-  volatile uint32_t _ringKopf = 0;     // nur ISR schreibt
-  volatile uint32_t _ringEnde = 0;     // nur popSample() schreibt
+  Sample          _ring[RING_SIZE];
+  volatile uint32_t _ringHead = 0;     // nur ISR schreibt
+  volatile uint32_t _ringTail = 0;     // nur popSample() schreibt
   volatile uint32_t _ringMax  = 0;
   volatile uint32_t _seq = 0;          // nächste laufende Nummer
-  volatile uint32_t _letzteFlanke = 0; // Zeitstempel der letzten DRDY-Flanke
-  volatile bool     _zeitbasisNeu = true;
-  uint32_t          _periodeNs = 10000000;   // Wandlungsperiode in ns
-  uint32_t          _lueckeUs  = 15000;      // ab hier gilt ein Abstand als Lücke
-  uint32_t          _spaetUs   = 12500;      // ab hier kam der Interrupt zu spät: Wert nicht lesen
-  volatile uint32_t _verlorenIsr = 0;
-  volatile uint32_t _verlorenVoll = 0;
-  volatile uint32_t _verlorenLuecke = 0;
+  volatile uint32_t _lastEdge = 0; // Zeitstempel der letzten DRDY-Flanke
+  volatile bool     _timebaseReset = true;
+  uint32_t          _periodNs = 10000000;   // Wandlungsperiode in ns
+  uint32_t          _gapUs  = 15000;      // ab hier gilt ein Abstand als Lücke
+  uint32_t          _lateUs   = 12500;      // ab hier kam der Interrupt zu spät: Wert nicht lesen
+  volatile uint32_t _lostIsr = 0;
+  volatile uint32_t _lostFull = 0;
+  volatile uint32_t _lostGap = 0;
 };

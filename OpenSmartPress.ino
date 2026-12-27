@@ -68,7 +68,7 @@ bool core1_separate_stack = true;
 // Kern 0
 // ===========================================================================
 void setup() {
-  stapelMarkieren();               // zuerst: freien Stapel markieren (Hochwassermarke, 'wd')
+  markStack();               // zuerst: freien Stapel markieren (Hochwassermarke, 'wd')
   Serial.begin(115200);            // USB-CDC: Baudrate ohne Bedeutung
   uint32_t start = millis();
   while (!Serial && millis() - start < 3000) { }   // kurz auf den seriellen Monitor warten
@@ -77,62 +77,62 @@ void setup() {
   digitalWrite(LED_BUILTIN, LOW);
   crc8Init();
 
-  meld.println();
-  meld.println(F("# ================================================="));
-  meld.println(F("#  OpenSmartPress: ADS1256 + Raspberry Pi Pico 2 W"));
-  meld.printf("#  Firmware %s (%s)\n", FW_VERSION, fwDatum());
-  meld.println(F("# ================================================="));
+  msg.println();
+  msg.println(F("# ================================================="));
+  msg.println(F("#  OpenSmartPress: ADS1256 + Raspberry Pi Pico 2 W"));
+  msg.printf("#  Firmware %s (%s)\n", FW_VERSION, fwDate());
+  msg.println(F("# ================================================="));
 
-  sitzungenStarten();              // Dateisystem (LittleFS) mit den Sitzungen
-  einstellungenStarten();          // Einstellungen und Antrieb-Parameter (LittleFS, sonst EEPROM)
+  batchesStart();              // Dateisystem (LittleFS) mit den Sitzungen
+  settingsStart();          // Einstellungen und Antrieb-Parameter (LittleFS, sonst EEPROM)
 
   // Jeder Messwert geht im Interrupt auch an die Kraftüberwachung des Antriebs
-  adcStarten(antrieb::messwertIsr);
-  antriebSenden(antrieb::BefehlTyp::PARAM, 0);
+  adcStart(drive::sampleIsr);
+  driveSend(drive::CommandType::PARAM, 0);
 
   // START und STOPP beim Einschalten gedrückt (Taster gegen GND) -> WLAN-Einrichtungs-Hotspot.
   // Pull-ups wie in antrieb::init() (gleiche Einstellung, falls Kern 1 noch nicht so weit ist).
-  pinMode(PIN_TASTE_START, INPUT_PULLUP);
-  pinMode(PIN_TASTE_STOPP, INPUT_PULLUP);
+  pinMode(PIN_BUTTON_START, INPUT_PULLUP);
+  pinMode(PIN_BUTTON_STOP, INPUT_PULLUP);
   delay(2);
-  const bool wlanEinrichten = !digitalRead(PIN_TASTE_START) && !digitalRead(PIN_TASTE_STOPP);
+  const bool wifiConfigure = !digitalRead(PIN_BUTTON_START) && !digitalRead(PIN_BUTTON_STOP);
 
-  webserverStarten();
-  wlanStarten(wlanEinrichten);
+  webserverStart();
+  wifiStart(wifiConfigure);
 
-  watchdogStarten();               // ab hier: Neustart, wenn ein Kern hängt
+  watchdogStart();               // ab hier: Neustart, wenn ein Kern hängt
 
-  meld.println(F("# Befehl 'h' zeigt die Hilfe."));
-  if (cfg.modus == MODUS_CSV) Serial.println(F("seq,t_us,roh"));
+  msg.println(F("# Befehl 'h' zeigt die Hilfe."));
+  if (cfg.mode == MODE_CSV) Serial.println(F("seq,t_us,roh"));
 }
 
 void loop() {
-  watchdogFuettern();              // nur solange auch Kern 1 lebt
-  if (vergleichFaellig()) vergleichSchritt();   // vor den Befehlen, damit kein Befehl dazwischenfunkt
-  leseSeriell();
+  watchdogFeed();              // nur solange auch Kern 1 lebt
+  if (compareDue()) compareStep();   // vor den Befehlen, damit kein Befehl dazwischenfunkt
+  readSerial();
 
-  if (wlanAn) webserverBearbeiten();
-  wlanSchritt();
+  if (wifiOn) webserverHandle();
+  wifiStep();
 
-  presseSchritt();                 // Proben der laufenden Pressung (Kraft über Weg) verarbeiten
-  antriebEreignisse();             // Meldungen von Kern 1 (Fahrt, Kalibrierung, Pressung, Taster, Alarm)
-  messwerteAbholen();
-  geberSchritt();                  // Prüfbefehl 'enc': Encoder-Zählerstand melden
+  pressStep();                 // Proben der laufenden Pressung (Kraft über Weg) verarbeiten
+  driveEvents();             // Meldungen von Kern 1 (Fahrt, Kalibrierung, Pressung, Taster, Alarm)
+  fetchSamples();
+  encoderStep();                  // Prüfbefehl 'enc': Encoder-Zählerstand melden
 }
 
 // ===========================================================================
 // Kern 1
 // ===========================================================================
 void setup1() {
-  stapelMarkieren();               // eigener 8-KB-Stapel von Kern 1
+  markStack();               // eigener 8-KB-Stapel von Kern 1
   // Antrieb auf Kern 1 (PWM-Interrupt hier); ohne 'mp spmm' bewegt er sich nicht.
   // Den ADS1256 initialisiert Kern 0 per Auftrag, sobald er bereit ist.
-  antrieb::init(PIN_MOT_PUL, PIN_MOT_DIR, PIN_MOT_ENA, PIN_MOT_ALM, PIN_TASTE_START, PIN_TASTE_STOPP);
+  drive::init(PIN_MOT_PUL, PIN_MOT_DIR, PIN_MOT_ENA, PIN_MOT_ALM, PIN_BUTTON_START, PIN_BUTTON_STOP);
 }
 
 void loop1() {
-  watchdogHerzschlag();            // Lebenszeichen für Kern 0
-  antrieb::schritt();              // Rampen, Ablauf, Taster, Alarm (kehrt sofort zurück)
-  adcKern1Schritt();               // offenen ADC-Auftrag von Kern 0 erledigen
-  geberKern1Schritt();             // Prüfbefehl 'enc': Encoder-Pins abfragen (nur wenn aktiv)
+  watchdogHeartbeat();            // Lebenszeichen für Kern 0
+  drive::step();              // Rampen, Ablauf, Taster, Alarm (kehrt sofort zurück)
+  adcCore1Step();               // offenen ADC-Auftrag von Kern 0 erledigen
+  encoderCore1Step();             // Prüfbefehl 'enc': Encoder-Pins abfragen (nur wenn aktiv)
 }

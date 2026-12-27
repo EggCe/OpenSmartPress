@@ -1,7 +1,7 @@
 /*
  * wlan.h - WLAN-Verbindung, mDNS und Einrichtungs-Hotspot (nur Kern 0; arduino-pico ohne FreeRTOS)
  *
- * Zugangsdaten: /wlan.bin im LittleFS (einstellungen.h, WlanZugang), gesetzt über die Seite /wlan,
+ * Zugangsdaten: /wlan.bin im LittleFS (einstellungen.h, WifiCredentials), gesetzt über die Seite /wlan,
  * den Einrichtungs-Hotspot oder die Befehle 'wlan netz/pw/name/ok'. Fehlt /wlan.bin, gelten die
  * Werte aus wlan_zugang.h, falls es diese Datei im Sketch-Ordner gibt (Entwicklung).
  *
@@ -25,39 +25,39 @@
 #include <Arduino.h>
 #include <IPAddress.h>
 
-extern bool wlanAn;            // false nach 'wlan aus'
+extern bool wifiOn;            // false nach 'wlan aus'
 
-void wlanStarten(bool einrichten);   // einrichten = Hotspot sofort öffnen (Tasten beim Einschalten)
-void wlanSchritt();            // aus loop(): fällige Aktionen, alle 500 ms Verbindung prüfen
-void wlanAusschalten();        // erst im nächsten wlanSchritt() (Befehl kann aus HTTP kommen)
-void wlanEinschalten();
-void wlanInfo();
-long wlanRssi();               // 0, wenn nicht verbunden
-void wlanBefehl(char *rest);   // Befehl 'wlan ...' ohne das Wort "wlan", Groß-/Kleinschreibung erhalten
+void wifiStart(bool configure);   // einrichten = Hotspot sofort öffnen (Tasten beim Einschalten)
+void wifiStep();            // aus loop(): fällige Aktionen, alle 500 ms Verbindung prüfen
+void wifiTurnOff();        // erst im nächsten wifiStep() (Befehl kann aus HTTP kommen)
+void wifiTurnOn();
+void wifiInfo();
+long wifiRssi();               // 0, wenn nicht verbunden
+void wifiCommand(char *remaining);   // Befehl 'wlan ...' ohne das Wort "wlan", Groß-/Kleinschreibung erhalten
 
 // ----- Einrichtung (Seite /wlan, wlan_web.cpp) -----
-struct WlanStatus {
+struct WifiState {
   bool        hotspot;         // Einrichtungs-Hotspot offen
-  bool        verbunden;       // mit dem eingestellten Netz verbunden (IP vorhanden)
-  bool        zugang;          // Zugangsdaten vorhanden
+  bool        connected;       // mit dem eingestellten Netz verbunden (IP vorhanden)
+  bool        credentials;          // Zugangsdaten vorhanden
   const char *ssid;            // eingestelltes Netz
   const char *name;            // Gerätename (http://<name>.local)
   const char *hotspotSsid;
   IPAddress   ip;              // im eingestellten Netz
   IPAddress   hotspotIp;
   long        rssi;
-  uint16_t    versuche;        // Verbindungsversuche seit dem letzten Ändern der Zugangsdaten
-  uint8_t     fehler;          // letzter Versuch: 0 -, 1 Netz nicht gefunden, 2 Passwort falsch, 3 fehlgeschlagen
-  uint8_t     hotspotAusS;     // > 0: Hotspot geht in so vielen Sekunden aus
+  uint16_t    attempts;        // Verbindungsversuche seit dem letzten Ändern der Zugangsdaten
+  uint8_t     error;          // letzter Versuch: 0 -, 1 Netz nicht gefunden, 2 Passwort falsch, 3 fehlgeschlagen
+  uint8_t     hotspotOffS;     // > 0: Hotspot geht in so vielen Sekunden aus
 };
-WlanStatus wlanStatus();
-bool wlanHotspotAnfrage(const IPAddress &lokal);   // Anfrage kam über den Hotspot herein
-void wlanHotspotOeffnen();     // im nächsten wlanSchritt()
-void wlanHotspotSchliessen();  // im nächsten wlanSchritt()
-// Zugangsdaten prüfen, speichern und neu verbinden (im nächsten wlanSchritt()).
+WifiState wifiStatus();
+bool wifiHotspotRequest(const IPAddress &local);   // Anfrage kam über den Hotspot herein
+void wifiHotspotOpen();     // im nächsten wifiStep()
+void wifiHotspotClose();  // im nächsten wifiStep()
+// Zugangsdaten prüfen, speichern und neu verbinden (im nächsten wifiStep()).
 // passwort == nullptr: bisheriges behalten (nur bei gleicher SSID), name == nullptr: behalten.
 // Rückgabe nullptr = ok, sonst Fehlertext (ASCII).
-const char *wlanZugangSetzen(const char *ssid, const char *passwort, const char *name);
-bool wlanVergessen();          // Zugangsdaten löschen, Hotspot öffnen
-bool wlanSucheStarten();       // Netzsuche im Hintergrund (false: Antrieb fährt)
-int  wlanSucheErgebnis();      // -1 läuft noch, sonst Anzahl Einträge (WiFi.SSID(i) usw.)
+const char *setWifiCredentials(const char *ssid, const char *password, const char *name);
+bool wifiForget();          // Zugangsdaten löschen, Hotspot öffnen
+bool wifiScanStart();       // Netzsuche im Hintergrund (false: Antrieb fährt)
+int  wifiScanResult();      // -1 läuft noch, sonst Anzahl Einträge (WiFi.SSID(i) usw.)

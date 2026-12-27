@@ -1,5 +1,5 @@
 /*
- * AnschlagWaechter.h - Erkennt beim Drücken mit Nachgiebigkeitsausgleich den Anschlag der Matrize
+ * DieStopGuard.h - Erkennt beim Drücken mit Nachgiebigkeitsausgleich den Anschlag der Matrize
  *
  * Steht der Presskopf auf der Matrize, federt nur noch der Rahmen: die Kraft steigt so steil wie die
  * Rahmensteifigkeit (1 / Nachgiebigkeit). Das ausgeglichene Ziel weicht dann genauso schnell nach unten aus,
@@ -9,7 +9,7 @@
  *   lang: 0,08 mm, 70 % der Rahmensteifigkeit, schon bis 0,5 mm vor dem Ziel. Das lange Fenster unterscheidet
  *         den Anschlag sicher vom Ruckeln beim Setzen (an 45 aufgezeichneten Patronen geprüft, tests/host).
  *
- * pruefe() läuft im ADC-Interrupt (Kern 1): nur Ganzzahlen, alles inline. Ohne Arduino-Abhängigkeit,
+ * check() läuft im ADC-Interrupt (Kern 1): nur Ganzzahlen, alles inline. Ohne Arduino-Abhängigkeit,
  * damit tests/host es auf dem PC prüfen kann.
  */
 #pragma once
@@ -17,56 +17,56 @@
 #include <math.h>
 #include <stdint.h>
 
-struct AnschlagWaechter {
+struct DieStopGuard {
   static constexpr int32_t N = 256;     // Ringgröße in Schritten (Zweierpotenz, > jedes Fenster)
 
-  struct Grenze {
-    int32_t fenster = 0;                // Kraftanstieg über so viele Schritte ...
+  struct Limit {
+    int32_t window = 0;                // Kraftanstieg über so viele Schritte ...
     int32_t counts  = 0;                // ... von mindestens so vielen Counts (0 = Prüfung aus)
-    int32_t bereich = 0;                // erst so viele Schritte vor dem ausgeglichenen Ziel
+    int32_t range = 0;                // erst so viele Schritte vor dem ausgeglichenen Ziel
   };
 
   // Grenzen aus Nachgiebigkeit (Schritte je Count) und Schritten/mm (Kern 0)
-  static Grenze grenze(double schritteProCount, double schritteProMm, double fensterMm, double anteil,
-                       double bereichMm, int32_t fensterMax) {
-    Grenze g;
-    int32_t w = (int32_t)lround(fensterMm * schritteProMm);
+  static Limit limit(double stepsPerCount, double stepsPerMm, double windowMm, double fraction,
+                       double rangeMm, int32_t windowMax) {
+    Limit g;
+    int32_t w = (int32_t)lround(windowMm * stepsPerMm);
     if (w < 2) w = 2;
-    if (w > fensterMax) w = fensterMax;
-    g.fenster = w;
-    g.counts  = (int32_t)lround(anteil * (double)w / schritteProCount);
-    g.bereich = (int32_t)lround(bereichMm * schritteProMm);
+    if (w > windowMax) w = windowMax;
+    g.window = w;
+    g.counts  = (int32_t)lround(fraction * (double)w / stepsPerCount);
+    g.range = (int32_t)lround(rangeMm * stepsPerMm);
     return g;
   }
-  static Grenze grenzeKurz(double schritteProCount, double schritteProMm) {
-    return grenze(schritteProCount, schritteProMm, 0.02, 0.5, 0.1, 32);
+  static Limit limitShort(double stepsPerCount, double stepsPerMm) {
+    return limit(stepsPerCount, stepsPerMm, 0.02, 0.5, 0.1, 32);
   }
-  static Grenze grenzeLang(double schritteProCount, double schritteProMm) {
-    return grenze(schritteProCount, schritteProMm, 0.08, 0.7, 0.5, N - 8);
+  static Limit limitLong(double stepsPerCount, double stepsPerMm) {
+    return limit(stepsPerCount, stepsPerMm, 0.08, 0.7, 0.5, N - 8);
   }
 
-  int32_t last[N];                      // Last beim Erreichen der Position
+  int32_t load[N];                      // Last beim Erreichen der Position
   int32_t pos    = 0;                   // letzte eingetragene Position
-  int32_t anzahl = 0;                   // eingetragene Positionen seit start()
+  int32_t count = 0;                   // eingetragene Positionen seit start()
 
-  void start(int32_t position) { pos = position; anzahl = 0; }
+  void start(int32_t position) { pos = position; count = 0; }
 
   // Neuer Messwert: Position p, Last m, Restweg bis zum ausgeglichenen Ziel. true = Anschlag erkannt
-  inline __attribute__((always_inline)) bool pruefe(int32_t p, int32_t m, int32_t rest, const Grenze &kurz,
-                                                    const Grenze &lang) {
+  inline __attribute__((always_inline)) bool check(int32_t p, int32_t m, int32_t remaining, const Limit &shortLimit,
+                                                    const Limit &longLimit) {
     if (p > pos) {                      // neue Position(en): Last eintragen
       int32_t q = pos;
       if (p - q > N) q = p - N;
-      while (q < p) { q++; last[q & (N - 1)] = m; }
-      anzahl += p - pos;
+      while (q < p) { q++; load[q & (N - 1)] = m; }
+      count += p - pos;
       pos = p;
     }
-    return steil(p, m, rest, kurz) || steil(p, m, rest, lang);
+    return steep(p, m, remaining, shortLimit) || steep(p, m, remaining, longLimit);
   }
 
  private:
-  inline __attribute__((always_inline)) bool steil(int32_t p, int32_t m, int32_t rest, const Grenze &g) const {
-    return g.counts > 0 && rest <= g.bereich && anzahl > g.fenster &&
-           m - last[(p - g.fenster) & (N - 1)] >= g.counts;
+  inline __attribute__((always_inline)) bool steep(int32_t p, int32_t m, int32_t remaining, const Limit &g) const {
+    return g.counts > 0 && remaining <= g.range && count > g.window &&
+           m - load[(p - g.window) & (N - 1)] >= g.counts;
   }
 };

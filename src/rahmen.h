@@ -11,10 +11,10 @@
 #include <stdint.h>
 #include "pruefsumme.h"
 
-constexpr uint8_t RAHMEN_LAENGE = 8;
+constexpr uint8_t FRAME_LENGTH = 8;
 
 // crc8Init() muss vorher gelaufen sein
-inline void binaerRahmen(uint8_t f[RAHMEN_LAENGE], uint32_t seq, int32_t counts) {
+inline void binaryFrame(uint8_t f[FRAME_LENGTH], uint32_t seq, int32_t counts) {
   const uint32_t c = (uint32_t)counts;
   f[0] = 0xA5;
   f[1] = 0x5A;

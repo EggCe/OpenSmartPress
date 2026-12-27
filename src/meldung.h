@@ -8,16 +8,16 @@
 
 #include <Arduino.h>
 
-constexpr uint32_t WEBLOG_GROESSE = 4096;      // Zweierpotenz
+constexpr uint32_t WEBLOG_SIZE = 4096;      // Zweierpotenz
 
-extern char     webLog[WEBLOG_GROESSE];
+extern char     webLog[WEBLOG_SIZE];
 extern uint32_t webLogPos;                     // insgesamt geschriebene Zeichen
 
 // Meldungen gehen an USB UND in das Web-Log
-class Meldung : public Print {
+class Message : public Print {
 public:
   size_t write(uint8_t c) override { return write(&c, 1); }
   size_t write(const uint8_t *buf, size_t n) override;
 };
 
-extern Meldung meld;
+extern Message msg;

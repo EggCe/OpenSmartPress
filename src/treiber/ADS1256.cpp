@@ -10,24 +10,24 @@
 #include <hardware/timer.h>
 
 // Das Objekt mit aktivem DRDY-Interrupt (es gibt nur einen ADS1256)
-static ADS1256 *isrInstanz = nullptr;
-static bool     isrHandlerDa = false;   // GPIO-Handler auf Kern 1 eingetragen
+static ADS1256 *isrInstance = nullptr;
+static bool     isrHandlerSet = false;   // GPIO-Handler auf Kern 1 eingetragen
 
 // Warten ohne Funktionsaufruf in den Flash (aus dem Interrupt): mindestens 'us' Mikrosekunden
-static inline __attribute__((always_inline)) void warteUs(uint32_t us) {
+static inline __attribute__((always_inline)) void waitUs(uint32_t us) {
   const uint32_t t0 = time_us_32();
   while (time_us_32() - t0 <= us) { }
 }
 
 // Pegel eines Pins (GPIO 0..31) direkt aus dem SIO-Register. gpio_get() verzweigt auf dem RP2350
 // (48 GPIOs) und wird mit -Os nicht mehr eingebettet -> Aufruf in den Flash, im Interrupt verboten.
-static inline __attribute__((always_inline)) bool pinPegel(uint32_t pin) {
+static inline __attribute__((always_inline)) bool pinLevel(uint32_t pin) {
   return (sio_hw->gpio_in >> pin) & 1u;
 }
 
 // 3 Bytes lesen (0x00 senden) direkt über die SPI-Register: Takt, Modus und 8 Bit hat die
 // letzte beginTransaction() schon eingestellt. Bytes ohne Pause hintereinander (FIFO 8 tief).
-static inline __attribute__((always_inline)) void spiLesen3(spi_inst_t *spi, uint8_t *rx) {
+static inline __attribute__((always_inline)) void spiRead3(spi_inst_t *spi, uint8_t *rx) {
   spi_hw_t *hw = spi_get_hw(spi);
   while (hw->sr & SPI_SSPSR_RNE_BITS) (void)hw->dr;          // alte Empfangsdaten verwerfen
   for (int i = 0; i < 3; i++) {
@@ -49,13 +49,13 @@ const ADS1256::RateEntry ADS1256::RATES[] = {
 };
 
 // Sendedaten beim Lesen: 0x00 ist im RDATAC-Modus harmlos (weder SDATAC noch RESET)
-static const uint8_t NULLEN[3] = {0x00, 0x00, 0x00};
+static const uint8_t ZEROS[3] = {0x00, 0x00, 0x00};
 
-ADS1256::ADS1256(SPIClass &spi, uint8_t pinCS, uint8_t pinDRDY, int8_t pinPDWN, float vref, uint32_t spiTakt,
-                 float taktHz)
+ADS1256::ADS1256(SPIClass &spi, uint8_t pinCS, uint8_t pinDRDY, int8_t pinPDWN, float vref, uint32_t spiClock,
+                 float clockHz)
   : _spi(spi),
-    _spiSettings(spiTakt, MSBFIRST, SPI_MODE1),   // CPOL 0, CPHA 1
-    _spiTakt(spiTakt), _taktFaktor(taktHz / TAKT_NENN_HZ),
+    _spiSettings(spiClock, MSBFIRST, SPI_MODE1),   // CPOL 0, CPHA 1
+    _spiClock(spiClock), _clockFactor(clockHz / CLOCK_NOMINAL_HZ),
     _pinCS(pinCS), _pinDRDY(pinDRDY), _pinPDWN(pinPDWN), _vref(vref) {}
 
 // ---------------------------------------------------------------------------
@@ -73,28 +73,28 @@ void ADS1256::deselect() {
   delayMicroseconds(T11_US);       // t11: Mindestabstand zum nächsten Befehl
 }
 
-void ADS1256::sendCommandRoh(uint8_t cmd) {
+void ADS1256::sendCommandRaw(uint8_t cmd) {
   select();
   _spi.transfer(cmd);
   deselect();
 }
 
-void ADS1256::readRegistersRoh(uint8_t start, uint8_t *puffer, uint8_t anzahl) {
-  if (anzahl == 0) return;
+void ADS1256::readRegistersRaw(uint8_t start, uint8_t *buffer, uint8_t count) {
+  if (count == 0) return;
   select();
   _spi.transfer(CMD_RREG | (start & 0x0F));
-  _spi.transfer((uint8_t)(anzahl - 1));
+  _spi.transfer((uint8_t)(count - 1));
   delayMicroseconds(T6_US);        // t6: 50 tCLKIN warten, bevor Daten getaktet werden
-  for (uint8_t i = 0; i < anzahl; i++) puffer[i] = _spi.transfer(0xFF);
+  for (uint8_t i = 0; i < count; i++) buffer[i] = _spi.transfer(0xFF);
   deselect();
 }
 
-void ADS1256::writeRegistersRoh(uint8_t start, const uint8_t *daten, uint8_t anzahl) {
-  if (anzahl == 0) return;
+void ADS1256::writeRegistersRoh(uint8_t start, const uint8_t *data, uint8_t count) {
+  if (count == 0) return;
   select();
   _spi.transfer(CMD_WREG | (start & 0x0F));
-  _spi.transfer((uint8_t)(anzahl - 1));
-  for (uint8_t i = 0; i < anzahl; i++) _spi.transfer(daten[i]);
+  _spi.transfer((uint8_t)(count - 1));
+  for (uint8_t i = 0; i < count; i++) _spi.transfer(data[i]);
   deselect();
 }
 
@@ -103,27 +103,27 @@ void ADS1256::writeRegistersRoh(uint8_t start, const uint8_t *daten, uint8_t anz
 // ---------------------------------------------------------------------------
 void ADS1256::sendCommand(uint8_t cmd) {
   Pause p(*this);
-  sendCommandRoh(cmd);
+  sendCommandRaw(cmd);
 }
 
-void ADS1256::readRegisters(uint8_t start, uint8_t *puffer, uint8_t anzahl) {
+void ADS1256::readRegisters(uint8_t start, uint8_t *buffer, uint8_t count) {
   Pause p(*this);
-  readRegistersRoh(start, puffer, anzahl);
+  readRegistersRaw(start, buffer, count);
 }
 
 uint8_t ADS1256::readRegister(uint8_t reg) {
-  uint8_t wert = 0;
-  readRegisters(reg, &wert, 1);
-  return wert;
+  uint8_t value = 0;
+  readRegisters(reg, &value, 1);
+  return value;
 }
 
-void ADS1256::writeRegisters(uint8_t start, const uint8_t *daten, uint8_t anzahl) {
+void ADS1256::writeRegisters(uint8_t start, const uint8_t *data, uint8_t count) {
   Pause p(*this);
-  writeRegistersRoh(start, daten, anzahl);
+  writeRegistersRoh(start, data, count);
 }
 
-void ADS1256::writeRegister(uint8_t reg, uint8_t wert) {
-  writeRegisters(reg, &wert, 1);
+void ADS1256::writeRegister(uint8_t reg, uint8_t value) {
+  writeRegisters(reg, &value, 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -160,12 +160,12 @@ ADS1256::Status ADS1256::begin(const Config &cfg) {
 
   if (cfg.pgaCode > 6 || cfg.ainP > AINCOM || cfg.ainN > AINCOM ||
       rateFromCode(cfg.drateCode) == 0.0f) {
-    return Status::UNGUELTIGE_KONFIG;
+    return Status::INVALID_CONFIG;
   }
   _cfg = cfg;
   _chipId = 0xFF;
   _hwSpi = (&_spi == &SPI1) ? spi1 : spi0;
-  neuePeriode();
+  newPeriod();
 
   pinMode(_pinCS, OUTPUT);
   gpio_put(_pinCS, 1);
@@ -180,56 +180,56 @@ ADS1256::Status ADS1256::begin(const Config &cfg) {
   delay(50);                       // Versorgung und Quarzoszillator einschwingen lassen
 
   // 1) RESET; der Baustein kalibriert sich danach selbst (30 kSPS, < 1 ms)
-  sendCommandRoh(CMD_RESET);
+  sendCommandRaw(CMD_RESET);
   if (!waitCalibrationDone(1000)) return Status::TIMEOUT_RESET;
 
   // 2) Kontinuierliches Lesen sicher beenden
-  sendCommandRoh(CMD_SDATAC);
+  sendCommandRaw(CMD_SDATAC);
   delayMicroseconds(50);
 
   // 3) Chip-ID prüfen (obere 4 Bit des STATUS-Registers)
   uint8_t st = 0;
-  readRegistersRoh(REG_STATUS, &st, 1);
+  readRegistersRaw(REG_STATUS, &st, 1);
   _chipId = st >> 4;
-  if (_chipId != EXPECTED_ID) return Status::FALSCHE_CHIP_ID;
+  if (_chipId != EXPECTED_ID) return Status::WRONG_CHIP_ID;
 
   // 4) Register STATUS, MUX, ADCON, DRATE in einem Zug schreiben
-  uint8_t soll[4];
-  soll[0] = (uint8_t)((cfg.autoCal ? STATUS_ACAL : 0) | (cfg.buffer ? STATUS_BUFEN : 0)); // MSB zuerst
-  soll[1] = (uint8_t)((cfg.ainP << 4) | (cfg.ainN & 0x0F));
-  soll[2] = (uint8_t)(cfg.pgaCode & 0x07);   // CLKOUT aus, Sensorerkennung aus, PGA
-  soll[3] = cfg.drateCode;
-  writeRegistersRoh(REG_STATUS, soll, 4);
+  uint8_t wanted[4];
+  wanted[0] = (uint8_t)((cfg.autoCal ? STATUS_ACAL : 0) | (cfg.buffer ? STATUS_BUFEN : 0)); // MSB zuerst
+  wanted[1] = (uint8_t)((cfg.ainP << 4) | (cfg.ainN & 0x0F));
+  wanted[2] = (uint8_t)(cfg.pgaCode & 0x07);   // CLKOUT aus, Sensorerkennung aus, PGA
+  wanted[3] = cfg.drateCode;
+  writeRegistersRoh(REG_STATUS, wanted, 4);
   // Mit ACAL startet hier bereits eine Kalibrierung -> erst abwarten
-  if (!waitCalibrationDone(CAL_TIMEOUT_MS)) return Status::TIMEOUT_KALIBRIERUNG;
+  if (!waitCalibrationDone(CAL_TIMEOUT_MS)) return Status::TIMEOUT_CALIBRATION;
 
   // 5) Explizite Selbstkalibrierung (Offset + Gain) mit den endgültigen Einstellungen
-  sendCommandRoh(CMD_SELFCAL);
-  if (!waitCalibrationDone(CAL_TIMEOUT_MS)) return Status::TIMEOUT_KALIBRIERUNG;
+  sendCommandRaw(CMD_SELFCAL);
+  if (!waitCalibrationDone(CAL_TIMEOUT_MS)) return Status::TIMEOUT_CALIBRATION;
 
   // 6) Register zurücklesen und vergleichen (im STATUS nur ORDER/ACAL/BUFEN)
-  uint8_t ist[4];
-  readRegistersRoh(REG_STATUS, ist, 4);
-  if ((ist[0] & 0x0E) != soll[0] || ist[1] != soll[1] || ist[2] != soll[2] || ist[3] != soll[3]) {
-    return Status::REGISTER_FEHLER;
+  uint8_t is[4];
+  readRegistersRaw(REG_STATUS, is, 4);
+  if ((is[0] & 0x0E) != wanted[0] || is[1] != wanted[1] || is[2] != wanted[2] || is[3] != wanted[3]) {
+    return Status::REGISTER_ERROR;
   }
 
   // Ringpuffer leeren (ISR ist aus, daher gefahrlos), neue Zeitbasis
-  _ringEnde = _ringKopf;
+  _ringTail = _ringHead;
   _ringMax = 0;
-  _zeitbasisNeu = true;
+  _timebaseReset = true;
   clearOverruns();
-  return Status::ERFOLG;
+  return Status::SUCCESS;
 }
 
 const char *ADS1256::statusText(Status s) {
   switch (s) {
-    case Status::ERFOLG:               return "OK";
+    case Status::SUCCESS:               return "OK";
     case Status::TIMEOUT_RESET:        return "DRDY-Timeout nach RESET (Versorgung, DRDY-, SCLK-, DIN-, CS-Leitung pruefen)";
-    case Status::FALSCHE_CHIP_ID:      return "Falsche Chip-ID (DOUT-Leitung, SPI-Modus, Baustein pruefen)";
-    case Status::TIMEOUT_KALIBRIERUNG: return "DRDY-Timeout waehrend der Selbstkalibrierung";
-    case Status::REGISTER_FEHLER:      return "Zurueckgelesene Register stimmen nicht mit den Sollwerten ueberein";
-    case Status::UNGUELTIGE_KONFIG:    return "Ungueltige Konfiguration (PGA, Eingang oder Datenrate)";
+    case Status::WRONG_CHIP_ID:      return "Falsche Chip-ID (DOUT-Leitung, SPI-Modus, Baustein pruefen)";
+    case Status::TIMEOUT_CALIBRATION: return "DRDY-Timeout waehrend der Selbstkalibrierung";
+    case Status::REGISTER_ERROR:      return "Zurueckgelesene Register stimmen nicht mit den Sollwerten ueberein";
+    case Status::INVALID_CONFIG:    return "Ungueltige Konfiguration (PGA, Eingang oder Datenrate)";
   }
   return "Unbekannter Fehler";
 }
@@ -239,21 +239,21 @@ const char *ADS1256::statusText(Status s) {
 // ---------------------------------------------------------------------------
 
 // Periodendauer und Lückenschwelle (1,5 Perioden) zur aktuellen Datenrate
-void ADS1256::neuePeriode() {
+void ADS1256::newPeriod() {
   float sps = sampleRate();
   if (sps <= 0.0f) sps = 100.0f;
-  _periodeNs = (uint32_t)(1.0e9f / sps + 0.5f);
-  _lueckeUs  = (uint32_t)((float)_periodeNs * 1.5f / 1000.0f);
+  _periodNs = (uint32_t)(1.0e9f / sps + 0.5f);
+  _gapUs  = (uint32_t)((float)_periodNs * 1.5f / 1000.0f);
   // Verspätung, ab der das Lesen in die nächste Aktualisierung des Datenregisters fallen kann
-  const uint32_t periodeUs = _periodeNs / 1000u;
-  const uint32_t reserve = (periodeUs / 4u > 20u) ? periodeUs / 4u : 20u;
-  _spaetUs = periodeUs + reserve;
+  const uint32_t periodUs = _periodNs / 1000u;
+  const uint32_t reserve = (periodUs / 4u > 20u) ? periodUs / 4u : 20u;
+  _lateUs = periodUs + reserve;
 }
 
 bool ADS1256::startContinuous() {
   if (_continuous) return true;
   // Timeout: zwei Wandlungsperioden + Reserve (bei 2,5 SPS also ca. 0,85 s)
-  const uint32_t timeoutMs = 2u * (_periodeNs / 1000000u) + 50u;
+  const uint32_t timeoutMs = 2u * (_periodNs / 1000000u) + 50u;
 
   // RDATAC soll kurz NACH einer fallenden DRDY-Flanke kommen. Dazu erst den
   // anstehenden Wert per RDATA abholen (DRDY geht dabei HIGH) und dann auf
@@ -262,8 +262,8 @@ bool ADS1256::startContinuous() {
   select();
   _spi.transfer(CMD_RDATA);
   delayMicroseconds(T6_US);
-  uint8_t verwerfen[3];
-  _spi.transfer(NULLEN, verwerfen, 3);
+  uint8_t discard[3];
+  _spi.transfer(ZEROS, discard, 3);
   deselect();
   if (!waitDRDY(timeoutMs)) return false;
 
@@ -271,7 +271,7 @@ bool ADS1256::startContinuous() {
   select();
   _spi.transfer(CMD_RDATAC);
   delayMicroseconds(T6_US);
-  _spi.transfer(NULLEN, verwerfen, 3);
+  _spi.transfer(ZEROS, discard, 3);
   deselect();
 
   _continuous = true;
@@ -284,33 +284,33 @@ void ADS1256::stopContinuous() {
   disableDrdyInterrupt();
   _continuous = false;
   // SDATAC kurz nach einer DRDY-Flanke senden. Bei Timeout trotzdem senden.
-  waitDRDY(2u * (_periodeNs / 1000000u) + 50u);
-  sendCommandRoh(CMD_SDATAC);
+  waitDRDY(2u * (_periodNs / 1000000u) + 50u);
+  sendCommandRaw(CMD_SDATAC);
 }
 
-bool ADS1256::popSample(Messwert &m) {
-  const uint32_t ende = _ringEnde;
-  if (_ringKopf == ende) return false;
+bool ADS1256::popSample(Sample &m) {
+  const uint32_t end = _ringTail;
+  if (_ringHead == end) return false;
   __dmb();                          // erst Kopf lesen, dann Daten
-  m = _ring[ende & (RING_GROESSE - 1)];
+  m = _ring[end & (RING_SIZE - 1)];
   __dmb();                          // erst Daten kopieren, dann Platz freigeben
-  _ringEnde = ende + 1;
+  _ringTail = end + 1;
   return true;
 }
 
 uint32_t ADS1256::available() const {
-  return _ringKopf - _ringEnde;
+  return _ringHead - _ringTail;
 }
 
 void ADS1256::flush() {
-  _ringEnde = _ringKopf;           // nur vom Verbraucher (loop) aufrufen
+  _ringTail = _ringHead;           // nur vom Verbraucher (loop) aufrufen
 }
 
 void ADS1256::clearOverruns() {
   noInterrupts();
-  _verlorenIsr = 0;
-  _verlorenVoll = 0;
-  _verlorenLuecke = 0;
+  _lostIsr = 0;
+  _lostFull = 0;
+  _lostGap = 0;
   interrupts();
 }
 
@@ -318,95 +318,95 @@ void ADS1256::clearOverruns() {
 // DRDY-Interrupt
 // ---------------------------------------------------------------------------
 // Geteilter GPIO-Interrupt dieses Kerns: nur auf die eigene fallende DRDY-Flanke reagieren
-void __not_in_flash_func(ADS1256::isrRoh)() {
-  ADS1256 *a = isrInstanz;
+void __not_in_flash_func(ADS1256::isrRaw)() {
+  ADS1256 *a = isrInstance;
   if (!a) return;
   const uint32_t pin = a->_pinDRDY;
-  const uint32_t maske = (uint32_t)GPIO_IRQ_EDGE_FALL << (4u * (pin % 8u));
+  const uint32_t mask = (uint32_t)GPIO_IRQ_EDGE_FALL << (4u * (pin % 8u));
   io_bank0_irq_ctrl_hw_t *ctrl = get_core_num() ? &io_bank0_hw->proc1_irq_ctrl : &io_bank0_hw->proc0_irq_ctrl;
-  if (!(ctrl->ints[pin / 8u] & maske)) return;
-  io_bank0_hw->intr[pin / 8u] = maske;                       // Flanke quittieren (wie gpio_acknowledge_irq)
-  a->isrLesen();
+  if (!(ctrl->ints[pin / 8u] & mask)) return;
+  io_bank0_hw->intr[pin / 8u] = mask;                       // Flanke quittieren (wie gpio_acknowledge_irq)
+  a->isrRead();
 }
 
-void __not_in_flash_func(ADS1256::isrLesen)() {
-  const uint32_t jetzt = time_us_32();                       // gleiche Zeitbasis wie micros()
+void __not_in_flash_func(ADS1256::isrRead)() {
+  const uint32_t now = time_us_32();                       // gleiche Zeitbasis wie micros()
   if (!_continuous) return;
 
   // --- Laufende Nummer, Lücken aus dem Zeitabstand erkennen ---
   uint32_t seq = _seq;
-  bool spaet = false;
-  if (_zeitbasisNeu) {
-    _zeitbasisNeu = false;
+  bool late = false;
+  if (_timebaseReset) {
+    _timebaseReset = false;
   } else {
-    const uint32_t dt = jetzt - _letzteFlanke;
-    spaet = dt > _spaetUs;
-    if (dt > _lueckeUs) {
+    const uint32_t dt = now - _lastEdge;
+    late = dt > _lateUs;
+    if (dt > _gapUs) {
       // Anzahl Perioden seit der letzten Flanke (gerundet), davon ist eine diese. Bis 3,5 s
       // Lücke reicht 32-Bit-Rechnung (Divisionsbefehl des Cortex-M33); 64 Bit (Bibliotheksaufruf,
       // im RAM) nur für noch längere Lücken.
-      const uint32_t perioden = (dt < 3500000u)
-          ? (dt * 1000u + _periodeNs / 2u) / _periodeNs
-          : (uint32_t)(((uint64_t)dt * 1000u + _periodeNs / 2u) / _periodeNs);
-      if (perioden > 1) {
-        seq += perioden - 1;
-        _verlorenLuecke = _verlorenLuecke + (perioden - 1);
+      const uint32_t periods = (dt < 3500000u)
+          ? (dt * 1000u + _periodNs / 2u) / _periodNs
+          : (uint32_t)(((uint64_t)dt * 1000u + _periodNs / 2u) / _periodNs);
+      if (periods > 1) {
+        seq += periods - 1;
+        _lostGap = _lostGap + (periods - 1);
       }
     }
   }
-  _letzteFlanke = jetzt;
+  _lastEdge = now;
   _seq = seq + 1;
 
   // --- Interrupt kam deutlich zu spät (z. B. Kern 1 war beim Flash-Schreiben angehalten):
   //     Der Zeitpunkt im Wandlertakt ist unbekannt, das Lesen könnte in die Aktualisierung
   //     des Datenregisters fallen und einen zerrissenen Wert liefern -> nicht lesen, als
   //     verloren zählen (die Lücke in seq zeigt ihn an) ---
-  if (spaet) {
-    _verlorenLuecke = _verlorenLuecke + 1;
+  if (late) {
+    _lostGap = _lostGap + 1;
     return;
   }
 
   // --- Ist DRDY schon wieder HIGH, steht die nächste Aktualisierung bevor:
   //     Lesen könnte einen zerrissenen Wert liefern -> verwerfen ---
-  if (pinPegel(_pinDRDY)) {
-    _verlorenIsr = _verlorenIsr + 1;
+  if (pinLevel(_pinDRDY)) {
+    _lostIsr = _lostIsr + 1;
     return;
   }
 
   // --- 24 Bit lesen (im RDATAC-Modus ohne Befehl und ohne t6) ---
   uint8_t rx[3];
   gpio_put(_pinCS, 0);
-  spiLesen3(_hwSpi, rx);
-  warteUs(T10_US);
+  spiRead3(_hwSpi, rx);
+  waitUs(T10_US);
   gpio_put(_pinCS, 1);
-  const int32_t wert = signExtend24(((uint32_t)rx[0] << 16) | ((uint32_t)rx[1] << 8) | rx[2]);
+  const int32_t value = signExtend24(((uint32_t)rx[0] << 16) | ((uint32_t)rx[1] << 8) | rx[2]);
 
   // --- In den Ringpuffer ---
-  const uint32_t kopf = _ringKopf;
-  const uint32_t fuellung = kopf - _ringEnde;
-  if (fuellung >= RING_GROESSE) {
-    _verlorenVoll = _verlorenVoll + 1;
+  const uint32_t header = _ringHead;
+  const uint32_t fill = header - _ringTail;
+  if (fill >= RING_SIZE) {
+    _lostFull = _lostFull + 1;
   } else {
-    Messwert &m = _ring[kopf & (RING_GROESSE - 1)];
+    Sample &m = _ring[header & (RING_SIZE - 1)];
     m.seq = seq;
-    m.tMikros = jetzt;
-    m.counts = wert;
+    m.tMicros = now;
+    m.counts = value;
     __dmb();                        // Daten vor dem Kopf sichtbar machen
-    _ringKopf = kopf + 1;
-    if (fuellung + 1 > _ringMax) _ringMax = fuellung + 1;
+    _ringHead = header + 1;
+    if (fill + 1 > _ringMax) _ringMax = fill + 1;
   }
 
   DrdyCallback cb = _callback;
-  if (cb) cb(jetzt, wert);         // z. B. Kraftüberwachung des Antriebs (auch bei vollem Puffer)
+  if (cb) cb(now, value);         // z. B. Kraftüberwachung des Antriebs (auch bei vollem Puffer)
 }
 
 // Nur auf Kern 1 aufrufen (der Interrupt gehört dem aufrufenden Kern)
 void ADS1256::enableDrdyInterrupt() {
   if (_irqEnabled) return;
-  isrInstanz = this;
-  if (!isrHandlerDa) {
-    gpio_add_raw_irq_handler(_pinDRDY, isrRoh);
-    isrHandlerDa = true;
+  isrInstance = this;
+  if (!isrHandlerSet) {
+    gpio_add_raw_irq_handler(_pinDRDY, isrRaw);
+    isrHandlerSet = true;
   }
   // Höchste Priorität, damit z. B. der PWM-Interrupt des Antriebs das Lesen nicht verzögert
   // (wichtig ab ca. 7500 SPS). Gilt für alle GPIO-Interrupts dieses Kerns.
@@ -430,21 +430,21 @@ bool ADS1256::dataReady() const {
   return !gpio_get(_pinDRDY);
 }
 
-int32_t ADS1256::readData(uint32_t *zeitMikros) {
+int32_t ADS1256::readData(uint32_t *timeMicros) {
   if (_continuous) return 0;       // im Dauerbetrieb popSample() benutzen
-  if (zeitMikros) *zeitMikros = micros();
+  if (timeMicros) *timeMicros = micros();
   select();
   _spi.transfer(CMD_RDATA);
   delayMicroseconds(T6_US);        // t6 einhalten
   uint8_t rx[3];
-  _spi.transfer(NULLEN, rx, 3);
+  _spi.transfer(ZEROS, rx, 3);
   deselect();
   return signExtend24(((uint32_t)rx[0] << 16) | ((uint32_t)rx[1] << 8) | rx[2]);
 }
 
 bool ADS1256::isClipped(int32_t counts) {
   // kleiner Sicherheitsabstand (ca. 0,1 %) zum Vollausschlag
-  return counts >= CLIP_GRENZE || counts <= -CLIP_GRENZE;
+  return counts >= CLIP_LIMIT || counts <= -CLIP_LIMIT;
 }
 
 // ---------------------------------------------------------------------------
@@ -458,15 +458,15 @@ bool ADS1256::setDataRate(uint8_t drateCode) {
     writeRegistersRoh(REG_DRATE, &drateCode, 1);
     ok = waitCalibrationDone(CAL_TIMEOUT_MS);   // Auto-Kalibrierung (falls ACAL)
     if (ok && !_cfg.autoCal) {
-      sendCommandRoh(CMD_SELFCAL);
+      sendCommandRaw(CMD_SELFCAL);
       ok = waitCalibrationDone(CAL_TIMEOUT_MS);
     }
-    uint8_t ist = 0;
-    readRegistersRoh(REG_DRATE, &ist, 1);
-    if (ok) ok = (ist == drateCode);
+    uint8_t is = 0;
+    readRegistersRaw(REG_DRATE, &is, 1);
+    if (ok) ok = (is == drateCode);
     if (ok) _cfg.drateCode = drateCode;
-    neuePeriode();                  // vor dem Neustart, damit die Lückenerkennung stimmt
-    _zeitbasisNeu = true;
+    newPeriod();                  // vor dem Neustart, damit die Lückenerkennung stimmt
+    _timebaseReset = true;
   }
   flush();                          // Werte mit alter Rate verwerfen
   return ok;
@@ -476,7 +476,7 @@ bool ADS1256::selfCalibrate() {
   bool ok;
   {
     Pause p(*this);
-    sendCommandRoh(CMD_SELFCAL);
+    sendCommandRaw(CMD_SELFCAL);
     ok = waitCalibrationDone(CAL_TIMEOUT_MS);
   }
   return ok;
@@ -500,11 +500,11 @@ bool ADS1256::codeFromRate(float sps, uint8_t &code) {
   return false;
 }
 
-bool ADS1256::codeFuerRate(float sps, uint8_t &code) const {
+bool ADS1256::codeForRate(float sps, uint8_t &code) const {
   if (codeFromRate(sps, code)) return true;
   for (uint8_t i = 0; i < rateCount(); i++) {
-    const float ist = RATES[i].sps * _taktFaktor;
-    if (fabsf(ist - sps) <= 0.01f * ist) { code = RATES[i].code; return true; }
+    const float is = RATES[i].sps * _clockFactor;
+    if (fabsf(is - sps) <= 0.01f * is) { code = RATES[i].code; return true; }
   }
   return false;
 }

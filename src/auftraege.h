@@ -7,25 +7,25 @@
 #include <Arduino.h>
 #include "statistik.h"
 
-enum Auftrag : uint8_t {
-  AUFTRAG_KEIN = 0, AUFTRAG_TARA, AUFTRAG_KALIBRIEREN, AUFTRAG_RAUSCHEN, AUFTRAG_VERGLEICH
+enum Job : uint8_t {
+  JOB_NONE = 0, JOB_TARE, JOB_CALIBRATE, JOB_NOISE, JOB_COMPARE
 };
 
-constexpr uint8_t VERGLEICH_MAX = 16;
-extern const float VERGLEICH_STANDARD[8];
+constexpr uint8_t COMPARE_MAX = 16;
+extern const float COMPARE_DEFAULT[8];
 
-bool auftragLaeuft();                                  // Auftrag oder Rauschvergleich aktiv
-void starteAuftrag(Auftrag a, uint32_t n, uint32_t verwerfen = 0);
-void starteKalibrierung(float gewichtG, uint32_t n);
-void auftragAbbrechen(const char *grund);
-void auftragUebersteuert();                            // ADC war während der Aufnahme übersteuert
+bool jobRunning();                                  // Auftrag oder Rauschvergleich aktiv
+void startJob(Job a, uint32_t n, uint32_t discard = 0);
+void startCalibration(float weightG, uint32_t n);
+void abortJob(const char *reason);
+void jobClipped();                            // ADC war während der Aufnahme übersteuert
 // Messwert an einen laufenden Auftrag geben. Rückgabe true, wenn ein Auftrag lief.
-bool auftragMesswert(const ADS1256::Messwert &m);
+bool jobSample(const ADS1256::Sample &m);
 
-void starteVergleich(float sekunden, const float *raten, uint8_t anzahl);
-bool vergleichFaellig();                               // nächster Ratenwechsel steht an
-void vergleichSchritt();                               // aus loop(), nicht während der Verarbeitung
+void startCompare(float seconds, const float *rates, uint8_t count);
+bool compareDue();                               // nächster Ratenwechsel steht an
+void compareStep();                               // aus loop(), nicht während der Verarbeitung
 
 // Letzte Rauschanalyse ('n') und letzter vollständiger Rauschvergleich ('nv') für die MCP-Diagnose
-bool    letzteRauschanalyse(RauschErgebnis &e, uint32_t &zeitMs);          // false: keine seit dem Einschalten
-uint8_t letzterRauschvergleich(const RauschErgebnis *&e, uint32_t &zeitMs); // Anzahl Raten, 0 = keiner
+bool    lastNoiseAnalysis(NoiseResult &e, uint32_t &timeMs);          // false: keine seit dem Einschalten
+uint8_t lastNoiseCompare(const NoiseResult *&e, uint32_t &timeMs); // Anzahl Raten, 0 = keiner

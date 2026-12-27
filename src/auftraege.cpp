@@ -13,188 +13,188 @@
 
 static constexpr uint32_t N_MAX = 2000000UL;
 
-const float VERGLEICH_STANDARD[8] = {100, 500, 1000, 2000, 3750, 7500, 15000, 30000};
+const float COMPARE_DEFAULT[8] = {100, 500, 1000, 2000, 3750, 7500, 15000, 30000};
 
 // Auftrag (Tara, Kalibrierung, Rauschanalyse)
-static Auftrag   auftrag = AUFTRAG_KEIN;
-static uint32_t  auftragN = 0;
-static uint32_t  auftragVerwerfen = 0;    // Einschwingwerte am Anfang überspringen
-static float     auftragGewichtG = 0.0f;
-static bool      auftragClip = false;
-static Statistik stat;
+static Job   job = JOB_NONE;
+static uint32_t  jobN = 0;
+static uint32_t  discardJob = 0;    // Einschwingwerte am Anfang überspringen
+static float     jobWeightG = 0.0f;
+static bool      jobClip = false;
+static Statistics stat;
 
 // Rauschvergleich über mehrere Datenraten
-static bool           vergleichAktiv = false;
-static bool           vergleichWeiter = false;   // nächster Schritt in loop() fällig
-static float          vergleichRaten[VERGLEICH_MAX];
-static RauschErgebnis vergleichErg[VERGLEICH_MAX];
-static uint8_t        vergleichAnzahl = 0;
-static uint8_t        vergleichIndex = 0;
-static float          vergleichSekunden = 3.0f;
-static uint8_t        vergleichStartCode = ADS1256::DR_100;
-static uint8_t        vergleichFertig = 0;        // Raten im letzten vollständigen Vergleich
-static uint32_t       vergleichZeitMs = 0;
+static bool           compareActive = false;
+static bool           compareNext = false;   // nächster Schritt in loop() fällig
+static float          compareRates[COMPARE_MAX];
+static NoiseResult compareResults[COMPARE_MAX];
+static uint8_t        compareCount = 0;
+static uint8_t        compareIndex = 0;
+static float          compareSeconds = 3.0f;
+static uint8_t        compareStartCode = ADS1256::DR_100;
+static uint8_t        compareDone = 0;        // Raten im letzten vollständigen Vergleich
+static uint32_t       compareTimeMs = 0;
 
 // Letzte Rauschanalyse
-static RauschErgebnis rauschLetzte;
-static uint32_t       rauschZeitMs = 0;
-static bool           rauschDa = false;
+static NoiseResult noiseLast;
+static uint32_t       noiseTimeMs = 0;
+static bool           noisePresent = false;
 
-static void druckeRauschen(const RauschErgebnis &e);
-static void druckeRauschZeile(const RauschErgebnis &e);
-static void druckeVergleichstabelle();
-static void vergleichBeenden(bool abgebrochen);
+static void printNoise(const NoiseResult &e);
+static void printNoiseLine(const NoiseResult &e);
+static void printCompareTable();
+static void compareFinish(bool aborted);
 
 // ===========================================================================
 // Aufträge
 // ===========================================================================
-bool auftragLaeuft() {
-  return auftrag != AUFTRAG_KEIN || vergleichAktiv;
+bool jobRunning() {
+  return job != JOB_NONE || compareActive;
 }
 
-void starteAuftrag(Auftrag a, uint32_t n, uint32_t verwerfen) {
+void startJob(Job a, uint32_t n, uint32_t discard) {
   if (n < 2) n = 2;
   if (n > N_MAX) n = N_MAX;
   float sps = ads.sampleRate();
-  stat.reset(blockLaenge10());
-  auftrag = a;
-  auftragN = n;
-  auftragVerwerfen = verwerfen;
-  auftragClip = false;
+  stat.reset(blockLength10());
+  job = a;
+  jobN = n;
+  discardJob = discard;
+  jobClip = false;
   ads.flush();                     // nur Werte ab jetzt auswerten
-  messTimeoutNeustart();
-  if (a == AUFTRAG_VERGLEICH) {
-    meld.printf("# Rauschvergleich %u/%u: %.1f SPS, %lu Messungen (ca. %.1f s) ...\n",
-                vergleichIndex + 1, vergleichAnzahl, sps, (unsigned long)n, (double)n / sps);
+  sampleTimeoutRestart();
+  if (a == JOB_COMPARE) {
+    msg.printf("# Rauschvergleich %u/%u: %.1f SPS, %lu Messungen (ca. %.1f s) ...\n",
+                compareIndex + 1, compareCount, sps, (unsigned long)n, (double)n / sps);
     return;
   }
-  const char *name = (a == AUFTRAG_TARA) ? "Tara" : (a == AUFTRAG_KALIBRIEREN) ? "Kalibrierung" : "Rauschanalyse";
-  meld.printf("# %s: nehme %lu Messungen auf (ca. %.1f s), Abbruch mit 'x' ...\n",
+  const char *name = (a == JOB_TARE) ? "Tara" : (a == JOB_CALIBRATE) ? "Kalibrierung" : "Rauschanalyse";
+  msg.printf("# %s: nehme %lu Messungen auf (ca. %.1f s), Abbruch mit 'x' ...\n",
               name, (unsigned long)n, (double)n / sps);
 }
 
-void starteKalibrierung(float gewichtG, uint32_t n) {
-  auftragGewichtG = gewichtG;
-  starteAuftrag(AUFTRAG_KALIBRIEREN, n);
+void startCalibration(float weightG, uint32_t n) {
+  jobWeightG = weightG;
+  startJob(JOB_CALIBRATE, n);
 }
 
-void auftragAbbrechen(const char *grund) {
-  if (!auftragLaeuft()) return;
-  auftrag = AUFTRAG_KEIN;
-  meld.printf("# Auftrag abgebrochen: %s\n", grund);
-  if (vergleichAktiv) vergleichBeenden(true);
+void abortJob(const char *reason) {
+  if (!jobRunning()) return;
+  job = JOB_NONE;
+  msg.printf("# Auftrag abgebrochen: %s\n", reason);
+  if (compareActive) compareFinish(true);
 }
 
-void auftragUebersteuert() {
-  auftragClip = true;
+void jobClipped() {
+  jobClip = true;
 }
 
-RauschErgebnis rauschErgebnis(const Statistik &s, bool clip) {
-  RauschErgebnis e;
+NoiseResult noiseResult(const Statistics &s, bool clip) {
+  NoiseResult e;
   e.sps      = ads.sampleRate();
-  e.n        = s.roh.n;
-  e.verloren = s.verloren();
-  e.rateIst  = s.rateIst();
-  e.mittel   = s.roh.mittel;
-  e.sigma    = s.roh.stdAbw();
+  e.n        = s.raw.n;
+  e.lost = s.lost();
+  e.rateActual  = s.rateActual();
+  e.mean   = s.raw.mean;
+  e.sigma    = s.raw.stdDev();
   e.minimum  = s.minimum;
   e.maximum  = s.maximum;
-  e.bloecke  = s.block.n;
-  e.sigma10  = (s.block.n >= 5) ? s.block.stdAbw() : 0.0;
+  e.blocks  = s.block.n;
+  e.sigma10  = (s.block.n >= 5) ? s.block.stdDev() : 0.0;
   e.clip     = clip;
   return e;
 }
 
-static void auftragFertig() {
-  Auftrag a = auftrag;
-  auftrag = AUFTRAG_KEIN;
+static void finishJob() {
+  Job a = job;
+  job = JOB_NONE;
 
-  const double uvProCount = ads.microvoltsPerCount();
-  const double sigma = stat.roh.stdAbw();
-  uint32_t verloren = stat.verloren();
+  const double uvPerCount = ads.microvoltsPerCount();
+  const double sigma = stat.raw.stdDev();
+  uint32_t lost = stat.lost();
 
-  if (auftragClip) {
-    meld.println(F("# WARNUNG: Waehrend der Aufnahme war der ADC uebersteuert - Ergebnis unbrauchbar!"));
+  if (jobClip) {
+    msg.println(F("# WARNUNG: Waehrend der Aufnahme war der ADC uebersteuert - Ergebnis unbrauchbar!"));
   }
-  if (verloren > 0 && a != AUFTRAG_VERGLEICH) {
-    meld.printf("# Hinweis: %lu Messwerte gingen waehrend der Aufnahme verloren.\n", (unsigned long)verloren);
+  if (lost > 0 && a != JOB_COMPARE) {
+    msg.printf("# Hinweis: %lu Messwerte gingen waehrend der Aufnahme verloren.\n", (unsigned long)lost);
   }
 
-  if (a == AUFTRAG_TARA) {
-    if (auftragClip) { meld.println(F("# Tara NICHT uebernommen.")); return; }
-    cfg.tara = stat.roh.mittel;
-    antriebSenden(antrieb::BefehlTyp::PARAM, 0);   // Kraftüberwachung und Lastanzeige sofort mit neuer Tara
-    meld.printf("# Tara gesetzt: %.1f Counts (%.3f uV Brueckenoffset), Streuung %.2f Counts\n",
-                cfg.tara, cfg.tara * uvProCount, sigma);
-    meld.println(F("# Mit 's' dauerhaft speichern."));
-    sendeCfg();
+  if (a == JOB_TARE) {
+    if (jobClip) { msg.println(F("# Tara NICHT uebernommen.")); return; }
+    cfg.tare = stat.raw.mean;
+    driveSend(drive::CommandType::PARAM, 0);   // Kraftüberwachung und Lastanzeige sofort mit neuer Tara
+    msg.printf("# Tara gesetzt: %.1f Counts (%.3f uV Brueckenoffset), Streuung %.2f Counts\n",
+                cfg.tare, cfg.tare * uvPerCount, sigma);
+    msg.println(F("# Mit 's' dauerhaft speichern."));
+    sendCfg();
     return;
   }
 
-  if (a == AUFTRAG_KALIBRIEREN) {
-    double delta = stat.roh.mittel - cfg.tara;
+  if (a == JOB_CALIBRATE) {
+    double delta = stat.raw.mean - cfg.tare;
     // Unsicherheit des MITTELWERTS (nicht des Einzelwerts!). Aus den 0,1-s-Blockmitteln
     // geschätzt, damit langsames Rauschen und Drift mitzählen; sonst aus der Rohstreuung.
-    const double sem = (stat.block.n >= 5) ? stat.block.stdAbw() / sqrt((double)stat.block.n)
-                                           : sigma / sqrt((double)stat.roh.n);
+    const double sem = (stat.block.n >= 5) ? stat.block.stdDev() / sqrt((double)stat.block.n)
+                                           : sigma / sqrt((double)stat.raw.n);
     const double semDiff = sem * M_SQRT2;          // Tara und Kalibrierung je mit eigener Unsicherheit
-    double mindest = 10.0 * semDiff;
-    if (mindest < 20.0) mindest = 20.0;            // absolute Untergrenze (ca. 2 g bei 10 Counts/g)
-    if (auftragClip || fabs(delta) < mindest) {
-      meld.printf("# FEHLER: Signalaenderung zu klein oder ungueltig (%.1f Counts, noetig mind. %.1f Counts; "
-                  "Unsicherheit des Mittelwerts %.2f Counts).\n", delta, mindest, sem);
-      meld.println(F("# Liegt das Gewicht auf? Wurde vorher ohne Last tariert? Faktor NICHT geaendert."));
+    double minimumDelta = 10.0 * semDiff;
+    if (minimumDelta < 20.0) minimumDelta = 20.0;            // absolute Untergrenze (ca. 2 g bei 10 Counts/g)
+    if (jobClip || fabs(delta) < minimumDelta) {
+      msg.printf("# FEHLER: Signalaenderung zu klein oder ungueltig (%.1f Counts, noetig mind. %.1f Counts; "
+                  "Unsicherheit des Mittelwerts %.2f Counts).\n", delta, minimumDelta, sem);
+      msg.println(F("# Liegt das Gewicht auf? Wurde vorher ohne Last tariert? Faktor NICHT geaendert."));
       return;
     }
-    cfg.faktor = (float)(delta / (double)auftragGewichtG);   // Vorzeichen bleibt erhalten
-    cfg.kalibriert = 1;
-    antriebSenden(antrieb::BefehlTyp::PARAM, 0);
+    cfg.factor = (float)(delta / (double)jobWeightG);   // Vorzeichen bleibt erhalten
+    cfg.calibrated = 1;
+    driveSend(drive::CommandType::PARAM, 0);
     // Plausibilität: daraus berechnete Empfindlichkeit der Zelle in mV/V
-    double empf = fabs((double)cfg.faktor) * NENNLAST_G * uvProCount / 1000.0 / ERREGUNG_V;
-    meld.printf("# Kalibriert mit %.2f g: Aenderung %.1f Counts (%.3f uV)\n",
-                auftragGewichtG, delta, delta * uvProCount);
-    meld.printf("# Kalibrierfaktor: %.5f Counts/g%s\n", cfg.faktor,
-                cfg.faktor < 0 ? "  (negativ: Signal ist verpolt, wird automatisch beruecksichtigt)" : "");
-    const double relUnsich = 100.0 * semDiff / fabs(delta);
-    meld.printf("# Statistische Unsicherheit des Faktors: +-%.3f %% (= +-%.1f g bei %.0f kg)\n",
-                relUnsich, relUnsich / 100.0 * NENNLAST_G, NENNLAST_G / 1000.0);
-    if (auftragGewichtG < 0.05f * NENNLAST_G) {
-      meld.printf("# Hinweis: Kalibriergewicht ist klein (%.0f g < 5 %% der Nennlast). Fehler im Faktor wachsen\n"
+    double sensitivity = fabs((double)cfg.factor) * RATED_LOAD_G * uvPerCount / 1000.0 / EXCITATION_V;
+    msg.printf("# Kalibriert mit %.2f g: Aenderung %.1f Counts (%.3f uV)\n",
+                jobWeightG, delta, delta * uvPerCount);
+    msg.printf("# Kalibrierfaktor: %.5f Counts/g%s\n", cfg.factor,
+                cfg.factor < 0 ? "  (negativ: Signal ist verpolt, wird automatisch beruecksichtigt)" : "");
+    const double relUncertainty = 100.0 * semDiff / fabs(delta);
+    msg.printf("# Statistische Unsicherheit des Faktors: +-%.3f %% (= +-%.1f g bei %.0f kg)\n",
+                relUncertainty, relUncertainty / 100.0 * RATED_LOAD_G, RATED_LOAD_G / 1000.0);
+    if (jobWeightG < 0.05f * RATED_LOAD_G) {
+      msg.printf("# Hinweis: Kalibriergewicht ist klein (%.0f g < 5 %% der Nennlast). Fehler im Faktor wachsen\n"
                   "#          bis zur Nennlast mit. Fuer beste Genauigkeit mind. %.0f kg (10 %%) verwenden.\n",
-                  auftragGewichtG, NENNLAST_G * 0.1 / 1000.0);
+                  jobWeightG, RATED_LOAD_G * 0.1 / 1000.0);
     }
-    meld.printf("# Entspricht einer Empfindlichkeit von %.3f mV/V bei %.0f kg", empf, NENNLAST_G / 1000.0);
-    meld.println((empf < 0.8 || empf > 2.4) ? F("  -> AUSSERHALB des erwarteten Bereichs 1,0-2,0 mV/V, bitte pruefen!")
+    msg.printf("# Entspricht einer Empfindlichkeit von %.3f mV/V bei %.0f kg", sensitivity, RATED_LOAD_G / 1000.0);
+    msg.println((sensitivity < 0.8 || sensitivity > 2.4) ? F("  -> AUSSERHALB des erwarteten Bereichs 1,0-2,0 mV/V, bitte pruefen!")
                                             : F("  -> plausibel"));
-    meld.println(F("# Mit 's' dauerhaft speichern."));
-    sendeCfg();
+    msg.println(F("# Mit 's' dauerhaft speichern."));
+    sendCfg();
     return;
   }
 
-  RauschErgebnis e = rauschErgebnis(stat, auftragClip);
-  if (a == AUFTRAG_RAUSCHEN) {
-    rauschLetzte = e;
-    rauschZeitMs = millis();
-    rauschDa = true;
-    druckeRauschen(e);
-    druckeRauschZeile(e);
+  NoiseResult e = noiseResult(stat, jobClip);
+  if (a == JOB_NOISE) {
+    noiseLast = e;
+    noiseTimeMs = millis();
+    noisePresent = true;
+    printNoise(e);
+    printNoiseLine(e);
     return;
   }
 
   // ----- ein Schritt des Rauschvergleichs -----
-  if (vergleichIndex < VERGLEICH_MAX) vergleichErg[vergleichIndex] = e;
-  druckeRauschZeile(e);
-  vergleichIndex++;
-  vergleichWeiter = true;          // Ratenwechsel erst in loop(), nicht mitten in der Verarbeitung
+  if (compareIndex < COMPARE_MAX) compareResults[compareIndex] = e;
+  printNoiseLine(e);
+  compareIndex++;
+  compareNext = true;          // Ratenwechsel erst in loop(), nicht mitten in der Verarbeitung
 }
 
-bool auftragMesswert(const ADS1256::Messwert &m) {
-  if (auftrag == AUFTRAG_KEIN) return false;
-  if (auftragVerwerfen > 0) {
-    auftragVerwerfen--;            // Einschwingen nach Ratenwechsel
+bool jobSample(const ADS1256::Sample &m) {
+  if (job == JOB_NONE) return false;
+  if (discardJob > 0) {
+    discardJob--;            // Einschwingen nach Ratenwechsel
   } else {
     stat.add(m);
-    if (stat.roh.n >= auftragN) auftragFertig();
+    if (stat.raw.n >= jobN) finishJob();
   }
   return true;
 }
@@ -202,147 +202,147 @@ bool auftragMesswert(const ADS1256::Messwert &m) {
 // ===========================================================================
 // Rauschanalyse: Ausgabe
 // ===========================================================================
-static void druckeRauschen(const RauschErgebnis &e) {
+static void printNoise(const NoiseResult &e) {
   const double uv = ads.microvoltsPerCount();
-  const double fa = fabs((double)cfg.faktor);
+  const double absFactor = fabs((double)cfg.factor);
   const double ss = (double)e.maximum - (double)e.minimum;
-  const char *unkal = cfg.kalibriert ? "" : "  (g unkalibriert!)";
+  const char *uncalNote = cfg.calibrated ? "" : "  (g unkalibriert!)";
 
-  meld.println(F("# ================= Rauschanalyse ================="));
-  meld.printf("# Messungen:          %lu bei %.1f SPS (gemessen %.2f SPS), PGA %u, ungefiltert\n",
-              (unsigned long)e.n, e.sps, e.rateIst, ads.gain());
-  meld.printf("# Verlorene Werte:    %lu\n", (unsigned long)e.verloren);
-  meld.printf("# Mittelwert:         %.2f Counts = %.3f uV = %.2f g\n",
-              e.mittel, e.mittel * uv, inGramm(e.mittel));
-  meld.printf("# Standardabweichung: %.3f Counts = %.4f uV = %.4f g%s\n",
-              e.sigma, e.sigma * uv, e.sigma / fa, unkal);
-  meld.printf("# Minimum:            %ld Counts = %.3f uV\n", (long)e.minimum, e.minimum * uv);
-  meld.printf("# Maximum:            %ld Counts = %.3f uV\n", (long)e.maximum, e.maximum * uv);
-  meld.printf("# Spitze-Spitze:      %.0f Counts = %.4f uV = %.4f g\n", ss, ss * uv, ss / fa);
+  msg.println(F("# ================= Rauschanalyse ================="));
+  msg.printf("# Messungen:          %lu bei %.1f SPS (gemessen %.2f SPS), PGA %u, ungefiltert\n",
+              (unsigned long)e.n, e.sps, e.rateActual, ads.gain());
+  msg.printf("# Verlorene Werte:    %lu\n", (unsigned long)e.lost);
+  msg.printf("# Mittelwert:         %.2f Counts = %.3f uV = %.2f g\n",
+              e.mean, e.mean * uv, toGrams(e.mean));
+  msg.printf("# Standardabweichung: %.3f Counts = %.4f uV = %.4f g%s\n",
+              e.sigma, e.sigma * uv, e.sigma / absFactor, uncalNote);
+  msg.printf("# Minimum:            %ld Counts = %.3f uV\n", (long)e.minimum, e.minimum * uv);
+  msg.printf("# Maximum:            %ld Counts = %.3f uV\n", (long)e.maximum, e.maximum * uv);
+  msg.printf("# Spitze-Spitze:      %.0f Counts = %.4f uV = %.4f g\n", ss, ss * uv, ss / absFactor);
   if (e.sigma > 0.0) {
     // bezogen auf den vollen ADC-Bereich von 2^24 Counts (+-2*Vref/PGA)
-    meld.printf("# Effektive Aufloesung:   %.2f Bit (RMS, bezogen auf ADC-Vollbereich)\n",
+    msg.printf("# Effektive Aufloesung:   %.2f Bit (RMS, bezogen auf ADC-Vollbereich)\n",
                 log2(16777216.0 / e.sigma));
-    meld.printf("# Rauschfreie Aufloesung: %.2f Bit (6,6 Sigma)\n", log2(16777216.0 / (6.6 * e.sigma)));
-    double teile = (double)NENNLAST_G * fa / e.sigma;
-    meld.printf("# Bezogen auf %.0f kg:     %.0f Teile (1 Sigma) = %.2f Bit\n",
-                NENNLAST_G / 1000.0, teile, log2(teile));
+    msg.printf("# Rauschfreie Aufloesung: %.2f Bit (6,6 Sigma)\n", log2(16777216.0 / (6.6 * e.sigma)));
+    double parts = (double)RATED_LOAD_G * absFactor / e.sigma;
+    msg.printf("# Bezogen auf %.0f kg:     %.0f Teile (1 Sigma) = %.2f Bit\n",
+                RATED_LOAD_G / 1000.0, parts, log2(parts));
   } else {
-    meld.println(F("# Effektive Aufloesung:   24 Bit (kein Rauschen messbar - Signal pruefen!)"));
+    msg.println(F("# Effektive Aufloesung:   24 Bit (kein Rauschen messbar - Signal pruefen!)"));
   }
   if (e.sigma10 > 0.0) {
     // Gemessene Streuung der Mittelwerte über je 0,1 s: zeigt, was hohe
     // Datenrate + Mittelung im Vergleich zu einer niedrigen Datenrate bringt.
-    meld.printf("# Nach Mittelung auf 10 SPS (%lu Bloecke): %.4f Counts = %.5f uV = %.5f g = %.2f Bit\n",
-                (unsigned long)e.bloecke, e.sigma10, e.sigma10 * uv, e.sigma10 / fa,
+    msg.printf("# Nach Mittelung auf 10 SPS (%lu Bloecke): %.4f Counts = %.5f uV = %.5f g = %.2f Bit\n",
+                (unsigned long)e.blocks, e.sigma10, e.sigma10 * uv, e.sigma10 / absFactor,
                 log2(16777216.0 / e.sigma10));
   } else if (e.sps >= 20.0f) {
-    meld.println(F("# Nach Mittelung auf 10 SPS: zu wenige Bloecke (mind. 5, also >= 0,5 s messen)"));
+    msg.println(F("# Nach Mittelung auf 10 SPS: zu wenige Bloecke (mind. 5, also >= 0,5 s messen)"));
   }
-  meld.println(F("# ================================================="));
+  msg.println(F("# ================================================="));
 }
 
 // Maschinenlesbare Zeile (#CFG, für Auswertung am seriellen Port)
-static void druckeRauschZeile(const RauschErgebnis &e) {
+static void printNoiseLine(const NoiseResult &e) {
   const double uv = ads.microvoltsPerCount();
-  const double fa = fabs((double)cfg.faktor);
+  const double absFactor = fabs((double)cfg.factor);
   double enob = e.sigma > 0.0 ? log2(16777216.0 / e.sigma) : 24.0;
   double nfb  = e.sigma > 0.0 ? log2(16777216.0 / (6.6 * e.sigma)) : 24.0;
-  meld.printf("#RAUSCH rate=%g rate_ist=%.3f stufe=%g n=%lu verloren=%lu mittel=%.3f sigma=%.5f "
+  msg.printf("#RAUSCH rate=%g rate_ist=%.3f stufe=%g n=%lu verloren=%lu mittel=%.3f sigma=%.5f "
               "sigma_uv=%.6f sigma_g=%.6f enob=%.3f nfbit=%.3f sigma10=%.5f sigma10_g=%.6f pp=%ld clip=%u\n",
-              e.sps, e.rateIst, roundf(e.sps / ads.taktFaktor() * 10.0f) / 10.0f, (unsigned long)e.n, (unsigned long)e.verloren, e.mittel, e.sigma,
-              e.sigma * uv, e.sigma / fa, enob, nfb, e.sigma10, e.sigma10 / fa,
+              e.sps, e.rateActual, roundf(e.sps / ads.clockFactor() * 10.0f) / 10.0f, (unsigned long)e.n, (unsigned long)e.lost, e.mean, e.sigma,
+              e.sigma * uv, e.sigma / absFactor, enob, nfb, e.sigma10, e.sigma10 / absFactor,
               (long)(e.maximum - e.minimum), e.clip ? 1 : 0);
 }
 
-static void druckeVergleichstabelle() {
+static void printCompareTable() {
   const double uv = ads.microvoltsPerCount();
-  const double fa = fabs((double)cfg.faktor);
-  meld.println(F("# ============================== Rauschvergleich =============================="));
-  meld.printf("# PGA %u, 1 Count = %.4f nV, Faktor %.4f Counts/g%s, WLAN %s\n", ads.gain(), uv * 1000.0,
-              cfg.faktor, cfg.kalibriert ? "" : " (unkalibriert)", wlanAn ? "an" : "aus");
-  meld.println(F("#     SPS |       n | verl. | sigma Cnt | sigma uV | sigma g  | ENOB  | NF-Bit | sigma g @10SPS"));
-  for (uint8_t i = 0; i < vergleichIndex && i < VERGLEICH_MAX; i++) {
-    const RauschErgebnis &e = vergleichErg[i];
+  const double absFactor = fabs((double)cfg.factor);
+  msg.println(F("# ============================== Rauschvergleich =============================="));
+  msg.printf("# PGA %u, 1 Count = %.4f nV, Faktor %.4f Counts/g%s, WLAN %s\n", ads.gain(), uv * 1000.0,
+              cfg.factor, cfg.calibrated ? "" : " (unkalibriert)", wifiOn ? "an" : "aus");
+  msg.println(F("#     SPS |       n | verl. | sigma Cnt | sigma uV | sigma g  | ENOB  | NF-Bit | sigma g @10SPS"));
+  for (uint8_t i = 0; i < compareIndex && i < COMPARE_MAX; i++) {
+    const NoiseResult &e = compareResults[i];
     double enob = e.sigma > 0.0 ? log2(16777216.0 / e.sigma) : 24.0;
     double nfb  = e.sigma > 0.0 ? log2(16777216.0 / (6.6 * e.sigma)) : 24.0;
     char s10[16];
-    if (e.sigma10 > 0.0) snprintf(s10, sizeof(s10), "%.5f", e.sigma10 / fa);
+    if (e.sigma10 > 0.0) snprintf(s10, sizeof(s10), "%.5f", e.sigma10 / absFactor);
     else                 snprintf(s10, sizeof(s10), "-");
-    meld.printf("# %7.1f | %7lu | %5lu | %9.3f | %8.4f | %8.4f | %5.2f | %6.2f | %s%s\n",
-                e.sps, (unsigned long)e.n, (unsigned long)e.verloren, e.sigma, e.sigma * uv,
-                e.sigma / fa, enob, nfb, s10, e.clip ? "  UEBERSTEUERT" : "");
+    msg.printf("# %7.1f | %7lu | %5lu | %9.3f | %8.4f | %8.4f | %5.2f | %6.2f | %s%s\n",
+                e.sps, (unsigned long)e.n, (unsigned long)e.lost, e.sigma, e.sigma * uv,
+                e.sigma / absFactor, enob, nfb, s10, e.clip ? "  UEBERSTEUERT" : "");
   }
-  meld.println(F("# ENOB = log2(2^24 / sigma), NF-Bit = rauschfrei (6,6 sigma)."));
-  meld.println(F("# sigma @10SPS = gemessene Streuung der 0,1-s-Mittelwerte (vergleichbar ueber alle Raten)."));
-  meld.println(F("# ============================================================================="));
+  msg.println(F("# ENOB = log2(2^24 / sigma), NF-Bit = rauschfrei (6,6 sigma)."));
+  msg.println(F("# sigma @10SPS = gemessene Streuung der 0,1-s-Mittelwerte (vergleichbar ueber alle Raten)."));
+  msg.println(F("# ============================================================================="));
 }
 
 // ===========================================================================
 // Rauschvergleich über mehrere Datenraten
 // ===========================================================================
-bool letzteRauschanalyse(RauschErgebnis &e, uint32_t &zeitMs) {
-  if (!rauschDa) return false;
-  e = rauschLetzte;
-  zeitMs = rauschZeitMs;
+bool lastNoiseAnalysis(NoiseResult &e, uint32_t &timeMs) {
+  if (!noisePresent) return false;
+  e = noiseLast;
+  timeMs = noiseTimeMs;
   return true;
 }
 
-uint8_t letzterRauschvergleich(const RauschErgebnis *&e, uint32_t &zeitMs) {
-  e = vergleichErg;
-  zeitMs = vergleichZeitMs;
-  return vergleichFertig;
+uint8_t lastNoiseCompare(const NoiseResult *&e, uint32_t &timeMs) {
+  e = compareResults;
+  timeMs = compareTimeMs;
+  return compareDone;
 }
 
-void starteVergleich(float sekunden, const float *raten, uint8_t anzahl) {
-  vergleichSekunden  = sekunden;
-  vergleichAnzahl    = anzahl;
-  vergleichIndex     = 0;
-  vergleichFertig    = 0;              // vergleichErg wird jetzt überschrieben
-  vergleichStartCode = cfg.drateCode;
-  for (uint8_t i = 0; i < anzahl; i++) vergleichRaten[i] = raten[i];
-  vergleichAktiv  = true;
-  vergleichWeiter = true;          // erster Schritt in loop()
-  meld.printf("# Rauschvergleich: %u Datenraten, je %.1f s. Zelle unbelastet und ruhig lassen! Abbruch mit 'x'.\n",
-              anzahl, sekunden);
+void startCompare(float seconds, const float *rates, uint8_t count) {
+  compareSeconds  = seconds;
+  compareCount    = count;
+  compareIndex     = 0;
+  compareDone    = 0;              // compareResults wird jetzt überschrieben
+  compareStartCode = cfg.drateCode;
+  for (uint8_t i = 0; i < count; i++) compareRates[i] = rates[i];
+  compareActive  = true;
+  compareNext = true;          // erster Schritt in loop()
+  msg.printf("# Rauschvergleich: %u Datenraten, je %.1f s. Zelle unbelastet und ruhig lassen! Abbruch mit 'x'.\n",
+              count, seconds);
 }
 
-bool vergleichFaellig() {
-  return vergleichWeiter;
+bool compareDue() {
+  return compareNext;
 }
 
-void vergleichSchritt() {
-  vergleichWeiter = false;
-  if (!vergleichAktiv) return;
-  if (vergleichIndex >= vergleichAnzahl) { vergleichBeenden(false); return; }
+void compareStep() {
+  compareNext = false;
+  if (!compareActive) return;
+  if (compareIndex >= compareCount) { compareFinish(false); return; }
 
   uint8_t code = 0;
-  ADS1256::codeFromRate(vergleichRaten[vergleichIndex], code);
-  if (!setzeRate(code, false)) {
-    auftragAbbrechen("Datenrate konnte nicht gesetzt werden");
+  ADS1256::codeFromRate(compareRates[compareIndex], code);
+  if (!setRate(code, false)) {
+    abortJob("Datenrate konnte nicht gesetzt werden");
     return;
   }
   float sps = ads.sampleRate();
-  uint32_t n = (uint32_t)lroundf(sps * vergleichSekunden);
+  uint32_t n = (uint32_t)lroundf(sps * compareSeconds);
   if (n < 50) n = 50;
   // Einschwingen nach dem Ratenwechsel: ca. 50 ms bzw. mindestens 3 Werte verwerfen
-  uint32_t verwerfen = (uint32_t)lroundf(sps * 0.05f);
-  if (verwerfen < 3) verwerfen = 3;
-  starteAuftrag(AUFTRAG_VERGLEICH, n, verwerfen);
+  uint32_t discard = (uint32_t)lroundf(sps * 0.05f);
+  if (discard < 3) discard = 3;
+  startJob(JOB_COMPARE, n, discard);
 }
 
-static void vergleichBeenden(bool abgebrochen) {
-  vergleichAktiv = false;
-  vergleichWeiter = false;
-  if (vergleichIndex > 0) druckeVergleichstabelle();
-  if (abgebrochen) {
-    meld.println(F("# Rauschvergleich abgebrochen."));
+static void compareFinish(bool aborted) {
+  compareActive = false;
+  compareNext = false;
+  if (compareIndex > 0) printCompareTable();
+  if (aborted) {
+    msg.println(F("# Rauschvergleich abgebrochen."));
   } else {
-    vergleichFertig = (uint8_t)min<uint32_t>(vergleichIndex, VERGLEICH_MAX);
-    vergleichZeitMs = millis();
+    compareDone = (uint8_t)min<uint32_t>(compareIndex, COMPARE_MAX);
+    compareTimeMs = millis();
   }
   // Ursprüngliche Datenrate wiederherstellen
-  if (cfg.drateCode != vergleichStartCode) {
-    setzeRate(vergleichStartCode, true);
+  if (cfg.drateCode != compareStartCode) {
+    setRate(compareStartCode, true);
   }
 }
