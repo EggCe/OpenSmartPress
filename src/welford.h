@@ -1,7 +1,7 @@
 /*
- * welford.h - Mittelwert und Varianz nach Welford (numerisch stabil)
+ * welford.h - Mean and variance according to Welford (numerically stable)
  *
- * Ohne Arduino-Abhängigkeit, damit tests/host es auf dem PC prüfen kann.
+ * No Arduino dependency, so that tests/host can check it on a PC.
  */
 #pragma once
 
@@ -10,14 +10,14 @@
 
 struct Welford {
   uint32_t n;
-  double   mittel;
+  double   mean;
   double   m2;
-  void reset() { n = 0; mittel = 0.0; m2 = 0.0; }
+  void reset() { n = 0; mean = 0.0; m2 = 0.0; }
   void add(double x) {
     n++;
-    double d = x - mittel;
-    mittel += d / (double)n;
-    m2 += d * (x - mittel);
+    double d = x - mean;
+    mean += d / (double)n;
+    m2 += d * (x - mean);
   }
-  double stdAbw() const { return (n > 1) ? sqrt(m2 / (double)(n - 1)) : 0.0; }
+  double stdDev() const { return (n > 1) ? sqrt(m2 / (double)(n - 1)) : 0.0; }
 };

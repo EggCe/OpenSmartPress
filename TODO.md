@@ -1,6 +1,6 @@
 # TODO: Inbetriebnahme auf dem Raspberry Pi Pico 2 W
 
-Offen, bis die Hardware (Pico 2 W) da ist. Firmware übersetzt ohne Warnungen, `tools/ram_pruefen.py`, Host-Tests und
+Offen, bis die Hardware (Pico 2 W) da ist. Firmware übersetzt ohne Warnungen, `tools/check_ram.py`, Host-Tests und
 Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 
 ## Encoder-Eingänge GP10/GP11 (Erratum RP2350-E9)
@@ -21,32 +21,32 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 - [ ] Motor stoppt bei Kontakt bzw. Maximalkraft (Kraftüberwachung im ADC-Interrupt)
 - [ ] Nachgiebigkeitsausgleich: Setzen auf den Anschlag der Matrize endet mit „Anschlag der Matrize“ statt bei der
       Maximalkraft (zuerst mit kleinem `mp fmax`); normale Patronen enden weiter am Ziel
-- [ ] Direkt nach einer neuen Tara mit anderer Last `mot kal`: Kontakt erst am Werkzeug, nicht in der Luft
-- [ ] Pressung mit `sim an`, Sitzung speichern (Flash-Schreiben bei angehaltenem Kern 1),
+- [ ] Direkt nach einer neuen Tara mit anderer Last `mot cal`: Kontakt erst am Werkzeug, nicht in der Luft
+- [ ] Pressung mit `sim on`, Sitzung speichern (Flash-Schreiben bei angehaltenem Kern 1),
       auf der Pressseite wird die Rohdaten-CSV angeboten (Puffer jetzt 16384 Werte)
 - [ ] WLAN verbinden und Einrichtungs-Hotspot (START + STOPP beim Einschalten)
 - [ ] `wd test 0` und `wd test 1`: Neustart, danach nennt `wd` den richtigen Grund
       (Reset-Grund des Cores ist für den RP2350 als „untested“ markiert)
 - [ ] `enc` (nur mit Teiler, siehe oben)
 
-## Einrichtungs-Assistent (/einrichtung) und Entwicklermodus
+## Einrichtungs-Assistent (/setup) und Entwicklermodus
 
-- [ ] Frischer Pico (`w ja`, `wlan vergessen ja`, `einr neu`, `s`): Hotspot → /wlan → „Nächster Schritt“ zeigt die
+- [ ] Frischer Pico (`w yes`, `wifi forget yes`, `setup reset`, `s`): Hotspot → /wifi → „Nächster Schritt“ zeigt die
       Adresse; aus dem eigenen Netz öffnet / den Assistenten von selbst
 - [ ] Schritt Waage: 2000 SPS werden gesetzt, Tara, `k`, Nullkontrolle, Speichern; Empfindlichkeit plausibel
 - [ ] Schritt Antrieb: Schritte/mm aus 4000 Pulsen / 5 mm = 800, Hub, Maximalkraft, ENA, ALM übernommen und gespeichert
 - [ ] Antrieb prüfen: 2 mm aufwärts fährt wirklich aufwärts; „Nach unten“ stellt `mp dir` um; 10-mm-Weg stimmt mit
       dem Messschieber; Korrektur von Schritte/mm funktioniert
-- [ ] Ohne `einr antrieb ok`: `mot kal` und START werden verweigert (Meldung), mit `sim an` nicht
+- [ ] Ohne `setup drive ok`: `mot cal` und START werden verweigert (Meldung), mit `sim on` nicht
 - [ ] Hub kalibrieren im Assistenten, Fehlerhinweis bei „kein Kontakt“ (Presskopf zu hoch)
 - [ ] „Später“: Hauptseite leitet im selben Tab nicht mehr um; neuer Tab wieder schon
-- [ ] Entwicklermodus aus: kein Protokoll, keine Simulation, /geraet leitet um; an: alles wie vorher
+- [ ] Entwicklermodus aus: kein Protokoll, keine Simulation, /device leitet um; an: alles wie vorher
 
-## Seiten während der Pressung, feinere Kurven (gzip-Seiten, PROBEN_N 8192, 1984 Punkte)
+## Seiten während der Pressung, feinere Kurven (gzip-Seiten, SAMPLES_N 8192, 1984 Punkte)
 
-- [ ] Alle Seiten laden (Messseite, Pressseite, /wlan, auch über den Hotspot); im Browser `Content-Encoding: gzip`
+- [ ] Alle Seiten laden (Messseite, Pressseite, /wifi, auch über den Hotspot); im Browser `Content-Encoding: gzip`
 - [ ] Pressseite **während einer Pressung** neu laden, bei 2000 SPS und bei 30 000 SPS: keine verlorenen Proben
-      (`probenVerloren` / „Verlorene Werte“ in `i`), Pico-Kurve vollständig, laufende Kurve erscheint nach dem Laden
+      (`samplesLost` / „Verlorene Werte“ in `i`), Pico-Kurve vollständig, laufende Kurve erscheint nach dem Laden
 - [ ] Langsamer Client (Handy am Rand des WLAN) lädt die Pressseite während einer Pressung: nichts geht verloren
 - [ ] Pressung mit vollen 1984 Punkten (z. B. 45 mm Pressweg) speichern: Speichern dauert < 1 s (Kern 1 angehalten,
       Watchdog 1 s), Kurve, CSV- und JSON-Export vollständig
@@ -69,7 +69,7 @@ HB808C laufen nicht über die Platine. Details in `pcb/README.md` („Nächste V
 - [ ] `jlcpcb_export.py v1.1`, JLCPCB-Vorschau prüfen (Drehwinkel KF301/LEDs), bestellen, Tag `steuerplatine-v1.1`.
   Die Fertigungsdaten von v1.0 (`pcb/steuerplatine/fertigung/v1.0/`) nicht überschreiben.
 - [ ] Wenn die Platinen da sind: Firmware für die Status-LEDs (aktiv low; PRESSE GP14, SENSOR GP13, ALARM GP12,
-  MOTOR GP9, WLAN GP8): Pins in `src/konfig.h`, Ansteuerung auf Kern 0 (WLAN verbunden/Hotspot blinkt, Antrieb
+  MOTOR GP9, WLAN GP8): Pins in `src/config.h`, Ansteuerung auf Kern 0 (WLAN verbunden/Hotspot blinkt, Antrieb
   beschäftigt, ALM/Stoppfehler, Sensorfehler, Pressung läuft), Befehl `led test` (+ `zeigeHilfe()`, help.md/help.de.md).
 
 ## Firmware-Update über GitHub und die Weboberfläche (geplant, noch nicht begonnen)
@@ -81,16 +81,16 @@ sendet `Access-Control-Allow-Origin: *`). Erstes Release: `v0.9.0-rc1` (UF2 übe
 
 - [ ] Entscheiden: Schlüsselpaar erzeugen, Private Key als GitHub-Secret (Verlust = nur noch USB-Flash möglich);
       Update für alle Bediener (mit Rückfrage) oder nur im Entwicklermodus; eigener Branch von `main`
-- [ ] CI-Job bei Tag `v*`: bauen, gzip, signieren, GitHub-Release mit `waegezelle-<version>.bin.gz.signed`,
+- [ ] CI-Job bei Tag `v*`: bauen, gzip, signieren, GitHub-Release mit `opensmartpress-<version>.bin.gz.signed`,
       `firmware/latest.json` (Version, Größe, SHA-256, Änderungstext, Mindestversion). Vorher im Updater-Code
       prüfen, ob die Signatur über die gepackte Datei geprüft wird (erst packen, dann signieren)
 - [ ] Firmware: `GET /update/info` (Version, freier LittleFS-Platz, Update möglich?) und `POST /update` (Rohdaten wie
-      `/sitzung/import`, `webSchreibenErlaubt()`; verweigert bei fahrendem Antrieb, Pressung, Auftrag, < ca. 350 KB frei;
-      stückweise mit `webHintergrund()`/`watchdogWarten()`; falsche Signatur → Datei löschen; ENA aus, Neustart);
-      START gesperrt während des Updates (`presseBereit()`-Grund)
+      `/batch/import`, `webWriteAllowed()`; verweigert bei fahrendem Antrieb, Pressung, Auftrag, < ca. 350 KB frei;
+      stückweise mit `webBackground()`/`watchdogHold()`; falsche Signatur → Datei löschen; ENA aus, Neustart);
+      START gesperrt während des Updates (`pressReady()`-Grund)
 - [ ] Weboberfläche (Einstellungen, Karte „Firmware“): installierte Version, „Nach Update suchen“, Änderungstext,
       „Installieren“ mit Fortschritt und Warten auf den Neustart, „Datei auswählen …“ (Hotspot/offline), Rückfrage bei
-      älterer Version; `WOERTER`, help/README (DE/EN), CLAUDE.md (Release- und Schlüsselablauf)
+      älterer Version; `GERMAN`, help/README (DE/EN), CLAUDE.md (Release- und Schlüsselablauf)
 - [ ] Erste Firmware mit Update-Funktion einmal per USB aufspielen
 - [ ] An der Hardware prüfen: Update per WLAN und per Datei, Stromausfall beim Kopieren, falsche Signatur, zu wenig
       Platz, Lose und Einstellungen bleiben erhalten, Motorausgänge während des Neustarts (kein Schritt am HB808C)

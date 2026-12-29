@@ -5,7 +5,7 @@
 Inhalt: Mikrocontroller (Pico 2 W), Wägezelle, Antrieb (Treiber HB808C), Linearmodul mit Kugelumlaufspindel.
 
 Technische Daten der verbauten Teile als Referenz (auch als Kontext für KI-Assistenten). Verdrahtung, Pins und
-Bedienung stehen in `README.de.md`, die Grenzwerte im Code in `src/konfig.h`.
+Bedienung stehen in `README.de.md`, die Grenzwerte im Code in `src/config.h`.
 
 ## Mikrocontroller: Raspberry Pi Pico 2 W (RP2350)
 
@@ -31,13 +31,13 @@ Folgen für die Firmware:
   („Prozessor: RP2350 A2“); ob neuere Steppings betroffen sind, steht in der Errata-Liste des Datenblatts.
 - Code, der aus Interrupts läuft, muss im RAM liegen. `gpio_get()` verzweigt auf dem RP2350 (48 GPIOs) und wird
   nicht mehr eingebettet; im DRDY-Interrupt wird der Pin deshalb direkt aus `sio_hw->gpio_in` gelesen.
-  `tools/ram_pruefen.py` prüft das nach jedem Übersetzen (auch in der CI).
+  `tools/check_ram.py` prüft das nach jedem Übersetzen (auch in der CI).
 - Taktteiler: PWM-Takt 150 MHz / 150 = 1 MHz (ganzzahlig), SPI-Takt für den ADS1256 1,875 MHz (≤ fCLKIN/4: 1,92 MHz beim 7,68-MHz-Modul, 2 MHz beim 8-MHz-Quarz der Steuerplatine).
 
 ## Wägezelle
 
 Vollbrücke 350 Ω, legierter Stahl. Angaben laut Datenblatt des Händlers (Baureihe, „Messbereich 0–2 T“ steht dort für
-die ganze Baureihe; verbaut ist die **50-kg-Variante**, `NENNLAST_G = 50000` in `src/konfig.h`).
+die ganze Baureihe; verbaut ist die **50-kg-Variante**, `RATED_LOAD_G = 50000` in `src/config.h`).
 
 | Parameter | Wert |
 |---|---|
@@ -67,7 +67,7 @@ Adernfarben: Rot = +Speisung, Schwarz = GND, Grün = Signal + (AIN0), Weiß = Si
 
 | Größe | Wert bei 50 kg F.S. |
 |---|---|
-| Signal bei Nennlast | 5–10 mV (1,0–2,0 mV/V × 5 V), typisch ~7,5 mV → Startfaktor `STANDARD_FAKTOR` ≈ 16,1 Counts/g |
+| Signal bei Nennlast | 5–10 mV (1,0–2,0 mV/V × 5 V), typisch ~7,5 mV → Startfaktor `DEFAULT_FACTOR` ≈ 16,1 Counts/g |
 | Nullpunkt ohne Last | bis ± 500 g bzw. ± 50–100 µV → wird per Tara entfernt, weit innerhalb ± 78 mV (PGA 64) |
 | Nichtlinearität | ± 250 g – mit einem Faktor (Einpunkt-Kalibrierung) nicht korrigierbar; Kalibriergewicht nahe am Arbeitsbereich wählen |
 | Hysterese / Wiederholbarkeit | je ± 150 g – Untergrenze für die Aussagekraft einzelner Pressungen, unabhängig vom ADC-Rauschen |
@@ -173,13 +173,13 @@ Angaben laut Händlerbeschreibung (Modell GGP5080, Baureihe mit Nema-17/23-Halte
 Folgen für diesen Aufbau:
 
 - **Kraftbegrenzung:** Das Modul ist vertikal nur für 20 kg Nutzlast angegeben, die Wägezelle und die Firmware
-  erlauben bis 50 kg (`NENNLAST_G`, `maxKraftG`). Die Angabe bezieht sich auf die bewegte Last (Führung/Lager); die
+  erlauben bis 50 kg (`RATED_LOAD_G`, `maxKraftG`). Die Angabe bezieht sich auf die bewegte Last (Führung/Lager); die
   Spindel selbst (SFU1605, dyn. Tragzahl im kN-Bereich) hält deutlich mehr, aber Führung, Halterung und
   Motorkupplung sind die Schwachstellen. Bei Pressungen über ~20 kg Verformung und Spiel beobachten; `mp fmax`
   nicht unnötig hoch setzen.
 - **Weg-Auflösung:** Bei 5 mm Steigung und 4000 ppr (800 Schritte/mm) ist ein Schritt 1,25 µm, weit feiner als die
   Wiederholgenauigkeit (20–50 µm) – Wegangaben in den Presskurven sind auf etwa ± 0,05 mm genau, dazu kommt die
   elastische Verformung von Rahmen und Wägezelle unter Last.
-- **Geschwindigkeit:** Eilgang (`vanfahrt`, `vrueck`, `vfahrt`) und `vpress` höchstens 100 mm/s.
+- **Geschwindigkeit:** Eilgang (`vapproach`, `vreturn`, `vjog`) und `vpress` höchstens 100 mm/s.
 - Kugelgewindespindeln sind nicht selbsthemmend: Ohne Motorstrom (ENA aus, Not-Aus, Treiberalarm) kann der
   Schlitten bei vertikalem Einbau durch Eigengewicht oder Restkraft nach unten laufen.

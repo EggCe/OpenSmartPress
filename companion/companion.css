@@ -1,0 +1,14 @@
+/* companion.css - companion: hide the device-bound parts of the press page, companion bar */
+.live,.controls > .card:not(.result):not(.loadsummary),#stopBar,#simBanner,#offlineBanner,#status,
+#cardSetup,#cardProcedure,#cardSimulation,#cardWifi,#cardFirmware,#cardDeveloper,#cardLog,
+#newBatch,#closeBatch,#importBatch,#extraImport,#newName,#newNote,#batches > .sub,
+#batchDlg > .sub:first-of-type,#batchDlg > .form,
+a[href^="/batch/export"],.details .manage{display:none!important}
+.cmpbar{margin-top:0;margin-bottom:20px}
+.cmphead{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+.cmphead .buttons{margin:0}
+.cmpbar .sub{margin-top:8px}
+/* Seating without controls: the curve does not need the full screen height */
+.stage{height:auto;min-height:0}
+.plotarea{min-height:320px;height:58vh}
+@media (max-width:700px){.cmphead .buttons{width:100%}.cmphead .buttons button{flex:1 1 auto}}

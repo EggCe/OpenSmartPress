@@ -35,11 +35,11 @@ ADS1256 mit PGA 64. Verdrahtung, Datenformate und Dateiaufbau stehen in der [REA
 ### WLAN einrichten
 
 Ohne gespeichertes Netz öffnet die Waage das offene WLAN **`OpenSmartPress-XXXX`**. Damit verbinden, die
-Einrichtungsseite öffnet sich von selbst (sonst `http://192.168.42.1/wlan`): **Netze suchen**, Netz wählen,
+Einrichtungsseite öffnet sich von selbst (sonst `http://192.168.42.1/wifi`): **Netze suchen**, Netz wählen,
 Passwort eingeben, **Speichern und verbinden**. Steht die Verbindung, schließt der Hotspot nach 60 s; die Waage ist
 dann unter `http://opensmartpress.local` (bzw. dem eingestellten Gerätenamen) erreichbar.
 
-- **Netz wechseln:** Einstellungen › **WLAN einstellen** (Seite `/wlan`).
+- **Netz wechseln:** Einstellungen › **WLAN einstellen** (Seite `/wifi`).
 - **Hotspot erzwingen**, z. B. wenn das alte Netz nicht mehr da ist: beim Einschalten START und STOPP gedrückt
   halten. Ist das eingestellte Netz 2 Minuten nach dem Einschalten nicht erreichbar, öffnet er sich auch von selbst.
 - Über den Hotspot ist nur die WLAN-Seite erreichbar. Er hat kein Passwort – nur zur Einrichtung offen lassen.
@@ -51,7 +51,7 @@ dann unter `http://opensmartpress.local` (bzw. dem eingestellten Gerätenamen) e
 
 ### Erste Inbetriebnahme
 
-Bei der ersten Inbetriebnahme führt der **Einrichtungs-Assistent** (`http://opensmartpress.local/einrichtung`) durch
+Bei der ersten Inbetriebnahme führt der **Einrichtungs-Assistent** (`http://opensmartpress.local/setup`) durch
 alles, was die Presse braucht. Solange die Einrichtung nicht abgeschlossen ist, öffnet ihn die Hauptseite von
 selbst; **Später** schließt ihn für diesen Browser-Tab. Das Setzen sperrt die Firmware, bis Waage und Antrieb
 eingerichtet sind – das Überspringen des Assistenten umgeht das nicht. Erneut durchlaufen (neue Wägezelle, andere
@@ -62,12 +62,12 @@ Die Leiste oben zeigt alle Schritte; ein Haken heißt erledigt. Zu jedem Schritt
 | Schritt | Was passiert | Sicherheit |
 |---|---|---|
 | 1 Sicherheit | Hinweise lesen und bestätigen: fest verdrahteter Not-Aus in Reichweite, keine Patrone und keine Hülse in der Presse, Hände aus dem Bereich unter dem Presskopf. | Nötig für jede Fahrt im Assistenten (je Browser-Tab). |
-| 2 WLAN | Zeigt Netz, Verbindung und Adresse. „WLAN ändern …“ öffnet `/wlan` und führt zurück. | – |
+| 2 WLAN | Zeigt Netz, Verbindung und Adresse. „WLAN ändern …“ öffnet `/wifi` und führt zurück. | – |
 | 3 Waage | Datenrate 2000 SPS (wird automatisch gesetzt), Tara mit eingesetzter Matrize, Prüfgewicht (möglichst ≥ 5 kg) und **Kalibrieren**, dann Gewicht abnehmen: die Anzeige muss wieder etwa 0 g zeigen. **Stimmt – speichern** legt Tara und Faktor ab. Die Empfindlichkeit in mV/V wird auf Plausibilität geprüft (üblich 1–2 mV/V). | Ohne kalibrierte Waage fährt der Antrieb überhaupt nicht. |
 | 4 Antrieb | Pulse pro Motorumdrehung (DIP-Schalter SW1–4 des HB808C, Steuerplatine: 4000), Spindelsteigung (SFU1605: 5 mm) und Übersetzung ergeben die Schritte pro mm. Dazu: nutzbarer Hub (weiteste Fahrt der Hub-Kalibrierung), Maximalkraft, ENA und ALM. **Übernehmen und speichern**. | Die Maximalkraft stoppt jede Abwärtsfahrt sofort. Ohne ENA kommt eine Rückfrage. |
-| 5 Antrieb prüfen | Checkliste abhaken (Presskopf ≥ 15 mm vom oberen Anschlag und von der Matrize). **2 mm nach oben fahren** und angeben, wohin sich der Presskopf bewegt hat – ging er nach unten, wird die Richtung umgestellt und der Test wiederholt. **10 mm nach oben fahren**, den Weg mit Messschieber oder Lineal messen und eintragen – weicht er mehr als 0,2 mm ab, werden die Schritte pro mm korrigiert und der Test wiederholt. **Antrieb geprüft** bestätigt (`einr antrieb ok`). Tippknöpfe erscheinen erst, wenn die Richtung feststeht. | Ohne diese Bestätigung verweigert die Firmware Hub-Kalibrierung und Setzen. Eine spätere Änderung von Schritten/mm oder Richtung setzt sie zurück. |
+| 5 Antrieb prüfen | Checkliste abhaken (Presskopf ≥ 15 mm vom oberen Anschlag und von der Matrize). **2 mm nach oben fahren** und angeben, wohin sich der Presskopf bewegt hat – ging er nach unten, wird die Richtung umgestellt und der Test wiederholt. **10 mm nach oben fahren**, den Weg mit Messschieber oder Lineal messen und eintragen – weicht er mehr als 0,2 mm ab, werden die Schritte pro mm korrigiert und der Test wiederholt. **Antrieb geprüft** bestätigt (`setup drive ok`). Tippknöpfe erscheinen erst, wenn die Richtung feststeht. | Ohne diese Bestätigung verweigert die Firmware Hub-Kalibrierung und Setzen. Eine spätere Änderung von Schritten/mm oder Richtung setzt sie zurück. |
 | 6 Hub | Rückstellweg über der Matrize („Danach stehen bleiben über der Matrize“), Checkliste (Matrize eingesetzt, nichts im Pressbereich), **Hub kalibrieren**. Zeigt Kontakttiefe und Endpunkt; schlägt es fehl, nennt ein Hinweis den Grund (kein Kontakt im Hub, Maximalkraft vor dem Kontakt). | Der Antrieb fährt langsam mit Kraftüberwachung nach unten; STOPP-Leiste, Esc und STOPP-Taster halten an. |
-| 7 Fertig | **Einrichtung abschließen** (`einr fertig` + `s`). | – |
+| 7 Fertig | **Einrichtung abschließen** (`setup done` + `s`). | – |
 
 **Nach jedem Einschalten** (Ansicht Setzen): mit eingesetzter Matrize tarieren, dann Hub kalibrieren – die
 Position des Antriebs ist nach dem Ausschalten unbekannt. „Hub kalibrieren“ fragt dort vorher nach.
@@ -75,8 +75,8 @@ Position des Antriebs ist nach dem Ausschalten unbekannt. „Hub kalibrieren“ 
 ### Entwicklermodus
 
 Einstellungen › **Entwicklermodus** (je Browser gespeichert) zeigt zusätzlich die Simulation, die Seite
-**Waage & Antrieb** (`/geraet`) und das Protokoll mit Befehlszeile. Ohne ihn sehen Bediener nur, was die Produktion
-braucht; `/geraet` leitet zu den Einstellungen um. Gedacht für Inbetriebnahme, Fehlersuche und Rauschmessungen.
+**Waage & Antrieb** (`/device`) und das Protokoll mit Befehlszeile. Ohne ihn sehen Bediener nur, was die Produktion
+braucht; `/device` leitet zu den Einstellungen um. Gedacht für Inbetriebnahme, Fehlersuche und Rauschmessungen.
 
 ### Firmware aktualisieren
 
@@ -119,10 +119,10 @@ Die Hauptseite `http://opensmartpress.local/` hat drei Ansichten (Navigation obe
   Trend, Statistik des Loses, Ladedaten, Lose vergleichen und Lose verwalten.
 - **Einstellungen** – Einrichtungs-Assistent, Setzablauf (Wege, Geschwindigkeiten, Kontakt, Maximalkraft,
   Haltezeit), Auswertung, Darstellung, WLAN und Entwicklermodus; im [Entwicklermodus](#entwicklermodus) zusätzlich
-  Simulation, Protokoll mit Befehlszeile und der Weg zu **Waage & Antrieb** (`/geraet`).
+  Simulation, Protokoll mit Befehlszeile und der Weg zu **Waage & Antrieb** (`/device`).
 
 Begriffe: Pressung = **Patrone**, Sitzung = **Los**, Werkzeug = **Matrize**; Hersteller-Lose von Geschoss und Hülse
-heißen **Charge**. Befehle und Protokoll behalten die technischen Namen (`sit`, `pr`). Es gibt keinen Zugriffsschutz.
+heißen **Charge**. Befehle und Protokoll behalten die technischen Namen (`batch`, `press`). Es gibt keinen Zugriffsschutz.
 
 **Farbschema:** Sonne/Mond oben rechts schaltet zwischen hell und dunkel; unter Einstellungen › Darstellung gibt es
 zusätzlich „System“ (folgt dem Gerät, Standard). Der Browser merkt sich die Wahl für alle Seiten.
@@ -139,10 +139,11 @@ Auf allen Seiten gilt:
   Pico-Kurve bleibt vollständig). Nur die Hauptseite fragt vor dem Neuladen oder Verlassen nach, solange der Antrieb
   fährt, weil die Rohdaten der laufenden Pressung im Browser sonst unvollständig bleiben.
 - **Sprache** – **DE / EN** schaltet die Oberfläche sofort und ohne Neuladen um (also auch während einer Pressung).
-  Zahlen, Datum und die CSV-Exporte des Browsers folgen der Sprache. Protokoll und Meldungen des Pico bleiben deutsch.
+  Zahlen, Datum und die CSV-Exporte des Browsers folgen der Sprache. Protokoll, Meldungen des Pico und Befehle
+  sind immer englisch.
 - Über unterstrichene Begriffe (z. B. Kennwerte) fahren zeigt eine kurze Erklärung.
 
-### Waage & Antrieb (`/geraet`)
+### Waage & Antrieb (`/device`)
 
 Nur im [Entwicklermodus](#entwicklermodus), über Einstellungen › Waage & Antrieb. Oben stehen Live-Waage und Messeinstellungen, darunter der Verlauf,
 der Antrieb, Live-Statistik und Protokoll.
@@ -159,7 +160,7 @@ der Antrieb, Live-Statistik und Protokoll.
 | Pause | Friert den angezeigten Verlauf ein. Die Messung läuft weiter. | Im angehaltenen Verlauf kann weiter gezoomt und verschoben werden. |
 | Y-Skala | **Auto** passt die Achse laufend an. **Auto mit Null** hält die Null-Linie im Bild. **Fest** nutzt die Werte für „von“ und „bis“ in der gewählten Einheit. | Im Diagramm: Mausrad zoomt um den Mauszeiger, Ziehen verschiebt, Doppelklick schaltet auf Auto. Bei fester Skala zeigt „▲ Werte darüber“ bzw. „▼ darunter“, dass etwas abgeschnitten ist. Beim Wechsel der Einheit springt die Skala auf Auto. |
 | Tara | Mittelt etwa 2 s und setzt diesen Wert als Nullpunkt. | Nur bei entlasteter, ruhiger Zelle drücken. |
-| Einrichtung | Öffnet den [Einrichtungs-Assistenten](#einrichtung) (`/einrichtung`). | – |
+| Einrichtung | Öffnet den [Einrichtungs-Assistenten](#einrichtung) (`/setup`). | – |
 | Speichern | Speichert Tara, Faktor, Glättung, Datenrate und Ausgabemodus dauerhaft (wie `s`). | Ohne Speichern gelten Änderungen nur bis zum Neustart. |
 | Rauschtest | Misst etwa 5 s ungeglättet und schreibt eine ausführliche Rauschanalyse ins Protokoll. | Zelle dabei nicht berühren. |
 | Rauschvergleich | Misst nacheinander bei mehreren Datenraten und gibt eine Vergleichstabelle aus. | Dauert etwa 25 s. Danach wird die vorherige Datenrate wiederhergestellt. |
@@ -240,9 +241,9 @@ Für belastbare Zahlen `nv 10 2000 100 2000 100` laufen lassen.
 Die Datenraten heißen nach ihrem Wert beim 7,68-MHz-Quarz des ADS1256-Moduls („Stufe“). Die Steuerplatine hat
 einen 8-MHz-Quarz, damit sind alle Raten um den Faktor 8 / 7,68 = 1,0417 höher: Stufe 2000 misst mit 2083 SPS,
 30000 mit 31250 SPS. `r` nimmt die Stufe oder die tatsächliche Rate (`r 2000` = `r 2083`), Anzeige, `i` und `#CFG`
-zeigen die tatsächliche Rate (`#CFG` zusätzlich `stufe=` und `takt_hz=`). Die Netzbrumm-Unterdrückung der
+zeigen die tatsächliche Rate (`#CFG` zusätzlich `rate_name=` und `clock_hz=`). Die Netzbrumm-Unterdrückung der
 langsamen Stufen verschiebt sich mit: Stufe 50 misst mit 52,1 SPS und unterdrückt 50 Hz deutlich schlechter.
-Der Quarz steht als `ADS_TAKT_HZ` in `src/konfig.h` (Modul: 7680000).
+Der Quarz steht als `ADS_CLOCK_HZ` in `src/config.h` (Modul: 7680000).
 
 ---
 
@@ -275,7 +276,7 @@ Der Quarz steht als `ADS_TAKT_HZ` in `src/konfig.h` (Modul: 7680000).
 **Rauschen messen**
 - Zelle unbelastet, nichts berühren, Tisch nicht anstoßen.
 - Datenraten abwechselnd messen, z. B. `nv 10 2000 100 2000 100`, damit Drift nicht eine Rate benachteiligt.
-- WLAN-Einfluss prüfen: über USB `wlan aus`, `nv 5`, dann `wlan an`, `nv 5`.
+- WLAN-Einfluss prüfen: über USB `wifi off`, `nv 5`, dann `wifi on`, `nv 5`.
 
 **Aufbau**
 - Geschirmtes Wägezellenkabel, Schirm an J3 Pin 5, getrennt von Motorkabel und Treiber führen.
@@ -291,7 +292,7 @@ Der Quarz steht als `ADS_TAKT_HZ` in `src/konfig.h` (Modul: 7680000).
 
 ### Faktor bestimmen
 
-Am einfachsten mit dem **Einrichtungs-Assistenten** (Einstellungen › Einrichtung starten bzw. `/einrichtung`,
+Am einfachsten mit dem **Einrichtungs-Assistenten** (Einstellungen › Einrichtung starten bzw. `/setup`,
 Schritt „Waage“): Er führt durch Tara, Kalibrieren mit dem bekannten Gewicht, eine Nullkontrolle und Speichern und
 zeigt den neuen Faktor mit Empfindlichkeit. Steht beim Setzen „Waage nicht kalibriert“, öffnet der Link dort den
 Assistenten. Von Hand bzw. über USB:
@@ -336,35 +337,35 @@ Alles kommt an die Klemmen der Steuerplatine (Pin-Tabellen in der [README](READM
 1. `mp spmm <Wert>`: Schritte pro mm = Mikroschritte pro Umdrehung × Übersetzung / Spindelsteigung.
    Beispiel: 1600 Schritte, direkt, 5 mm Steigung → `mp spmm 320`. Vorher bewegt sich der Motor nicht.
 2. Waage kalibrieren und Datenrate auf 2000 SPS. Ohne kalibrierten Faktor und unter 500 SPS fährt der Antrieb nicht.
-3. Richtung prüfen: `mot ab 1` muss nach unten fahren (Rechtslauf). Sonst `mp dir 0` bzw. `mp dir 1`.
-4. Weg prüfen: `mot ab 10` mit dem Messschieber nachmessen, bei Abweichung `spmm` anpassen.
+3. Richtung prüfen: `mot down 1` muss nach unten fahren (Rechtslauf). Sonst `mp dir 0` bzw. `mp dir 1`.
+4. Weg prüfen: `mot down 10` mit dem Messschieber nachmessen, bei Abweichung `spmm` anpassen.
 5. Stopp testen: langsam abwärts fahren und von Hand auf die Zelle drücken. Der Motor muss sofort stehen.
-6. Mit `einr antrieb ok` bestätigen und mit `s` speichern. Ohne diese Bestätigung werden `mot kal` und Setzen
+6. Mit `setup drive ok` bestätigen und mit `s` speichern. Ohne diese Bestätigung werden `mot cal` und Setzen
    verweigert; eine Änderung von `spmm`, `dir` oder `inv` setzt sie zurück. Der [Einrichtungs-Assistent](#einrichtung)
    führt durch die Schritte 1–6.
 
 ### Hub kalibrieren (Endpunkt)
 
-Startet mit dem Knopf **„Hub kalibrieren“** unter Setzen (Checkliste), unter Waage & Antrieb oder `mot kal`. Das Werkzeug liegt auf der Zelle, ohne
+Startet mit dem Knopf **„Hub kalibrieren“** unter Setzen (Checkliste), unter Waage & Antrieb oder `mot cal`. Das Werkzeug liegt auf der Zelle, ohne
 Werkstück. Nach jedem Einschalten nötig, weil die Position des Motors dann unbekannt ist.
 
-1. Langsam abwärts (`vsuch`, Standard 1 mm/s), höchstens über den Hub von 45 mm.
-2. Steigt die Last um mehr als `kontakt` (Standard 100 g) gegenüber dem Wert vor der Fahrt, ist der
+1. Langsam abwärts (`vsearch`, Standard 1 mm/s), höchstens über den Hub von 45 mm.
+2. Steigt die Last um mehr als `contact` (Standard 100 g) gegenüber dem Wert vor der Fahrt, ist der
    **Werkzeug-Endpunkt** erreicht. Er wird der neue Nullpunkt.
-3. Weiter bis zum **tatsächlichen Endpunkt**: Kontakt + `ueber` Schritte (Standard 10), oder früher bei `fmax`
+3. Weiter bis zum **tatsächlichen Endpunkt**: Kontakt + `over` Schritte (Standard 10), oder früher bei `fmax`
    (Standard und Obergrenze 50 kg).
-4. Zurück zur Startposition oder, mit `mp kalrueck <mm>` (0–45, Standard 0 = Startposition), nur bis so viele mm
-   über den Werkzeug-Endpunkt – auch höher als die Startposition, höchstens aber der nutzbare Hub (`mp hub`).
+4. Zurück zur Startposition oder, mit `mp calreturn <mm>` (0–45, Standard 0 = Startposition), nur bis so viele mm
+   über den Werkzeug-Endpunkt – auch höher als die Startposition, höchstens aber der nutzbare Hub (`mp stroke`).
    Dort beginnen dann die Pressungen; den Wert
-   größer als „Setzen ab“ (`anfahrt`) wählen, sonst entfällt die Anfahrt. Im Protokoll stehen Kontakttiefe, Endpunkt, Kraft am Endpunkt und die Steifigkeit in kg/mm.
+   größer als „Setzen ab“ (`approach`) wählen, sonst entfällt die Anfahrt. Im Protokoll stehen Kontakttiefe, Endpunkt, Kraft am Endpunkt und die Steifigkeit in kg/mm.
 
 Ohne Lastanstieg im ganzen Hub bricht die Fahrt mit „kein Kontakt“ ab. Bei jedem Abbruch bleibt der Motor an der
-Abbruchstelle stehen; mit `mot auf <mm>` wieder hochfahren.
+Abbruchstelle stehen; mit `mot up <mm>` wieder hochfahren.
 
 ### Steifigkeit prüfen
 
 Die Steifigkeit aus der Hub-Kalibrierung beruht nur auf den 10 Überlauf-Schritten. Genauer misst der Knopf
-**„Steifigkeit prüfen …“** unter Waage & Antrieb (`/geraet`, Karte Antrieb): Er belastet die Zelle schrittweise bis
+**„Steifigkeit prüfen …“** unter Waage & Antrieb (`/device`, Karte Antrieb): Er belastet die Zelle schrittweise bis
 zur Zielkraft (Standard 20 kg) und entlastet sie wieder. Das Werkzeug liegt über der Zelle, ohne Werkstück. Die
 Waage muss kalibriert sein, Datenrate mindestens 500 SPS.
 
@@ -381,15 +382,15 @@ Spitzenkraft, mit R²), **Linearität** (größte Abweichung von der Geraden), *
 gleichen Weg) – beide in % der Spitzenkraft – und **Nullpunktrückkehr** in g. „CSV speichern“ lädt die Messpunkte
 herunter, **„Für die Setzseite übernehmen“** speichert die Belastungskurve in diesem Browser für die
 Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)) und die Nachgiebigkeit (1 / Steigung der
-Geraden) auf dem Pico als [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) beim Setzen (`mp nachg`, `s`). Nach einer vollständigen Prüfung werden
+Geraden) auf dem Pico als [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) beim Setzen (`mp compl`, `s`). Nach einer vollständigen Prüfung werden
 Ergebnis und alle Messpunkte außerdem **auf dem Pico gespeichert** (`/steif.json`, die vorige Prüfung wird ersetzt):
-KI-Agenten lesen sie über die MCP-Schnittstelle (Werkzeug `messkette_diagnose`), unabhängig vom Browser. STOPP (oder
+KI-Agenten lesen sie über die MCP-Schnittstelle (Werkzeug `measurement_diagnosis`), unabhängig vom Browser. STOPP (oder
 Esc) hält an, fährt die Zelle frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen.
 
 **Sensorfehler:** Steht der Messwert am Anschlag des ADC (z. B. Aderbruch, fehlende Brückenspeisung) oder ändert er
 sich 64 Werte lang überhaupt nicht (ADC oder SPI hängt), ist die Kraft unbekannt. Dann hält jede Abwärtsfahrt sofort
-an („Sensorfehler“), und keine neue startet. Hochfahren mit `mot auf <mm>` bleibt möglich. Im Protokoll steht
-„SENSORFEHLER“ und wieder „Sensor wieder plausibel“, sobald die Messwerte 0,5 s lang in Ordnung sind. In der
+an („Sensorfehler“), und keine neue startet. Hochfahren mit `mot up <mm>` bleibt möglich. Im Protokoll steht
+„SENSOR FAULT“ (Sensorfehler) und „Sensor plausible again“ (wieder plausibel), sobald die Messwerte 0,5 s lang in Ordnung sind. In der
 Simulation wird nicht geprüft.
 
 > **Kraftreserve:** Ein Nema-23-Motor an einer Spindel kann ein Vielfaches der 50 kg Nennlast drücken.
@@ -406,15 +407,15 @@ Simulation wird nicht geprüft.
 | `inv` | Ausgänge invertiert (Pin LOW = Optokoppler an; Steuerplatine: 0) | 0 |
 | `ena` | 0 unbenutzt, 1 Opto an = Motor aus, 2 Opto an = Motor ein | 0 |
 | `alm` | 0 aus, 1 Alarm bei LOW, 2 Alarm bei HIGH | 0 |
-| `vsuch` | Geschwindigkeit Kontaktsuche und Überlauf (mm/s) | 1 |
-| `vfahrt` | Geschwindigkeit Tippbetrieb und Rückfahrt beim Kalibrieren (mm/s) | 5 |
+| `vsearch` | Geschwindigkeit Kontaktsuche und Überlauf (mm/s) | 1 |
+| `vjog` | Geschwindigkeit Tippbetrieb und Rückfahrt beim Kalibrieren (mm/s) | 5 |
 | `acc` | Beschleunigung (mm/s²) | 20 |
-| `hub` | maximaler Suchweg (mm, höchstens 45) | 45 |
-| `ueber` | Schritte nach dem Kontakt | 10 |
-| `kalrueck` | Rückstellweg nach dem Kalibrieren: mm über dem Werkzeug-Endpunkt (höchstens `hub`), 0 = zurück zur Startposition | 0 |
-| `kontakt` | Laständerung, die als Kontakt gilt (g) | 100 |
+| `stroke` | maximaler Suchweg (mm, höchstens 45) | 45 |
+| `over` | Schritte nach dem Kontakt | 10 |
+| `calreturn` | Rückstellweg nach dem Kalibrieren: mm über dem Werkzeug-Endpunkt (höchstens `stroke`), 0 = zurück zur Startposition | 0 |
+| `contact` | Laständerung, die als Kontakt gilt (g) | 100 |
 | `fmax` | Maximalkraft, Abwärtsfahrt stoppt sofort (g, höchstens 50 000) | 50 000 |
-| `nachg` | Nachgiebigkeitsausgleich beim Setzen (µm/N, 0 = aus, höchstens 50), siehe [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) | 0 |
+| `compl` | Nachgiebigkeitsausgleich beim Setzen (µm/N, 0 = aus, höchstens 50), siehe [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) | 0 |
 
 Die Schrittfrequenz liegt zwischen 16 Hz und 20 kHz. Ein Mikroschritt von 1600–3200 pro Umdrehung genügt beim
 Closed-Loop-Treiber.
@@ -467,7 +468,7 @@ Status **abgeschlossen** heißt: Die Pressung lief ohne Abbruch bis zum Ende. Da
 
 - **Spitzenkraft** – Größte Kraft der Pressung und der Weg, bei dem sie auftrat.
 - **Endkraft** – Mittel der letzten ca. 10 ms am Endpunkt; mit Haltezeit zusätzlich die Kraft am Ende der Haltezeit.
-- **Kontakt, Presstiefe** – Kontakt: erster Messwert über der Kontaktschwelle (`mp kontakt`). Presstiefe: Weg vom
+- **Kontakt, Presstiefe** – Kontakt: erster Messwert über der Kontaktschwelle (`mp contact`). Presstiefe: Weg vom
   Kontakt bis zum Endpunkt.
 - **σ, Spannweite** – Standardabweichung und Max − Min aller Kraftwerte vom Kontakt bis zum Endpunkt. Die
   Sitzungsstatistik zeigt zusätzlich n, Mittel, Median, SD (σ), SD in %, MAD, Min, Max und ES (Spannweite) jedes
@@ -530,7 +531,7 @@ Pressungen. **Fügetiefe** = Weg vom Kontakt bis zum Endpunkt minus „Anschlag 
   Werkstück. d(F) kommt aus der Belastungskurve der [Steifigkeitsprüfung](#steifigkeit-prüfen) („Für die Setzseite
   übernehmen“ oder „Steifigkeits-CSV laden …“), ist also auch bei nicht linearer Steifigkeit richtig; über die
   gemessene Höchstkraft hinaus wird mit der Steigung des oberen Drittels verlängert – dafür besser bis zur höchsten
-  Presskraft prüfen. Die Kurve bleibt im Browser (localStorage), Pico-Werte (Arbeit, `/sitzung/export`) bleiben
+  Presskraft prüfen. Die Kurve bleibt im Browser (localStorage), Pico-Werte (Arbeit, `/batch/export`) bleiben
   unkorrigiert. Nach Umbauten an Rahmen oder Werkzeug neu messen.
 
 „Auswertung als CSV“ exportiert alle Kennwerte und die Statistik in der gewählten Krafteinheit.
@@ -599,37 +600,37 @@ den Unterschied der Mittel, **p** des Welch-t-Tests (Mittelwerte), das SD-Verhä
 **Speicherort:** Ladedaten, Sortierung, nächste Hülsennummer und die Angaben je Patrone liegen auf dem Pico in
 `/s/<id>/zusatz.json` (höchstens 16 KB, reicht für einige Hundert Patronen mit allen Angaben). Der Browser speichert
 Änderungen nach einer knappen Sekunde, nur im Stillstand; bis dahin steht „noch nicht gespeichert …“ im Kartenkopf.
-Sie stehen im JSON-Export der Sitzung (`sitzung.zusatz`) und in „Auswertung als CSV“. Ändern zwei Browser gleichzeitig,
+Sie stehen im JSON-Export der Sitzung (`batch.extra`) und in „Auswertung als CSV“. Ändern zwei Browser gleichzeitig,
 gilt der zuletzt gespeicherte Stand; ein anderer Browser sieht Änderungen nach dem Neuladen der Seite.
 
 ### Einstellungen
 
 Gepresst und aufgezeichnet wird ab „Setzen ab“ über dem kalibrierten Werkzeug-Endpunkt, höchstens **45 mm**
-(größter Hub, `PRESSWEG_MAX_MM` in `src/konfig.h`); darüber fährt der Antrieb mit der Anfahrgeschwindigkeit.
+(größter Hub, `PRESS_PATH_MAX_MM` in `src/config.h`); darüber fährt der Antrieb mit der Anfahrgeschwindigkeit.
 
-`mp anfahrt <mm>` (0–45, Standard 5): ab so vielen mm über dem Werkzeug-Endpunkt wird mit Pressgeschwindigkeit
+`mp approach <mm>` (0–45, Standard 5): ab so vielen mm über dem Werkzeug-Endpunkt wird mit Pressgeschwindigkeit
 gepresst; etwas höher als die Oberkante des Werkstücks wählen. Die 1984 Punkte der Pico-Kurve verteilen sich auf
 diesen Weg: bei 5 mm etwa 2,5 µm, bei 10 mm 5,0 µm, bei 20 mm 10,1 µm, bei 45 mm 22,7 µm Abstand (aufgerundet auf
 ganze Motorschritte) – so knapp wie möglich einstellen. Die Rohdaten im Browser haben unabhängig davon einen Punkt je Motorschritt; ein langer
 Pressweg dauert aber entsprechend länger (bei 1 mm/s eine Sekunde je mm).
-`mp vpress <mm/s>`: Pressgeschwindigkeit. `mp halt <ms>`: Haltezeit am Endpunkt.
-`mp vanfahrt <mm/s>` (0,1–50, Standard 3): Anfahrt von der Startposition bis zum Anfahrpunkt.
-`mp vrueck <mm/s>` (0,1–50, Standard 3): Rückfahrt nach dem Pressen. Danach `s`.
+`mp vpress <mm/s>`: Pressgeschwindigkeit. `mp hold <ms>`: Haltezeit am Endpunkt.
+`mp vapproach <mm/s>` (0,1–50, Standard 3): Anfahrt von der Startposition bis zum Anfahrpunkt.
+`mp vreturn <mm/s>` (0,1–50, Standard 3): Rückfahrt nach dem Pressen. Danach `s`.
 
 Unter Einstellungen stehen diese Werte in der Karte **Setzablauf**, in drei Gruppen:
 
 | Gruppe | Felder (Befehl) |
 |---|---|
-| Weg | Setzen ab (`mp anfahrt`), Rückstellweg nach Kalibrieren (`mp kalrueck`) – beide in mm über dem Endpunkt; Nachgiebigkeitsausgleich (`mp nachg`) in µm/N |
-| Geschwindigkeit | Eilgang zur Patrone (`mp vanfahrt`), Setzgeschwindigkeit (`mp vpress`), Rückfahrt (`mp vrueck`) in mm/s |
-| Kraft und Zeit | Kontakt ab (`mp kontakt`), Maximalkraft (`mp fmax`) in der gewählten Krafteinheit (der Pico rechnet in Gramm), Haltezeit (`mp halt`) in ms |
+| Weg | Setzen ab (`mp approach`), Rückstellweg nach Kalibrieren (`mp calreturn`) – beide in mm über dem Endpunkt; Nachgiebigkeitsausgleich (`mp compl`) in µm/N |
+| Geschwindigkeit | Eilgang zur Patrone (`mp vapproach`), Setzgeschwindigkeit (`mp vpress`), Rückfahrt (`mp vreturn`) in mm/s |
+| Kraft und Zeit | Kontakt ab (`mp contact`), Maximalkraft (`mp fmax`) in der gewählten Krafteinheit (der Pico rechnet in Gramm), Haltezeit (`mp hold`) in ms |
 
 ### Nachgiebigkeitsausgleich
 
 Rahmen, Spindel, Wägezelle und Matrize federn unter der Setzkraft zurück: bei 2,6 µm/N und 250 N um 0,65 mm. Die
 Hub-Kalibrierung findet den Endpunkt der Matrize bei kleiner Kraft; fährt die Presse auf dieselbe Motorposition,
 bleibt eine Patrone mit hoher Setzkraft deshalb um (Kraft − Kraft beim Kalibrieren) × Nachgiebigkeit zu hoch, und die
-Setztiefe folgt der Setzkraft. Mit `mp nachg <µm/N>` (Feld „Nachgiebigkeitsausgleich“, setzt „Für die Setzseite
+Setztiefe folgt der Setzkraft. Mit `mp compl <µm/N>` (Feld „Nachgiebigkeitsausgleich“, setzt „Für die Setzseite
 übernehmen“ der [Steifigkeitsprüfung](#steifigkeit-prüfen) automatisch) rechnet die Firmware den Endpunkt bei jedem
 Messwert nach: Das Setzen endet, wo Motorposition − (Kraft − Kraft beim Kalibrieren) × Nachgiebigkeit den
 kalibrierten Endpunkt erreicht, also an derselben wahren Lage des Presskopfs wie beim Kalibrieren. Steht der
@@ -637,7 +638,7 @@ Presskopf davor auf einem Anschlag der Matrize, steigt die Kraft so steil wie am
 „Anschlag der Matrize“: bis 0,1 mm vor dem Endpunkt ab der halben Rahmensteifigkeit über 0,02 mm, bis 0,5 mm davor ab
 70 % über 0,08 mm. Die Maximalkraft stoppt
 weiterhin jede Fahrt. Die Kurve behält den Motorweg und endet mit Ausgleich deshalb hinter 0 (positiver Weg); „Nachgiebigkeit abziehen“
-unter Einstellungen › Auswertung zeigt den wahren Weg. `ueber` (Überlauf der Kalibrierung) kann auf dem Standard von
+unter Einstellungen › Auswertung zeigt den wahren Weg. `over` (Überlauf der Kalibrierung) kann auf dem Standard von
 10 Schritten bleiben. 0 = aus (Setzen bis zur kalibrierten Motorposition wie bisher).
 
 Geänderte Felder sind gelb markiert, Werte außerhalb des erlaubten Bereichs rot (dann ist „Übernehmen“ gesperrt).
@@ -647,7 +648,7 @@ zurück. „Im Flash speichern“ übernimmt offene Änderungen und speichert da
 
 ### Simulation ohne Motor
 
-`sim an` oder der Schalter unter Einstellungen › Simulation ([Entwicklermodus](#entwicklermodus)): Die Kraft wird aus der Position berechnet – virtuelles Werkzeug
+`sim on` oder der Schalter unter Einstellungen › Simulation ([Entwicklermodus](#entwicklermodus)): Die Kraft wird aus der Position berechnet – virtuelles Werkzeug
 unter der aktuellen Position, je Pressung ein Werkstück mit zufälliger Spitzenkraft. ADC und Zelle müssen
 angeschlossen sein, `mp spmm` gesetzt. Danach Hub kalibrieren und pressen. Simulierte Pressungen sind markiert;
 nach einem Neustart ist die Simulation aus. Solange sie läuft, steht oben auf der Hauptseite ein orangefarbener
@@ -658,12 +659,12 @@ Der Knopf **„Parameter …“** neben dem Schalter öffnet das Simulationsfens
 | Feld | Befehl | Standard | Bedeutung |
 |---|---|---|---|
 | Pressgeschwindigkeit | `mp vpress <mm/s>` | 1 | wie in den Pressparametern |
-| Werkzeugabstand | `sim werkzeug <mm>` | 15 | virtuelles Werkzeug so weit unter der Position beim Einschalten (= Hub bis zum Werkzeug); ändern setzt das Werkzeug neu, danach Hub kalibrieren |
-| Fügeweg | `sim weg <mm>` | 3 | Höhe des Werkstücks über dem Werkzeug (höchstens 45 mm, höchstens 98 % des Anfahrpunkts) |
+| Werkzeugabstand | `sim tool <mm>` | 15 | virtuelles Werkzeug so weit unter der Position beim Einschalten (= Hub bis zum Werkzeug); ändern setzt das Werkzeug neu, danach Hub kalibrieren |
+| Fügeweg | `sim path <mm>` | 3 | Höhe des Werkstücks über dem Werkzeug (höchstens 45 mm, höchstens 98 % des Anfahrpunkts) |
 | Spitzenkraft von / bis | `sim fmin <g>` / `sim fmax <g>` | 25 / 35 kg | zufällige Spitzenkraft je Pressung (im Fenster in kg) |
-| Rauschen | `sim rauschen <g>` | 30 | Rauschen ± in Gramm |
-| Rissquote | `sim riss <%>` | 8,3 | Anteil der Pressungen mit simuliertem Riss (Kraftabfall 15 %) |
-| Einführspitze | `sim spitze <%>` | 12 | Buckel an der Fase in % der Spitzenkraft, 0 = keine |
+| Rauschen | `sim noise <g>` | 30 | Rauschen ± in Gramm |
+| Rissquote | `sim crack <%>` | 8,3 | Anteil der Pressungen mit simuliertem Riss (Kraftabfall 15 %) |
+| Einführspitze | `sim peak <%>` | 12 | Buckel an der Fase in % der Spitzenkraft, 0 = keine |
 
 Der Pico hält die Werte nur bis zum Neustart. Der Browser merkt sich die zuletzt übernommenen Werte und schickt sie
 beim Einschalten der Simulation wieder. Das Fenster zeigt auch, wie lange eine Pressung dauert und wie viele
@@ -674,7 +675,7 @@ Messwerte sie liefert.
 Im Flash des Pico ist Platz für etwa 200 Pressungen. Sitzungen lassen sich als CSV (für Excel: Semikolon,
 Dezimalkomma) oder JSON herunterladen. Danach alte Sitzungen löschen.
 
-**Los sichern und zurückholen:** „Archiv“ in der Los-Liste lädt das Los als `los_NNNN.wza` herunter – verlustfrei,
+**Los sichern und zurückholen:** „Archiv“ in der Los-Liste lädt das Los als `batch_NNNN.wza` herunter – verlustfrei,
 mit allen Kurven, Kennwerten, Ladedaten, Hülsen/v0/CBTO-Angaben und gelöschten Nummern. Danach das Los löschen, um
 Platz zu schaffen. **Los-Archiv importieren …** spielt die Datei wieder ein (auch auf einem anderen Pico); das Los
 bekommt seine alte Nummer, wenn sie frei ist, sonst die nächste freie, und das aktive Los bleibt aktiv. Der Import
@@ -682,7 +683,7 @@ geht nur im Stillstand und prüft vorher den freien Speicher; ist die Datei besc
 wird nichts Halbes gespeichert. Die Rohdaten je Motorschritt liegen nur im Browser (IndexedDB) und sind nicht im
 Archiv – nach dem Import zeigt die Auswertung die Pico-Kurve.
 
-**Zusatzdaten vom Schießstand:** **Zusatzdaten importieren …** liest die Datei `los_NNNN_zusatz.json` des
+**Zusatzdaten vom Schießstand:** **Zusatzdaten importieren …** liest die Datei `batch_NNNN_extra.json` des
 Smartphone-Begleiters (siehe unten) und übernimmt v0, Flieger, Bemerkungen,
 Hülsennummern und Ladedaten in ihr Los – gefunden über die Erstellzeit, auch wenn das Los durch einen Archiv-Import
 eine neue Nummer bekommen hat. Übernommen wird nur, was im Begleiter geändert wurde; was inzwischen auf dem Pico
@@ -701,10 +702,10 @@ Klassen der Gruppe). Der Chronograph-Import geht dort ebenfalls; Kurven, Sortier
 auf dem Pico. Wieder zu Hause: **Zusatzdaten exportieren**
 (Teilen-Menü oder Download), dann auf der Pressseite **Zusatzdaten importieren …**. Wird dasselbe Los später erneut
 geöffnet (z. B. mit weiteren Patronen), bleiben die Eingaben aus dem Begleiter erhalten. Einzelheiten:
-`begleiter/README.de.md`.
+`companion/README.de.md`.
 
 **Einzelne Pressung löschen:** Pressung auswählen, in den Details unter „Verwaltung“ auf
-„Pressung löschen“ klicken und bestätigen (oder `sit pl <Nr> ja` für die aktive Sitzung). Die Pressung fehlt danach
+„Patrone löschen“ klicken und bestätigen (oder `batch delpress <Nr> yes` für die aktive Sitzung). Die Pressung fehlt danach
 in Diagramm, Tabelle, Statistik, Trend und Export, ihre Rohdaten im Browser werden entfernt und ihr Flash-Block
 wird frei. Die Nummer bleibt belegt (die nächste Pressung bekommt nicht dieselbe Nummer), damit Nummern in
 exportierten Dateien eindeutig bleiben. Löschen geht nur im Stillstand und lässt sich nicht rückgängig machen.
@@ -717,6 +718,7 @@ exportierten Dateien eindeutig bleiben. Löschen geht nur im Stillstand und läs
 ## Befehle
 
 Eingabe im Feld unter dem Protokoll oder im seriellen Monitor (Zeilenende „Neue Zeile“). Dezimalkomma geht auch.
+Die deutschen Befehle früherer Firmware gelten nicht mehr, siehe [Glossar](docs/glossary.md#commands-of-earlier-firmware).
 
 | Befehl | Funktion |
 |---|---|
@@ -724,7 +726,7 @@ Eingabe im Feld unter dem Protokoll oder im seriellen Monitor (Zeilenende „Neu
 | `k <g> [n]` | Kalibrieren mit bekanntem Gewicht in Gramm |
 | `f <c/g>` | Faktor direkt setzen (Counts pro Gramm) |
 | `r <sps>` | Datenrate (Stufe, mit 8-MHz-Quarz × 1,0417, siehe [Quarz](#quarz-und-tatsächliche-rate)): 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
-| `fl <s>` | Glättung in Sekunden (0–60, `fl 0` bzw. `fl aus` = keine) |
+| `fl <s>` | Glättung in Sekunden (0–60, `fl 0` bzw. `fl off` = keine) |
 | `ws <s>` | Dauer der Live-Statistik (0,5–60 s) |
 | `n [n]` | Rauschanalyse über n Werte (Standard etwa 5 s) |
 | `nv [s] [sps …]` | Rauschvergleich mehrerer Datenraten, je s Sekunden |
@@ -733,26 +735,26 @@ Eingabe im Feld unter dem Protokoll oder im seriellen Monitor (Zeilenende „Neu
 | `m <0..4>` | USB-Ausgabe: 0 aus, 1 lesbar, 2 CSV, 3 Plotter, 4 binär |
 | `cfg` | `#CFG`-Zeile (Umrechnungsgrößen) senden |
 | `mot` | Antrieb: Status, Position, letzte Kalibrierung |
-| `mot kal` | Hub kalibrieren (Endpunkt-Kalibrierung, nach jedem Einschalten) |
-| `mot ab\|auf <mm>` | Tippbetrieb; `mot s <n>` = n Schritte (+ ab) |
-| `mot null\|ein\|aus` | Position 0 setzen, Motorstrom ein bzw. aus |
+| `mot cal` | Hub kalibrieren (Endpunkt-Kalibrierung, nach jedem Einschalten) |
+| `mot down\|up <mm>` | Tippbetrieb; `mot s <n>` = n Schritte (+ ab) |
+| `mot zero\|on\|off` | Position 0 setzen, Motorstrom ein bzw. aus |
 | `mot stop` | Anhalten (auch `x`, Esc im Browser, STOPP-Taster) |
-| `mp [name wert]` | Antrieb- und Press-Parameter anzeigen bzw. setzen (u. a. `anfahrt`, `vpress`, `halt`) |
-| `einr` | Stand der Einrichtung; `einr antrieb ok` = Antrieb geprüft (nötig für `mot kal` und Setzen), `einr fertig` = abschließen, `einr neu` = zurücksetzen (danach `s`) |
-| `pr` / `pr x` | Pressung starten (wie START-Taster) / abbrechen |
-| `sim [an\|aus]` | Simulation ohne Motor (Kraft aus der Position berechnet) |
-| `sim par` / `sim <name> <wert>` | Simulationsparameter anzeigen / setzen: `werkzeug weg fmin fmax rauschen riss spitze` |
-| `sit` | Sitzungen anzeigen; `sit neu <Name>`, `sit wahl <Nr>`, `sit zu`, `sit loeschen <Nr> ja` |
-| `sit pl <Nr> ja` | Pressung `<Nr>` der aktiven Sitzung löschen (Nummer wird nicht neu vergeben) |
-| `enc` | Encoder-Test: zählt EA/EB an GP10/GP11 mit. Welle von Hand genau 1 Umdrehung drehen: Zählschritte = 4 × Strichzahl. Bei `mot s <n>` zeigt „Zählschritte/Motorschritt“, ob Encoder und Treibereinstellung zusammenpassen. `enc 0` = Zähler null, `enc aus` = beenden |
-| `wlan [an\|aus]` | WLAN-Status bzw. ein-/ausschalten (wieder an nur über USB) |
-| `wlan netz <SSID>`, `wlan pw <Passwort>`, `wlan name <name>`, `wlan ok` | WLAN-Zugangsdaten über USB setzen: vorbereiten, dann mit `wlan ok` speichern und verbinden (Groß-/Kleinschreibung zählt) |
-| `wlan hotspot [aus]` | Einrichtungs-Hotspot öffnen bzw. schließen |
-| `wlan vergessen ja` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
+| `mp [name wert]` | Antrieb- und Press-Parameter anzeigen bzw. setzen (u. a. `approach`, `vpress`, `hold`) |
+| `setup` | Stand der Einrichtung; `setup drive ok` = Antrieb geprüft (nötig für `mot cal` und Setzen), `setup done` = abschließen, `setup reset` = zurücksetzen (danach `s`) |
+| `press` / `press x` | Pressung starten (wie START-Taster) / abbrechen |
+| `sim [on\|off]` | Simulation ohne Motor (Kraft aus der Position berechnet) |
+| `sim par` / `sim <name> <wert>` | Simulationsparameter anzeigen / setzen: `tool path fmin fmax noise crack peak` |
+| `batch` | Sitzungen anzeigen; `batch new <Name>`, `batch select <Nr>`, `batch close`, `batch delete <Nr> yes` |
+| `batch delpress <Nr> yes` | Pressung `<Nr>` der aktiven Sitzung löschen (Nummer wird nicht neu vergeben) |
+| `enc` | Encoder-Test: zählt EA/EB an GP10/GP11 mit. Welle von Hand genau 1 Umdrehung drehen: Zählschritte = 4 × Strichzahl. Bei `mot s <n>` zeigt „counts/motor step“, ob Encoder und Treibereinstellung zusammenpassen. `enc 0` = Zähler null, `enc off` = beenden |
+| `wifi [on\|off]` | WLAN-Status bzw. ein-/ausschalten (wieder an nur über USB) |
+| `wifi ssid <SSID>`, `wifi pw <Passwort>`, `wifi name <name>`, `wifi ok` | WLAN-Zugangsdaten über USB setzen: vorbereiten, dann mit `wifi ok` speichern und verbinden (Groß-/Kleinschreibung zählt) |
+| `wifi hotspot [off]` | Einrichtungs-Hotspot öffnen bzw. schließen |
+| `wifi forget yes` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
 | `wd` | Watchdog-Status, Grund des letzten Neustarts und höchste Stapelbelegung beider Kerne (`wd test 0\|1` hängt einen Kern zum Test auf und löst einen Neustart aus) |
 | `c` | Selbstkalibrierung des ADC (Offset und Verstärkung) |
 | `d` | Register des ADS1256 anzeigen |
 | `init` | ADS1256 neu starten |
 | `x` | Antrieb anhalten bzw. laufenden Auftrag abbrechen |
-| `w ja` | Werkseinstellungen (löscht Tara und Kalibrierung) |
+| `w yes` | Werkseinstellungen (löscht Tara und Kalibrierung) |
 | `h` | Hilfe im Protokoll |

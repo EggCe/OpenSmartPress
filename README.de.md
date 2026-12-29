@@ -2,7 +2,7 @@
 
 ![OpenSmartPress: Presse mit Schrittmotor und Wägezelle neben einem Laptop mit der Weboberfläche und Setzkurven](docs/osp.jpeg)
 
-**Im Browser ausprobieren:** [Begleiter-App](https://eggce.github.io/OpenSmartPress/) – die Pressseite ohne Pico, öffnet mit einem Beispiel-Los ([Details](begleiter/README.de.md))
+**Im Browser ausprobieren:** [Begleiter-App](https://eggce.github.io/OpenSmartPress/) – die Pressseite ohne Pico, öffnet mit einem Beispiel-Los ([Details](companion/README.de.md))
 
 [English](README.md) · **Deutsch**
 
@@ -146,7 +146,7 @@ Pico, aktiv low (Anode an 5 V, Kathode über 1 kΩ an den Pin): PRESSE (GP14), S
 MOTOR (GP9), WLAN (GP8). Die Firmware steuert sie noch nicht an (geplant, siehe `TODO.md`); bis dahin bleiben sie
 aus. Platine v1.0 hat nur eine weiße Power-LED.
 
-Alle Pins stehen nur in `src/konfig.h`: SPI0 zum ADS1256 an GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
+Alle Pins stehen nur in `src/config.h`: SPI0 zum ADS1256 an GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
 DRDY an GP20, PDWN an GP21.
 
 ### Antrieb
@@ -174,7 +174,7 @@ deshalb **fest verdrahtet** und unabhängig vom Pico sein (EN ISO 13850, Auslegu
 - Ohne ENA erinnert die Firmware bei der ersten Fahrt nach dem Einschalten daran.
 
 **Für wenig Rauschen:** Für die Wägezelle ein geschirmtes 4-adriges Kabel mit Schirm an J3 Pin 5 verwenden und es
-getrennt vom Motorkabel und vom Treiber führen. Den Einfluss des WLAN-Funks kannst du mit `wlan aus` / `wlan an` und
+getrennt vom Motorkabel und vom Treiber führen. Den Einfluss des WLAN-Funks kannst du mit `wifi off` / `wifi on` und
 einem Rauschvergleich messen.
 
 ## Software einrichten
@@ -189,9 +189,9 @@ Um die Firmware nur aufzuspielen oder zu aktualisieren, braucht man keine Arduin
    ```
    git clone https://github.com/EggCe/OpenSmartPress.git
    ```
-3. *Optional (Entwicklung):* `wlan_zugang.beispiel.h` nach **`wlan_zugang.h`** kopieren und SSID und Passwort
+3. *Optional (Entwicklung):* `wifi_credentials.example.h` nach **`wifi_credentials.h`** kopieren und SSID und Passwort
    eintragen (nur 2,4-GHz-Netze). Diese Datei wird nicht ins Repository übernommen; sie gilt nur, solange keine
-   Zugangsdaten über die Seite `/wlan` gespeichert sind. Ohne sie startet die Waage im Einrichtungs-Hotspot
+   Zugangsdaten über die Seite `/wifi` gespeichert sind. Ohne sie startet die Waage im Einrichtungs-Hotspot
    (siehe [WLAN einrichten](#wlan-einrichten)).
 4. `OpenSmartPress.ino` öffnen, Board **„Raspberry Pi Pico 2W“**, unter *Werkzeuge → CPU Architecture*
    **„ARM“** und unter *Werkzeuge → Flash Size* **„4MB (Sketch: 2MB, FS: 2MB)“** wählen, dann hochladen
@@ -202,14 +202,17 @@ Um die Firmware nur aufzuspielen oder zu aktualisieren, braucht man keine Arduin
    ```
 5. Seriellen Monitor öffnen (Zeilenende „Neue Zeile“). Nach dem Start erscheint die Adresse der Weboberfläche:
    ```
-   # WLAN verbunden: http://192.168.x.x  bzw. http://opensmartpress.local
+   # Wi-Fi connected: http://192.168.x.x  or http://opensmartpress.local
    ```
    Ohne Zugangsdaten erscheint stattdessen der Name des Einrichtungs-Hotspots.
 
+Meldungen im seriellen Monitor und Befehle sind englisch. Die deutschen Befehle früherer Firmware gelten nicht mehr;
+alte und neue Namen stehen im [Glossar](docs/glossary.md#commands-of-earlier-firmware).
+
 ### Firmware aufspielen (UF2)
 
-Jedes [Release auf GitHub](https://github.com/EggCe/OpenSmartPress/releases) enthält die fertige Firmware als `waegezelle-<version>-pico2w.uf2`, übersetzt
-von der GitHub-Action mit den Board-Einstellungen oben und ohne `wlan_zugang.h`.
+Jedes [Release auf GitHub](https://github.com/EggCe/OpenSmartPress/releases) enthält die fertige Firmware als `opensmartpress-<version>-pico2w.uf2`, übersetzt
+von der GitHub-Action mit den Board-Einstellungen oben und ohne `wifi_credentials.h`.
 
 1. Die `.uf2`-Datei herunterladen (optional: SHA-256 mit der `.sha256`-Datei daneben vergleichen).
 2. Der Antrieb muss stehen. Solange der Pico im BOOTSEL-Modus ist oder neu startet, steuert die Firmware die
@@ -235,9 +238,9 @@ Eine lokal übersetzte Firmware meldet die Version `dev`; Builds der GitHub-Acti
 | Adresse | Inhalt |
 |---|---|
 | `http://opensmartpress.local/` | **Hauptseite** mit drei Ansichten: **Setzen** (Setzkurve, Ergebnis der letzten Patrone, Bereitschaft, START/STOPP, Patronen), **Auswertung** (Sortierung, Verteilung, v0, Serien, Trend, Statistik, Ladedaten, Lose vergleichen und verwalten), **Einstellungen** (Einrichtung, Setzablauf, Auswertung, Darstellung, WLAN, Entwicklermodus; im Entwicklermodus zusätzlich Simulation und Protokoll mit Befehlszeile). `/presse` zeigt dieselbe Seite. |
-| `http://opensmartpress.local/einrichtung` | **Einrichtungs-Assistent** (erste Inbetriebnahme, Einstellungen › Einrichtung starten): Sicherheit, WLAN, Waage, Antrieb, Antrieb prüfen, Hub |
-| `http://opensmartpress.local/geraet` | **Waage & Antrieb** (Service, **nur im Entwicklermodus**): Live-Waage mit Verlauf, Datenrate, Glättung, Rauschtests, Tippbetrieb, Hub kalibrieren, Steifigkeitsprüfung, Protokoll |
-| `http://opensmartpress.local/wlan` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Einstellungen › WLAN) |
+| `http://opensmartpress.local/setup` | **Einrichtungs-Assistent** (erste Inbetriebnahme, Einstellungen › Einrichtung starten): Sicherheit, WLAN, Waage, Antrieb, Antrieb prüfen, Hub |
+| `http://opensmartpress.local/device` | **Waage & Antrieb** (Service, **nur im Entwicklermodus**): Live-Waage mit Verlauf, Datenrate, Glättung, Rauschtests, Tippbetrieb, Hub kalibrieren, Steifigkeitsprüfung, Protokoll |
+| `http://opensmartpress.local/wifi` | WLAN einrichten: Netz suchen, Zugangsdaten, Gerätename, Hotspot (Einstellungen › WLAN) |
 
 Funktioniert `opensmartpress.local` nicht, die IP-Adresse aus dem seriellen Monitor verwenden. Die Seiten liegen
 im Flash des Pico und brauchen kein Internet. Der Knopf „Hilfe“ öffnet [help.de.md](help.de.md) (englisch
@@ -247,14 +250,14 @@ Kalibrierablauf.
 Die Oberfläche spricht die Sprache des Wiederladens: eine Pressung heißt **Patrone**, eine Sitzung **Los**, das
 Werkzeug **Matrize**, die mittlere Plateaukraft **Halsdruck**, die Einführspitze **Losbrechkraft**; Hersteller-Lose von
 Geschoss und Hülse heißen **Charge**. Befehle, Protokoll und Dateiformate behalten die technischen Namen
-(`sit`, `pr`, Sitzung, Pressung).
+(`batch`, `press`).
 
 **Sprache und Farbschema:** Oben rechts schalten **DE / EN** die Sprache und Sonne/Mond zwischen **hell** und
 **dunkel** um; unter Einstellungen › Darstellung gibt es zusätzlich „System“ (folgt Laptop/Tablet, Standard). Beides
 wird im Browser gespeichert und gilt für alle Seiten; ohne Sprachwahl entscheidet die Browsersprache. Umgeschaltet
 wird sofort ohne Neuladen, also auch während der Antrieb fährt. Zahlen- und Datumsformat folgen der Sprache, ebenso
-die CSV-Exporte des Browsers (Deutsch: `;` und Dezimalkomma, Englisch: `,` und Dezimalpunkt). Protokoll,
-Rückmeldungen des Pico und der Los-Export des Pico (`/sitzung/export`) bleiben deutsch.
+die CSV-Exporte des Browsers (Deutsch: `;` und Dezimalkomma, Englisch: `,` und Dezimalpunkt). Protokoll
+und Rückmeldungen des Pico sind immer englisch; der Los-Export des Pico (`/batch/export`) hat in beiden Sprachen englische Spaltennamen.
 
 Gedacht für Laptop oder Tablet am Ladetisch (ab etwa 1180 px Breite passt die Ansicht Setzen ohne Scrollen auf einen
 Bildschirm, auf Touch-Geräten sind alle Bedienflächen mindestens 48 px hoch); auf dem Handy stapeln sich die Karten.
@@ -294,7 +297,7 @@ Abweichung zum Mittel):
 1. **WLAN:** Ohne Zugangsdaten öffnet die Waage ihren Einrichtungs-Hotspot (siehe [WLAN einrichten](#wlan-einrichten)).
    Nach dem Verbinden zeigt die WLAN-Seite die Adresse, die man aus dem eigenen Netz öffnet.
 2. Solange die Einrichtung nicht abgeschlossen ist, öffnet die Hauptseite von selbst den **Einrichtungs-Assistenten**
-   `/einrichtung` (nicht im Entwicklermodus; „Später“ schließt ihn für diesen Browser-Tab – das Setzen sperrt die
+   `/setup` (nicht im Entwicklermodus; „Später“ schließt ihn für diesen Browser-Tab – das Setzen sperrt die
    Firmware ohnehin):
    - **Sicherheit:** Hinweise bestätigen (fest verdrahteter Not-Aus, keine Patrone, Hände aus dem Pressbereich).
      Jeder Schritt, der den Antrieb bewegt, fragt zusätzlich seine eigene Checkliste ab.
@@ -303,14 +306,14 @@ Abweichung zum Mittel):
    - **Antrieb:** Pulse pro Umdrehung (DIP-Schalter des HB808C), Spindelsteigung und Übersetzung → Schritte pro mm,
      nutzbarer Hub, Maximalkraft, ENA und ALM.
    - **Antrieb prüfen:** 2 mm aufwärts – Richtung bestätigen (sonst wird `mp dir` umgestellt), 10 mm aufwärts – Weg
-     nachmessen (sonst werden die Schritte pro mm korrigiert), danach `einr antrieb ok`. Ohne diese Bestätigung
+     nachmessen (sonst werden die Schritte pro mm korrigiert), danach `setup drive ok`. Ohne diese Bestätigung
      verweigert die Firmware Hub-Kalibrierung und Setzen; eine Änderung von `mp spmm`, `dir` oder `inv` setzt sie zurück.
-   - **Hub:** Endpunkt kalibrieren (`mot kal`) mit Rückstellweg (`mp kalrueck`).
-   - **Fertig:** `einr fertig`, mit `s` gespeichert.
+   - **Hub:** Endpunkt kalibrieren (`mot cal`) mit Rückstellweg (`mp calreturn`).
+   - **Fertig:** `setup done`, mit `s` gespeichert.
 3. Nach Änderungen an Wägezelle, Antrieb oder Mechanik erneut über Einstellungen › **Einrichtung starten**.
 
 Der **Entwicklermodus** (Einstellungen › Entwicklermodus, je Browser gespeichert) zeigt die Simulation, die Seite
-Waage & Antrieb (`/geraet`) und das Protokoll mit Befehlszeile. Ohne ihn bleiben sie verborgen; `/geraet` leitet zu
+Waage & Antrieb (`/device`) und das Protokoll mit Befehlszeile. Ohne ihn bleiben sie verborgen; `/device` leitet zu
 den Einstellungen um.
 
 ### WLAN einrichten
@@ -321,22 +324,22 @@ Firmware-Updates erhalten).
 1. Hat die Waage keine Zugangsdaten, öffnet sie beim Einschalten das **offene WLAN `OpenSmartPress-XXXX`**
    (XXXX = Ende der MAC-Adresse). Dasselbe passiert, wenn das eingestellte Netz seit dem Einschalten 2 Minuten
    lang nicht erreichbar war, wenn beim Einschalten **START und STOPP gleichzeitig gedrückt** sind, oder mit
-   `wlan hotspot` bzw. dem Knopf „Hotspot öffnen“ auf der Seite `/wlan`.
+   `wifi hotspot` bzw. dem Knopf „Hotspot öffnen“ auf der Seite `/wifi`.
 2. Handy oder Laptop mit `OpenSmartPress-XXXX` verbinden. Die Einrichtungsseite öffnet sich von selbst
-   (Anmeldeseite); sonst `http://192.168.42.1/wlan` aufrufen (die Adresse steht auch im seriellen Monitor).
+   (Anmeldeseite); sonst `http://192.168.42.1/wifi` aufrufen (die Adresse steht auch im seriellen Monitor).
 3. **Netze suchen**, Netz antippen, Passwort eingeben, optional einen Gerätenamen (z. B. `presse-2`, dann
    `http://presse-2.local`; nötig, wenn mehrere Waagen im selben Netz sind), **Speichern und verbinden**.
 4. Steht die Verbindung, zeigt die Seite die neue Adresse und der Hotspot schließt nach 60 s. Danach das Handy
    wieder mit dem eigenen WLAN verbinden. Klappt es nicht (Passwort falsch, Netz nicht gefunden), bleibt der
-   Hotspot offen und die Seite zeigt den Grund. Von Hand geöffnet (Tasten, `wlan hotspot`, Knopf) bleibt er
+   Hotspot offen und die Seite zeigt den Grund. Von Hand geöffnet (Tasten, `wifi hotspot`, Knopf) bleibt er
    offen, bis neue Zugangsdaten gespeichert sind oder er geschlossen wird; bei bestehender Verbindung schließt
    er spätestens nach 10 min ohne Gerät im Hotspot.
 
 Über den Hotspot ist **nur die WLAN-Seite** erreichbar, die übrigen Seiten nicht (jede andere Adresse wird auf
-`/wlan` umgeleitet). Der Hotspot ist offen, also ohne Passwort: Solange er offen ist, kann jeder in Funkreichweite
+`/wifi` umgeleitet). Der Hotspot ist offen, also ohne Passwort: Solange er offen ist, kann jeder in Funkreichweite
 die Zugangsdaten ändern. Er läuft deshalb nur zur Einrichtung. Ändern lässt sich das Netz auch später im
-eingestellten Netz über `/wlan`; ist das neue Netz 2 Minuten lang nicht erreichbar, öffnet sich wieder der
-Hotspot. Über USB geht es ohne Hotspot: `wlan netz <SSID>`, `wlan pw <Passwort>`, `wlan ok`.
+eingestellten Netz über `/wifi`; ist das neue Netz 2 Minuten lang nicht erreichbar, öffnet sich wieder der
+Hotspot. Über USB geht es ohne Hotspot: `wifi ssid <SSID>`, `wifi pw <Passwort>`, `wifi ok`.
 
 Ein Verbindungsversuch hält Kern 0 bis zu einige Sekunden an. Er läuft daher nie, während der Antrieb fährt, und
 bei offenem Hotspot nur, solange kein Gerät mit dem Hotspot verbunden ist.
@@ -365,32 +368,32 @@ Im Eingabefeld der Weboberfläche oder im seriellen Monitor. `h` zeigt alle Befe
 | `nv [s] [sps …]` | Rauschvergleich mehrerer Datenraten |
 | `m <0..4>` | USB-Ausgabe: 0 aus, 1 lesbar, 2 CSV, 3 Arduino-Plotter, 4 binär |
 | `cfg` | `#CFG`-Zeile (Umrechnungsgrößen) senden |
-| `wlan [an\|aus]` | WLAN-Status bzw. ein-/ausschalten |
-| `wlan netz <SSID>` / `wlan pw <Passwort>` / `wlan name <name>` / `wlan ok` | WLAN-Zugangsdaten vorbereiten (Groß-/Kleinschreibung zählt, Leerzeichen erlaubt; `wlan pw` ohne Wert = offenes Netz) und mit `wlan ok` speichern und verbinden |
-| `wlan hotspot [aus]` | Einrichtungs-Hotspot öffnen bzw. schließen |
-| `wlan vergessen ja` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
+| `wifi [on\|off]` | WLAN-Status bzw. ein-/ausschalten |
+| `wifi ssid <SSID>` / `wifi pw <Passwort>` / `wifi name <name>` / `wifi ok` | WLAN-Zugangsdaten vorbereiten (Groß-/Kleinschreibung zählt, Leerzeichen erlaubt; `wifi pw` ohne Wert = offenes Netz) und mit `wifi ok` speichern und verbinden |
+| `wifi hotspot [off]` | Einrichtungs-Hotspot öffnen bzw. schließen |
+| `wifi forget yes` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
 | `wd` / `wd test 0\|1` | Watchdog-Status / Kern 0 bzw. 1 zum Test aufhängen (löst Neustart aus) |
-| `enc` / `enc 0` / `enc aus` | Encoder-Test: Quadratur an GP10/GP11 mitzählen (1 Umdrehung = 4 × Strichzahl) / Zähler null / beenden |
+| `enc` / `enc 0` / `enc off` | Encoder-Test: Quadratur an GP10/GP11 mitzählen (1 Umdrehung = 4 × Strichzahl) / Zähler null / beenden |
 | `i` / `d` / `c` | Status / Register des ADS1256 / Selbstkalibrierung des ADC |
 | `s` | Einstellungen im Flash speichern |
 | `x` | Laufenden Auftrag abbrechen |
 | `init` | ADS1256 neu initialisieren |
-| `w ja` | Werkseinstellungen (löscht Tara und Kalibrierung) |
+| `w yes` | Werkseinstellungen (löscht Tara und Kalibrierung) |
 
 ### Antrieb einrichten und Endpunkt kalibrieren
 
 1. `mp spmm <Schritte pro mm>` setzen (Mikroschritte pro Umdrehung × Übersetzung / Spindelsteigung, z. B. 320).
    Vorher bewegt sich der Motor nicht.
 2. Waage kalibriert, Datenrate 2000 SPS. Unter 500 SPS oder ohne kalibrierten Faktor fährt der Antrieb nicht.
-3. Richtung prüfen: `mot ab 1` muss nach unten fahren, sonst `mp dir 0`/`1`. Weg mit `mot ab 10` nachmessen.
-4. Erste Fahrten mit kleiner Kraftgrenze: `mp fmax 2000`. Stimmen Richtung und Weg: `einr antrieb ok`, mit `s`
-   speichern. Ohne das werden `mot kal` und Setzen verweigert (der Einrichtungs-Assistent führt durch diese Prüfung);
+3. Richtung prüfen: `mot down 1` muss nach unten fahren, sonst `mp dir 0`/`1`. Weg mit `mot down 10` nachmessen.
+4. Erste Fahrten mit kleiner Kraftgrenze: `mp fmax 2000`. Stimmen Richtung und Weg: `setup drive ok`, mit `s`
+   speichern. Ohne das werden `mot cal` und Setzen verweigert (der Einrichtungs-Assistent führt durch diese Prüfung);
    eine spätere Änderung von `mp spmm`, `dir` oder `inv` setzt sie zurück.
-5. **Endpunkt-Kalibrierung** (Hub kalibrieren) mit dem Webknopf oder `mot kal`, Werkzeug liegt auf der Zelle:
+5. **Endpunkt-Kalibrierung** (Hub kalibrieren) mit dem Webknopf oder `mot cal`, Werkzeug liegt auf der Zelle:
    - langsam abwärts, bis die Last um mehr als 100 g steigt: **Werkzeug-Endpunkt** = neuer Nullpunkt,
    - weiter bis Kontakt + 10 Schritte oder bis 50 kg (was zuerst kommt): **tatsächlicher Endpunkt**,
-   - zurück zur Startposition bzw. mit `mp kalrueck <mm>` auf so viele mm über den Werkzeug-Endpunkt
-     (0 = Startposition, höchstens der nutzbare Hub `mp hub`, auch über der Startposition); Kontakttiefe, Endpunkt, Kraft und Steifigkeit stehen im Protokoll.
+   - zurück zur Startposition bzw. mit `mp calreturn <mm>` auf so viele mm über den Werkzeug-Endpunkt
+     (0 = Startposition, höchstens der nutzbare Hub `mp stroke`, auch über der Startposition); Kontakttiefe, Endpunkt, Kraft und Steifigkeit stehen im Protokoll.
 
 Während jeder Abwärtsfahrt prüft Kern 1 jeden Messwert im ADC-Interrupt und stoppt innerhalb eines Schritts.
 Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOPP-Taster.
@@ -398,30 +401,30 @@ Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOP
 | Befehl | Funktion |
 |---|---|
 | `mot` | Status, Position, letzte Kalibrierung |
-| `mot kal` | Endpunkt-Kalibrierung (Hub kalibrieren) |
-| `mot ab <mm>` / `mot auf <mm>` / `mot s <n>` | Tippbetrieb |
-| `mot null` / `mot ein` / `mot aus` | Position 0 setzen, Motorstrom ein/aus |
+| `mot cal` | Endpunkt-Kalibrierung (Hub kalibrieren) |
+| `mot down <mm>` / `mot up <mm>` / `mot s <n>` | Tippbetrieb |
+| `mot zero` / `mot on` / `mot off` | Position 0 setzen, Motorstrom ein/aus |
 | `mot stop` | anhalten (auch `x` und STOPP-Taster) |
-| `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt nachg` |
-| `einr` | Stand der Einrichtung (WLAN, Waage, Antrieb, Antrieb geprüft, Hub, abgeschlossen) |
-| `einr antrieb ok` | Richtung und Weg des Antriebs als geprüft markieren (nötig für `mot kal` und Setzen; danach `s`) |
-| `einr fertig` / `einr neu` | Einrichtung abschließen (nur wenn alles erledigt ist) / zurücksetzen (Assistent und Antriebsprüfung neu); danach `s` |
+| `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsearch vjog acc stroke over contact fmax calreturn approach vpress vapproach vreturn hold compl` |
+| `setup` | Stand der Einrichtung (WLAN, Waage, Antrieb, Antrieb geprüft, Hub, abgeschlossen) |
+| `setup drive ok` | Richtung und Weg des Antriebs als geprüft markieren (nötig für `mot cal` und Setzen; danach `s`) |
+| `setup done` / `setup reset` | Einrichtung abschließen (nur wenn alles erledigt ist) / zurücksetzen (Assistent und Antriebsprüfung neu); danach `s` |
 
 ### Pressen (Produktion)
 
 Auf der Hauptseite `http://opensmartpress.local/` (Ansicht Setzen):
 
 Die Bereitschaft steht rechts als Checkliste; ist etwas offen, ist START gesperrt und der Grund steht darunter.
-Bei der ersten Inbetriebnahme führt der Einrichtungs-Assistent (Einstellungen › Einrichtung starten, `/einrichtung`) einmal durch alles.
+Bei der ersten Inbetriebnahme führt der Einrichtungs-Assistent (Einstellungen › Einrichtung starten, `/setup`) einmal durch alles.
 
 1. **Matrize einsetzen und tarieren** – das Gewicht der Matrize wird abgezogen.
 2. **Hub kalibrieren** (ohne Patrone, nach jedem Einschalten nötig): Matrizen-Endpunkt = Weg 0, dazu der
-   tatsächliche Endpunkt (Kontakt + `ueber` Schritte bzw. `fmax`).
+   tatsächliche Endpunkt (Kontakt + `over` Schritte bzw. `fmax`).
 3. **Los wählen oder anlegen** (Knopf „Los“ oben in der Kopfleiste; intern eine Sitzung).
-4. **Patrone einsetzen, START** (Knopf auf der Seite, START-Taster oder `pr`): mit `vanfahrt` (Standard 3 mm/s) bis `anfahrt` mm (Standard 5,
+4. **Patrone einsetzen, START** (Knopf auf der Seite, START-Taster oder `press`): mit `vapproach` (Standard 3 mm/s) bis `approach` mm (Standard 5,
    höchstens 45 mm, so knapp über dem Werkstück wie möglich) über dem
-   Werkzeug-Endpunkt, mit `vpress` bis zum **kalibrierten Endpunkt** (früher bei `fmax`), `halt` ms halten, mit `vrueck` (Standard 3 mm/s) zurück.
-   Mit **Nachgiebigkeitsausgleich** (`mp nachg <µm/N>`, Wert aus der Steifigkeitsprüfung) liegt der Endpunkt um die
+   Werkzeug-Endpunkt, mit `vpress` bis zum **kalibrierten Endpunkt** (früher bei `fmax`), `hold` ms halten, mit `vreturn` (Standard 3 mm/s) zurück.
+   Mit **Nachgiebigkeitsausgleich** (`mp compl <µm/N>`, Wert aus der Steifigkeitsprüfung) liegt der Endpunkt um die
    Durchbiegung des Rahmens bei der aktuellen Kraft tiefer (Nachgiebigkeit × (Kraft − Kraft beim Kalibrieren)), damit
    jede Patrone bis zum Endpunkt der Matrize gesetzt wird; ein Anschlag der Matrize (Kraft steigt so steil wie am
    Rahmen) beendet das Setzen früher.
@@ -435,7 +438,7 @@ Sitzungen lassen sich anlegen, öffnen, umbenennen, löschen und als **CSV** (Ex
 Wird der Speicher knapp, sichert **Archiv** ein Los verlustfrei als `.wza`-Datei auf dem PC; danach kann es gelöscht
 und später mit **Los-Archiv importieren …** (auch auf einem anderen Pico) wieder eingespielt werden.
 **Zusatzdaten importieren …** übernimmt Notizen, v0 und Bemerkungen vom Schießstand in ihr Los (Datei des
-Smartphone-Begleiters, Dreiwege-Abgleich mit dem aktuellen Stand des Loses; siehe [begleiter/README.de.md](begleiter/README.de.md)).
+Smartphone-Begleiters, Dreiwege-Abgleich mit dem aktuellen Stand des Loses; siehe [companion/README.de.md](companion/README.de.md)).
 **Auswertung** (im Browser aus den gespeicherten Kurven, Einstellungen auf der Seite):
 Kurven wahlweise **ab Kontakt** ausgerichtet; **Fügekraft** ohne den Anschlag am Endpunkt; **Einführspitze**;
 **Plateau-Gerade** im einstellbaren Fenster (Steigung, Achsenabschnitt, **Laufruhe** = Streuung um die Gerade, Arbeit);
@@ -456,13 +459,13 @@ Kraft getrennt einstellen.
 
 **Auflösung der Kurve:** Der Pico speichert höchstens 1984 Wegabschnitte über den Pressweg (Kraft je Abschnitt
 gemittelt). Ist die Hauptseite während der Pressung offen, holt der Browser zusätzlich **jeden einzelnen Messwert**
-(`GET /presse/roh`, alle 100 ms; Puffer im Pico 16384 Werte ≈ 8 s bei 2000 SPS) und speichert ihn in seiner
+(`GET /press/raw`, alle 100 ms; Puffer im Pico 16384 Werte ≈ 8 s bei 2000 SPS) und speichert ihn in seiner
 IndexedDB. Daraus entsteht eine Kurve mit einem Punkt je Motorschritt (z. B. 1,25 µm bei 800 Schritten/mm), die für
 die ausgewählte Kurve, die Auswertung und den Download „Rohdaten CSV“ (Zeit, Weg, Kraft, Phase inkl. Haltezeit)
 benutzt wird. Pressungen mit Rohdaten sind in der Tabelle mit **R** markiert. Ohne Rohdaten (Seite war zu,
 WLAN-Lücke länger als der Puffer, anderer Browser) gilt die Pico-Kurve. Details in [help.de.md](help.de.md#auflösung-der-kurve).
 
-**Simulation ohne Motor:** `sim an` (oder Schalter unter Einstellungen › Simulation). Die Schrittimpulse laufen ins Leere, die
+**Simulation ohne Motor:** `sim on` (oder Schalter unter Einstellungen › Simulation). Die Schrittimpulse laufen ins Leere, die
 Position zählt trotzdem; die Kraft wird aus der Position berechnet: ein virtuelles Werkzeug (Standard 15 mm unter
 der aktuellen Position) und je Pressung ein virtuelles Werkstück (Standard 3 mm hoch) mit zufälliger Spitzenkraft
 (Standard **25–35 kg**) plus Rauschen. Alle Werte (Pressgeschwindigkeit, Werkzeugabstand, Fügeweg, Kraftbereich,
@@ -477,34 +480,34 @@ Sitzung aktiv, genug Speicher, Antrieb steht über dem Endpunkt. Fehlt etwas, ne
 
 | Befehl | Funktion |
 |---|---|
-| `pr` / `pr x` | Pressung starten / abbrechen |
-| `sim an` / `sim aus` | Simulation ohne Motor (siehe unten) |
-| `sim par` / `sim <name> <wert>` | Simulationsparameter: `werkzeug weg fmin fmax rauschen riss spitze` |
-| `sit` | Sitzungen und Speicherbelegung anzeigen |
-| `sit neu <Name>` / `sit wahl <Nr>` / `sit zu` | Sitzung anlegen / öffnen / schließen |
-| `sit loeschen <Nr> ja` | Sitzung löschen |
-| `sit pl <Nr> ja` | einzelne Pressung der aktiven Sitzung löschen (auch per Knopf in den Details der Patrone) |
-| `mp anfahrt <mm>` / `mp vpress <mm/s>` / `mp halt <ms>` | Anfahrpunkt (0–45 mm, Standard 5), Pressgeschwindigkeit, Haltezeit (danach `s`) |
-| `mp vanfahrt <mm/s>` / `mp vrueck <mm/s>` | Pressen: Anfahrt bis zum Anfahrpunkt und Rückfahrt (0,1–50 mm/s, Standard je 3) |
+| `press` / `press x` | Pressung starten / abbrechen |
+| `sim on` / `sim off` | Simulation ohne Motor (siehe unten) |
+| `sim par` / `sim <name> <wert>` | Simulationsparameter: `tool path fmin fmax noise crack peak` |
+| `batch` | Sitzungen und Speicherbelegung anzeigen |
+| `batch new <Name>` / `batch select <Nr>` / `batch close` | Sitzung anlegen / öffnen / schließen |
+| `batch delete <Nr> yes` | Sitzung löschen |
+| `batch delpress <Nr> yes` | einzelne Pressung der aktiven Sitzung löschen (auch per Knopf in den Details der Patrone) |
+| `mp approach <mm>` / `mp vpress <mm/s>` / `mp hold <ms>` | Anfahrpunkt (0–45 mm, Standard 5), Pressgeschwindigkeit, Haltezeit (danach `s`) |
+| `mp vapproach <mm/s>` / `mp vreturn <mm/s>` | Pressen: Anfahrt bis zum Anfahrpunkt und Rückfahrt (0,1–50 mm/s, Standard je 3) |
 
 ### Steifigkeitsprüfung bis 20 kg
 
-Im Browser: Knopf **„Steifigkeit prüfen …“** unter Waage & Antrieb (`/geraet`, Karte Antrieb), siehe
+Im Browser: Knopf **„Steifigkeit prüfen …“** unter Waage & Antrieb (`/device`, Karte Antrieb), siehe
 [help.de.md](help.de.md#steifigkeit-prüfen). Der Antrieb belastet die Zelle schrittweise bis zur Zielkraft
 (Standard 20 kg) und wieder zurück, Werkzeug auf der Zelle, **ohne Werkstück**. Ausgabe: Steifigkeit in kg/mm,
 Linearität, Hysterese (Be- gegen Entlastung) und Nullpunktrückkehr. Die Belastungskurve (aus dem Browser übernommen
 oder als CSV geladen) nutzt die Hauptseite, um die Nachgiebigkeit der Maschine vom Weg abzuziehen (Karte Auswertung,
 „Nachgiebigkeit abziehen“).
 
-Nach jeder vollständigen Prüfung speichert die Seite das Ergebnis außerdem auf dem Pico (`POST /steifigkeit` →
-`/steif.json`, die vorige wird ersetzt); das MCP-Werkzeug `messkette_diagnose` meldet es. Aufbau (Einheiten g und mm,
+Nach jeder vollständigen Prüfung speichert die Seite das Ergebnis außerdem auf dem Pico (`POST /stiffness` →
+`/steif.json`, die vorige wird ersetzt); das MCP-Werkzeug `measurement_diagnosis` meldet es. Aufbau (Einheiten g und mm,
 vom Browser geschrieben, der Pico prüft nur den Rahmen `{ }` und die Größe ≤ 12 KB):
 
 ```
-{"v":1, "zeit":<Unix-s>,
- "einst":{"ziel_g","punkte","abstand_mm","ruhe_s","spmm","faktor","sps"},
- "erg":{"k_g_mm","spitze_g","x_spitze_mm","r2","lin_prozent","hyst_prozent","null_g","n","x0_mm","xa_mm","xb_mm"},
- "spalten":["phase","weg_mm","kraft_g","streuung_g"], "punkte":[["null|belasten|entlasten", mm, g, g], …]}
+{"v":2, "time":<Unix-s>,
+ "settings":{"target_g","points","distance_mm","settle_s","spmm","factor","sps"},
+ "result":{"k_g_mm","peak_g","x_peak_mm","r2","lin_percent","hyst_percent","zero_g","n","x0_mm","xa_mm","xb_mm"},
+ "columns":["phase","path_mm","force_g","spread_g"], "points":[["zero|loading|unloading", mm, g, g], …]}
 ```
 
 ### KI-Agenten (MCP)
@@ -512,24 +515,24 @@ vom Browser geschrieben, der Pico prüft nur den Rahmen `{ }` und die Größe �
 Der Pico stellt unter `http://<IP-Adresse>/mcp` (auch `http://opensmartpress.local/mcp`) einen
 [MCP](https://modelcontextprotocol.io)-Server bereit. Jeder KI-Agent mit MCP-Unterstützung im selben Netz kann damit
 alle Daten lesen und weiterverarbeiten: Trends, Zusammenhang Halsdruck ↔ Mündungsgeschwindigkeit, Ausreißer, Zustand
-der Messkette. Die IP-Adresse zeigt die WLAN-Seite und das Werkzeug `geraet_status`; sie ist nötig, wenn der Rechner
+der Messkette. Die IP-Adresse zeigt die WLAN-Seite und das Werkzeug `device_status`; sie ist nötig, wenn der Rechner
 des Agenten `.local`-Namen nicht auflöst.
 
 Übertragung: MCP „Streamable HTTP“, zustandslos, JSON-RPC 2.0 per `POST`; jede Antwort ist `application/json` (kein
 SSE-Strom, `GET /mcp` → 405). Protokollversionen 2024-11-05 bis 2025-11-25. Ergebnisse der Werkzeuge sind JSON als
-Text; die Feldnamen sind deutsch (wie im JSON-Export). Die `instructions` des Servers erklären dem Agenten Begriffe
+Text; die Feldnamen sind englisch (wie im JSON-Export), nur die gespeicherten Zusatzdaten behalten ihre deutschen Schlüssel. Die `instructions` des Servers erklären dem Agenten Begriffe
 und Einheiten.
 
 | Werkzeug | Inhalt |
 |---|---|
-| `geraet_status` | Firmware-Version und Übersetzungsdatum, Bereitschaft (sonst Grund), Zustand des Antriebs, Position, aktuelle Kraft, Sensorwächter, Simulation, Einrichtung, Hub kalibriert, aktives Los, Speicher, WLAN |
-| `geraet_konfiguration` | technische Parameter: ADC (Takt, Datenrate, PGA, µV/Count), Waage (Tara, Faktor, Empfindlichkeit in mV/V, Auflösung N/Count, Glättung, Grenzen), Antrieb, Hub-Kalibrierung, Pressvorgang, Simulation, Datenblattwerte der Wägezelle |
-| `messkette_diagnose` | Rauschen live (letzte Sekunden bei voller Datenrate), letzte Rauschanalyse (`n`) und letzter Rauschvergleich (`nv`), **Nullpunkt in Ruhe** zwischen den Pressungen (je 2 min ein Eintrag über bis zu 8 h: Mittel, Streuung, Ruhezeit; lineare Drift in N/h – Temperaturdrift und Kriechen nach Last), **Steifigkeit** (N/mm, Nachgiebigkeit µm/N) aus der gespeicherten [Steifigkeitsprüfung](#steifigkeitsprüfung-bis-20-kg) mit Linearität, Hysterese, Nullpunktrückkehr und – mit `verlauf` – allen Messpunkten, sonst aus der Hub-Kalibrierung, wenn sie mindestens 0,05 mm und 20 N über den Kontakt fährt (sonst `ermittelt: false` mit Grund), verlorene Messwerte. Argument `verlauf` (Standard true) |
-| `lose_auflisten` | alle Lose (Sitzungen) mit Name, Notiz, Anzahl Pressungen |
-| `los_uebersicht` | Kennwerte je Pressung eines Loses (Schlüssel wie im JSON-Export) und die Zusatzdaten der Hauptseite (Ladedaten, Hülse, MV, CBTO); Argumente `los` (Standard: aktives Los), `ab`, `max` (≤ 500, weiterblättern über `naechste_nr`), `zusatz` |
-| `pressung_kurve` | Kraft-Weg-Kurve einer Pressung, `[weg_mm, kraft_N, t_ms]`, auf `max_punkte` gemittelt (Standard 400, ≤ 1984); Argumente `los`, `nr` |
+| `device_status` | Firmware-Version und Übersetzungsdatum, Bereitschaft (sonst Grund), Zustand des Antriebs, Position, aktuelle Kraft, Sensorwächter, Simulation, Einrichtung, Hub kalibriert, aktives Los, Speicher, WLAN |
+| `device_config` | technische Parameter: ADC (Takt, Datenrate, PGA, µV/Count), Waage (Tara, Faktor, Empfindlichkeit in mV/V, Auflösung N/Count, Glättung, Grenzen), Antrieb, Hub-Kalibrierung, Pressvorgang, Simulation, Datenblattwerte der Wägezelle |
+| `measurement_diagnosis` | Rauschen live (letzte Sekunden bei voller Datenrate), letzte Rauschanalyse (`n`) und letzter Rauschvergleich (`nv`), **Nullpunkt in Ruhe** zwischen den Pressungen (je 2 min ein Eintrag über bis zu 8 h: Mittel, Streuung, Ruhezeit; lineare Drift in N/h – Temperaturdrift und Kriechen nach Last), **Steifigkeit** (N/mm, Nachgiebigkeit µm/N) aus der gespeicherten [Steifigkeitsprüfung](#steifigkeitsprüfung-bis-20-kg) mit Linearität, Hysterese, Nullpunktrückkehr und – mit `history` – allen Messpunkten, sonst aus der Hub-Kalibrierung, wenn sie mindestens 0,05 mm und 20 N über den Kontakt fährt (sonst `determined: false` mit Grund), verlorene Messwerte. Argument `history` (Standard true) |
+| `list_batches` | alle Lose (Sitzungen) mit Name, Notiz, Anzahl Pressungen |
+| `batch_overview` | Kennwerte je Pressung eines Loses (Schlüssel wie im JSON-Export) und die Zusatzdaten der Hauptseite (Ladedaten, Hülse, MV, CBTO); Argumente `batch` (Standard: aktives Los), `from`, `max` (≤ 500, weiterblättern über `next_nr`), `extra` |
+| `press_curve` | Kraft-Weg-Kurve einer Pressung, `[path_mm, force_N, t_ms]`, auf `max_points` gemittelt (Standard 400, ≤ 1984); Argumente `batch`, `nr` |
 
-Während der Antrieb fährt, antworten `los_uebersicht` und `pressung_kurve` mit einem Fehler (`isError`), die anderen
+Während der Antrieb fährt, antworten `batch_overview` und `press_curve` mit einem Fehler (`isError`), die anderen
 Werkzeuge gehen immer. **Kein Werkzeug ändert etwas:** Pressen, Fahren und Einstellen bleiben der Weboberfläche
 vorbehalten.
 
@@ -545,7 +548,7 @@ Cloud-Agenten (z. B. Konnektoren eines Web-Chats) erreichen den Pico im lokalen 
 Rechner im selben Netz laufen. Den Pico nicht ins Internet stellen (kein Passwort, siehe Hinweise). Test ohne Agent:
 
 ```
-curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"messkette_diagnose\",\"arguments\":{\"verlauf\":false}}}" http://opensmartpress.local/mcp
+curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"measurement_diagnosis\",\"arguments\":{\"history\":false}}}" http://opensmartpress.local/mcp
 ```
 
 Schutz gegen DNS-Rebinding (eine fremde Webseite im Browser, die ihren Namen auf die IP des Pico umbiegt): Trägt eine
@@ -585,60 +588,61 @@ Die beiden Kerne (Cortex-M33) des RP2350 teilen sich die Arbeit:
 
 WLAN-Code darf im arduino-pico-Core ohne FreeRTOS nur auf Kern 0 laufen, daher diese Aufteilung.
 
-Der Programmcode liegt in `src/`; die Arduino IDE übersetzt diesen Ordner automatisch mit.
+Der Programmcode liegt in `src/`; die Arduino IDE übersetzt diesen Ordner automatisch mit. Bezeichner, Kommentare und
+Dateinamen darin sind englisch (Begriffe: [docs/glossary.md](docs/glossary.md)).
 
 ```
 OpenSmartPress/
 ├── OpenSmartPress.ino        setup/loop (Kern 0) und setup1/loop1 (Kern 1)
-├── wlan_zugang.beispiel.h     Vorlage für wlan_zugang.h (optionale WLAN-Vorgabe für die Entwicklung)
+├── wifi_credentials.example.h Vorlage für wifi_credentials.h (optionale WLAN-Vorgabe für die Entwicklung)
 ├── LICENSE                    CC BY-NC-SA 4.0 (gesamtes Projekt)
 ├── src/
-│   ├── konfig.h               Pins, Referenz, Nennlast, Grenzwerte
+│   ├── config.h               Pins, Referenz, Nennlast, Grenzwerte
 │   ├── adc.*                  ADS1256-Objekt, Postfach Kern 0 → Kern 1, Init, Datenrate
-│   ├── verarbeitung.*         Messwerte abholen, Überlast-/Übersteuerungswarnung, DRDY-Timeout
+│   ├── processing.*           Messwerte abholen, Überlast-/Übersteuerungswarnung, DRDY-Timeout
 │   ├── filter.*               Glättung (gleitender Mittelwert über eine Zeit)
-│   ├── statistik.h            Welford-Statistik, Ergebnis einer Rauschmessung
-│   ├── auftraege.*            Tara, Kalibrierung, Rauschanalyse, Rauschvergleich
-│   ├── usb_ausgabe.*          Ausgabemodi lesbar/CSV/Plotter/binär, #CFG-Zeile
-│   ├── befehle.*              Befehle aus seriellem Monitor und Weboberfläche
+│   ├── statistics.h           Welford-Statistik, Ergebnis einer Rauschmessung
+│   ├── jobs.*                 Tara, Kalibrierung, Rauschanalyse, Rauschvergleich
+│   ├── usb_output.*           Ausgabemodi lesbar/CSV/Plotter/binär, #CFG-Zeile
+│   ├── commands.*             Befehle aus seriellem Monitor und Weboberfläche
 │   ├── motor.*                Antrieb auf Kern 0: Parameter, Sicherheitsprüfungen, Meldungen
-│   ├── einstellungen.*        Einstellungen im Flash (/einst.bin, Rückfall EEPROM): Tara, Faktor, Antrieb;
+│   ├── settings.*             Einstellungen im Flash (/einst.bin, Rückfall EEPROM): Tara, Faktor, Antrieb;
 │   │                          WLAN-Zugangsdaten (/wlan.bin)
-│   ├── meldung.*              Meldungen an USB und Web-Protokoll
-│   ├── archiv.h               Los-Archiv (.wza): Aufbau, stückweiser Leser (Export/Import)
-│   ├── jsonlesen.h            minimaler JSON-Leser für Anfragen (MCP)
-│   ├── nullpunkt.h            Verlauf des Nullpunkts in Ruhe (Drift, MCP-Diagnose)
-│   ├── pruefsumme.*           CRC-32 (Flash) und CRC-8 (Binärrahmen)
-│   ├── rahmen.h               USB-Binärrahmen (Modus 4)
+│   ├── message.*              Meldungen an USB und Web-Protokoll
+│   ├── archive.h              Los-Archiv (.wza): Aufbau, stückweiser Leser (Export/Import)
+│   ├── json_reader.h          minimaler JSON-Leser für Anfragen (MCP)
+│   ├── zero_point.h           Verlauf des Nullpunkts in Ruhe (Drift, MCP-Diagnose)
+│   ├── checksum.*             CRC-32 (Flash) und CRC-8 (Binärrahmen)
+│   ├── frame.h                USB-Binärrahmen (Modus 4)
 │   ├── welford.h              Welford-Statistik (Mittelwert, Streuung)
 │   ├── watchdog.*             Hardware-Watchdog für Kern 0, Herzschlag-Überwachung von Kern 1, Stapelbelegung
-│   ├── presse.*               Pressvorgang: Startprüfung, Kraft-Weg-Kurve, Kennwerte
-│   ├── sitzungen.*            Sitzungen und Pressungen im Flash (LittleFS)
-│   ├── treiber/
+│   ├── press.*                Pressvorgang: Startprüfung, Kraft-Weg-Kurve, Kennwerte
+│   ├── batches.*              Sitzungen und Pressungen im Flash (LittleFS)
+│   ├── drivers/
 │   │   ├── ADS1256.*          RDATAC-Dauerbetrieb, Interrupt (im RAM), Ringpuffer, Lückenerkennung
-│   │   ├── Antrieb.*          HB808C: PWM-Schritte, Rampen, Endpunkt-Kalibrierung, Kraftüberwachung
-│   │   ├── AnschlagWaechter.h Anschlag der Matrize beim Setzen erkennen
-│   │   ├── LastFilter.h       Lastmittel für die Kraftüberwachung
-│   │   └── SensorWaechter.h   Sensorfehler: Messwert übersteuert oder eingefroren
+│   │   ├── Drive.*            HB808C: PWM-Schritte, Rampen, Endpunkt-Kalibrierung, Kraftüberwachung
+│   │   ├── DieStopGuard.h     Anschlag der Matrize beim Setzen erkennen
+│   │   ├── LoadFilter.h       Lastmittel für die Kraftüberwachung
+│   │   └── SensorGuard.h      Sensorfehler: Messwert übersteuert oder eingefroren
 │   └── web/
-│       ├── wlan.*             WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wlan'
-│       ├── wlan_web.cpp       Routen der WLAN-Seite, Umleitung der Hotspot-Anfragen
-│       ├── webserver.*        HTTP-Routen, JSON für /daten
-│       ├── presse_web.cpp     Routen der Hauptseite (/, /presse), Sitzungen, Export
+│       ├── wifi_manager.*     WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wifi'
+│       ├── wifi_web.cpp       Routen der WLAN-Seite, Umleitung der Hotspot-Anfragen
+│       ├── webserver.*        HTTP-Routen, JSON für /data
+│       ├── press_web.cpp      Routen der Hauptseite (/, /press/…, /batch…), Sitzungen, Export
 │       ├── mcp_web.cpp        MCP-Schnittstelle für KI-Agenten (POST /mcp, nur lesende Werkzeuge)
-│       ├── livedaten.*        Diagrammpunkte und Live-Statistik
-│       └── seiten/            webui.h (Waage & Antrieb), presse.h (Hauptseite: Setzen, Auswertung, Einstellungen), wlan_seite.h (WLAN), webstil.h,
-│                              sprache.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
+│       ├── live_data.*        Diagrammpunkte und Live-Statistik
+│       └── pages/             device.h (Waage & Antrieb), press.h (Hauptseite: Setzen, Auswertung, Einstellungen), wifi.h (WLAN), style.h,
+│                              language.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
 ├── tools/motortest/          eigener Sketch nur für den Antrieb (Fehlersuche, OHNE Kraftüberwachung;
 │                             Befehle über seriellen Monitor/Plotter, 'h' = Hilfe)
-├── tools/sprache_pruefen.py   prüft, ob jeder Text der Weboberfläche eine englische Übersetzung hat
-├── tools/ram_pruefen.py       prüft nach dem Übersetzen, dass die Interrupt-Routinen nichts im Flash aufrufen
-├── tools/seiten_packen.py     erzeugt src/web/seiten/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
-├── tools/mcp_pruefen.py       prüft, ob die MCP-Werkzeugliste in mcp_web.cpp gültiges JSON ist
-├── tools/begleiter_bauen.py   baut den Smartphone-Begleiter aus der Pressseite nach begleiter/dist/
+├── tools/check_language.py    prüft, ob jeder Text der Weboberfläche eine deutsche Übersetzung hat
+├── tools/check_ram.py          prüft nach dem Übersetzen, dass die Interrupt-Routinen nichts im Flash aufrufen
+├── tools/pack_pages.py        erzeugt src/web/pages/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
+├── tools/check_mcp.py          prüft, ob die MCP-Werkzeugliste in mcp_web.cpp gültiges JSON ist
+├── tools/build_companion.py   baut den Smartphone-Begleiter aus der Pressseite nach companion/dist/
 ├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
-├── begleiter/                 Smartphone-Begleiter für den Schießstand (Web-App, GitHub Pages; Konzept und Dateiformat)
+├── companion/                 Smartphone-Begleiter für den Schießstand (Web-App, GitHub Pages; Konzept und Dateiformat)
 ├── docs/                      Hardwaredaten (hardware.de.md / hardware.md), Bildschirmfotos
 ├── 3dprint/                   Pressenrahmen für den 3D-Druck (STL, STEP, FreeCAD), siehe 3dprint/README.de.md
 └── pcb/                       Steuerplatine (KiCad 10, v1.0): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
@@ -658,51 +662,51 @@ OpenSmartPress/
 Textmeldungen beginnen immer mit `#` und können zwischen den Rahmen stehen. Die Zeile `#CFG …` enthält alle
 Umrechnungsgrößen (Datenrate, µV pro Count, Tara, Faktor) und wird nach jeder Änderung gesendet. Dazu kommen
 `fw` (Firmware-Version: Release-Tag, `dev-<commit>` aus der GitHub-Action, `dev` bei lokalem Übersetzen) und
-`fw_datum` (Übersetzungsdatum, `JJJJ-MM-TT`):
+`fw_date` (Übersetzungsdatum, `JJJJ-MM-TT`):
 
 ```
-Gramm = (Counts − tara) / faktor
+Gramm = (Counts − tare) / factor
 µV    = Counts × uv_count
 ```
 
-**USB, CSV-Modus (`m 2`):** `seq,t_us,roh` mit Ganzzahlen.
+**USB, CSV-Modus (`m 2`):** `seq,t_us,raw` mit Ganzzahlen.
 
 **HTTP:**
 
 | Adresse | Inhalt |
 |---|---|
-| `GET /` (auch `/presse`) / `GET /geraet` | Hauptseite / Waage & Antrieb, gzip-komprimiert (`Content-Encoding: gzip`). Auch während der Antrieb fährt: der Pico sendet in Stücken von 2 KB und leert dazwischen die Puffer für Messwerte und Pressaufzeichnung. Die Hauptseite fragt vor dem Verlassen nach, solange der Antrieb fährt (die Rohdaten der laufenden Pressung im Browser wären sonst unvollständig). |
-| `GET /einrichtung` | Einrichtungs-Assistent (gzip) |
-| `GET /stil.css` / `GET /sprache.js` | gemeinsames Stylesheet / Sprachwahl mit den englischen Texten beider Seiten (gzip, 5 min zwischengespeichert) |
-| `GET /daten?p=<punkt>&l=<log>` | JSON: Konfiguration (`cfg.einr` = Einrichtungs-Bits: 1 Antrieb geprüft, 2 abgeschlossen), Diagrammpunkte (Zeit, Mittel, Min, Max, geglättet), Statistik, Antrieb, neue Protokollzeilen |
-| `POST /cmd` mit `c=<befehl>` | führt einen Befehl aus (Kopfzeile `X-Waegezelle: 1` nötig, siehe unten) |
-| `GET /presse/status` | JSON: Firmware-Version (`fw`, Übersetzungsdatum `fwd`), Bereitschaft, Antrieb, Einrichtungs-Bits (`einr`), aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
-| `GET /presse/roh?id=&ab=` | binär: jede Probe der laufenden/letzten Pressung ab Probe `ab` (Kopf 48 Byte + 8 Byte je Probe, Format in `src/web/presse_web.cpp` und `src/presse.h`) |
-| `GET /sitzungen` | JSON: alle Sitzungen (`id`, `name`, `n`, `erst` als Text, `et` Erstellzeit als Unix-Zeit, `notiz`) und Speicherbelegung |
-| `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/sitzungen.h`) |
-| `GET /sitzung/export?id=&f=csv\|json` | Export zum Herunterladen (JSON enthält unter `sitzung.zusatz` die Zusatzdaten) |
-| `GET /sitzung/archiv?id=` | Los-Archiv `los_NNNN.wza`: alle Dateien des Los-Ordners unverändert (Aufbau siehe unten); 409, solange der Antrieb fährt |
-| `POST /sitzung/import` | Rumpf = Los-Archiv (`application/octet-stream`), Kopfzeile `X-Waegezelle: 1` → `{"ok":1,"id":<Nr>}` bzw. 422 (Grund im Protokoll). Die alte Nummer wird übernommen, wenn sie frei ist, sonst die nächste freie; das aktive Los bleibt |
-| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | Zusatzdaten der Hauptseite (`/s/<id>/zusatz.json`: Ladedaten, Sortierung, nächste Hülsennummer, je Pressung Hülse/v0/CBTO/Flieger/Bemerkung, Schießstanddaten `stand` des Begleiters) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 16 KB, Kopfzeile `X-Waegezelle: 1`; 409, solange der Antrieb fährt |
-| `POST /sitzung` mit `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | Sitzungen verwalten, `presse_loeschen` mit `id` und `nr` löscht eine Pressung (Kopfzeile `X-Waegezelle: 1`) |
-| `GET /steifigkeit` / `POST /steifigkeit` | letzte Steifigkeitsprüfung (`/steif.json`, Aufbau siehe [Steifigkeitsprüfung](#steifigkeitsprüfung-bis-20-kg)) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 12 KB, Kopfzeile `X-Waegezelle: 1`; 409, solange der Antrieb fährt |
-| `POST /zeit` mit `t=<unix>&tz=<min>` | Uhrzeit vom Browser (Kopfzeile `X-Waegezelle: 1`) |
-| `POST /mcp` | MCP-Schnittstelle für KI-Agenten: JSON-RPC 2.0, nur lesende Werkzeuge, siehe [KI-Agenten (MCP)](#ki-agenten-mcp). Ohne Kopfzeile `X-Waegezelle` (ändert nichts); `Origin` nur IP, `localhost` oder `.local` |
-| `GET /wlan` | WLAN-Seite; über den Einrichtungs-Hotspot die einzige Seite (alles andere: Umleitung 302 dorthin) |
-| `GET /wlan/status` | JSON: Hotspot (`hs`, `hsssid`, `hsip`, `aus` = s bis zum Schließen), Verbindung (`verb`, `ssid`, `ip`, `name`, `rssi`), `fehler` (1 Netz nicht gefunden, 2 Passwort falsch, 3 fehlgeschlagen). Das Passwort wird nie gesendet. |
-| `GET /wlan/netze` | JSON: Ergebnis der Netzsuche, `[ssid, rssi, offen]` je Netz (`{"such":1}`, solange sie läuft) |
-| `POST /wlan` mit `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | Netzsuche starten, Zugangsdaten speichern (`ssid`, `pw` – fehlt es, bleibt das bisherige –, `name`), Hotspot öffnen/schließen, Zugangsdaten löschen (Kopfzeile `X-Waegezelle: 1`) |
+| `GET /` / `GET /device` | Hauptseite / Waage & Antrieb, gzip-komprimiert (`Content-Encoding: gzip`). Auch während der Antrieb fährt: der Pico sendet in Stücken von 2 KB und leert dazwischen die Puffer für Messwerte und Pressaufzeichnung. Die Hauptseite fragt vor dem Verlassen nach, solange der Antrieb fährt (die Rohdaten der laufenden Pressung im Browser wären sonst unvollständig). |
+| `GET /setup` | Einrichtungs-Assistent (gzip) |
+| `GET /style.css` / `GET /language.js` | gemeinsames Stylesheet / Sprachwahl mit den deutschen Texten aller Seiten (gzip, 5 min zwischengespeichert) |
+| `GET /data?p=<punkt>&l=<log>` | JSON: Konfiguration (`cfg.setup` = Einrichtungs-Bits: 1 Antrieb geprüft, 2 abgeschlossen), Diagrammpunkte (Zeit, Mittel, Min, Max, geglättet), Statistik, Antrieb, neue Protokollzeilen |
+| `POST /cmd` mit `c=<befehl>` | führt einen Befehl aus (Kopfzeile `X-OpenSmartPress: 1` nötig, siehe unten) |
+| `GET /press/status` | JSON: Firmware-Version (`fw`, Übersetzungsdatum `fwd`), Bereitschaft, Antrieb, Einrichtungs-Bits (`setup`), aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
+| `GET /press/raw?id=&from=` | binär: jede Probe der laufenden/letzten Pressung ab Probe `from` (Kopf 48 Byte + 8 Byte je Probe, Format in `src/web/press_web.cpp` und `src/press.h`) |
+| `GET /batches` | JSON: alle Sitzungen (`id`, `name`, `n`, `created` als Text, `et` Erstellzeit als Unix-Zeit, `note`) und Speicherbelegung |
+| `GET /batch/index?id=` / `GET /batch/press?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/batches.h`) |
+| `GET /batch/export?id=&f=csv\|json` | Export zum Herunterladen (JSON enthält unter `batch.extra` die Zusatzdaten) |
+| `GET /batch/archive?id=` | Los-Archiv `batch_NNNN.wza`: alle Dateien des Los-Ordners unverändert (Aufbau siehe unten); 409, solange der Antrieb fährt |
+| `POST /batch/import` | Rumpf = Los-Archiv (`application/octet-stream`), Kopfzeile `X-OpenSmartPress: 1` → `{"ok":1,"id":<Nr>}` bzw. 422 (Grund im Protokoll). Die alte Nummer wird übernommen, wenn sie frei ist, sonst die nächste freie; das aktive Los bleibt |
+| `GET /batch/extra?id=` / `POST /batch/extra?id=` | Zusatzdaten der Hauptseite (`/s/<id>/zusatz.json`: Ladedaten, Sortierung, nächste Hülsennummer, je Pressung Hülse/v0/CBTO/Flieger/Bemerkung, Schießstanddaten `stand` des Begleiters) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 16 KB, Kopfzeile `X-OpenSmartPress: 1`; 409, solange der Antrieb fährt |
+| `POST /batch` mit `a=new\|select\|close\|edit\|delete\|delete_press` | Sitzungen verwalten, `delete_press` mit `id` und `nr` löscht eine Pressung (Kopfzeile `X-OpenSmartPress: 1`) |
+| `GET /stiffness` / `POST /stiffness` | letzte Steifigkeitsprüfung (`/steif.json`, Aufbau siehe [Steifigkeitsprüfung](#steifigkeitsprüfung-bis-20-kg)) lesen (`{}` ohne Datei) bzw. ersetzen: Rumpf = JSON-Objekt als `text/plain`, höchstens 12 KB, Kopfzeile `X-OpenSmartPress: 1`; 409, solange der Antrieb fährt |
+| `POST /time` mit `t=<unix>&tz=<min>` | Uhrzeit vom Browser (Kopfzeile `X-OpenSmartPress: 1`) |
+| `POST /mcp` | MCP-Schnittstelle für KI-Agenten: JSON-RPC 2.0, nur lesende Werkzeuge, siehe [KI-Agenten (MCP)](#ki-agenten-mcp). Ohne Kopfzeile `X-OpenSmartPress` (ändert nichts); `Origin` nur IP, `localhost` oder `.local` |
+| `GET /wifi` | WLAN-Seite; über den Einrichtungs-Hotspot die einzige Seite (alles andere: Umleitung 302 dorthin) |
+| `GET /wifi/status` | JSON: Hotspot (`hotspot`, `hs_ssid`, `hs_ip`, `closes_in` = s bis zum Schließen), Verbindung (`connected`, `ssid`, `ip`, `name`, `rssi`), `error` (1 Netz nicht gefunden, 2 Passwort falsch, 3 fehlgeschlagen). Das Passwort wird nie gesendet. |
+| `GET /wifi/networks` | JSON: Ergebnis der Netzsuche, `[ssid, rssi, offen]` je Netz (`{"scanning":1}`, solange sie läuft) |
+| `POST /wifi` mit `a=scan\|save\|hotspot_on\|hotspot_off\|forget` | Netzsuche starten, Zugangsdaten speichern (`ssid`, `pw` – fehlt es, bleibt das bisherige –, `name`), Hotspot öffnen/schließen, Zugangsdaten löschen (Kopfzeile `X-OpenSmartPress: 1`) |
 
-Schreibende Anfragen (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/sitzung/import`, `/steifigkeit`, `/zeit`, `/wlan`) müssen die Kopfzeile `X-Waegezelle: 1` mitschicken, sonst
+Schreibende Anfragen (`POST /cmd`, `/batch`, `/batch/extra`, `/batch/import`, `/stiffness`, `/time`, `/wifi`) müssen die Kopfzeile `X-OpenSmartPress: 1` mitschicken, sonst
 antwortet der Pico mit 403. Ein Browser setzt eine solche Kopfzeile für eine fremde Webseite nur nach einer
 CORS-Vorabfrage, die der Pico nie erlaubt. So kann keine andere Webseite (Link, Bild, Formular) einen Befehl oder
 eine Fahrt auslösen. Von der Kommandozeile:
 
 ```
-curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://opensmartpress.local/cmd
+curl -X POST -H "X-OpenSmartPress: 1" --data "c=i" http://opensmartpress.local/cmd
 ```
 
-**Los-Archiv (`.wza`, `src/archiv.h`):** alle Dateien von `/s/<id>/` unverändert (little-endian). Kopf 16 Byte:
+**Los-Archiv (`.wza`, `src/archive.h`):** alle Dateien von `/s/<id>/` unverändert (little-endian). Kopf 16 Byte:
 `"WZA1"` | Version u16 (1) | Anzahl Dateien u16 | Summe der Dateigrößen u32 | Nummer des Loses u16 | 0 u16. Dann je
 Datei: Name (16 Byte, mit `\0` aufgefüllt, `[a-z0-9._]`) | Größe u32 | Inhalt | CRC-32 des Inhalts. `meta.bin` steht
 zuerst. Der Import schreibt in einen neuen Ordner mit der Marke `import.lauf` und legt `meta.bin` (mit der neuen
@@ -710,18 +714,18 @@ Nummer) erst zuletzt an; eine nach Stromausfall stehengebliebene Marke räumt de
 Einspielen von der Kommandozeile:
 
 ```
-curl -o los_0007.wza "http://opensmartpress.local/sitzung/archiv?id=7"
-curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --data-binary @los_0007.wza http://opensmartpress.local/sitzung/import
+curl -o batch_0007.wza "http://opensmartpress.local/batch/archive?id=7"
+curl -X POST -H "X-OpenSmartPress: 1" -H "Content-Type: application/octet-stream" --data-binary @batch_0007.wza http://opensmartpress.local/batch/import
 ```
 
 ## Hinweise
 
 - Die Weboberfläche hat **keinen Passwortschutz**. Jeder im selben WLAN kann tarieren, kalibrieren, die
-  Datenrate ändern und den Antrieb fahren. Die Kopfzeile `X-Waegezelle` schützt nur vor fremden Webseiten im
+  Datenrate ändern und den Antrieb fahren. Die Kopfzeile `X-OpenSmartPress` schützt nur vor fremden Webseiten im
   Browser, nicht vor Programmen im Netz. Die Presse daher nur in einem eigenen, vertrauenswürdigen WLAN betreiben.
   Die MCP-Schnittstelle (`/mcp`) liest nur, gibt aber jedem Gerät im Netz alle Messdaten.
 - Beim Speichern (`s`) und bei Ratenwechseln gehen kurz Messwerte verloren; sie werden gezählt.
-- `wlan aus` lässt sich nur über USB rückgängig machen.
+- `wifi off` lässt sich nur über USB rückgängig machen.
 - Der **Einrichtungs-Hotspot ist offen** (ohne Passwort) und nur zur Einrichtung gedacht; darüber ist nur die
   WLAN-Seite erreichbar. Wer in Funkreichweite ist, während er offen ist, kann die Zugangsdaten ändern. Das
   WLAN-Passwort steht im Klartext im Flash des Pico.
@@ -733,14 +737,14 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
   `/einst.bin` um. Ein Stromausfall dabei hinterlässt immer die alte oder die neue Fassung. Ältere Firmware
   speicherte im EEPROM-Bereich; diese Werte werden beim ersten Start übernommen und mit `s` in die Datei geschrieben.
 - **Tests:** `sh tests/host/run.sh` (braucht g++, unter Windows z. B. in WSL) prüft CRC, Binärrahmen, Statistik,
-  die Sensorfehler-Erkennung, das Los-Archiv, den JSON-Leser der MCP-Schnittstelle und den Nullpunktverlauf auf dem PC. `python tools/sprache_pruefen.py` prüft, ob jeder Text der Weboberfläche
-  eine englische Übersetzung hat. Die GitHub-Action `.github/workflows/firmware.yml` führt diese Prüfungen aus und
+  die Sensorfehler-Erkennung, das Los-Archiv, den JSON-Leser der MCP-Schnittstelle und den Nullpunktverlauf auf dem PC. `python tools/check_language.py` prüft, ob jeder Text der Weboberfläche
+  eine deutsche Übersetzung hat. Die GitHub-Action `.github/workflows/firmware.yml` führt diese Prüfungen aus und
   übersetzt die Firmware; sie schlägt bei Compiler-Warnungen, mehr als 410 000 Byte statischem RAM, veralteten
-  gzip-Seiten (`python tools/seiten_packen.py --pruefen`) oder einem Aufruf in den Flash aus Interrupt-Code fehl (`python tools/ram_pruefen.py <build-ordner>` nach
+  gzip-Seiten (`python tools/pack_pages.py --check`) oder einem Aufruf in den Flash aus Interrupt-Code fehl (`python tools/check_ram.py <build-ordner>` nach
   `arduino-cli compile --build-path <build-ordner>`).
 - **Releases:** Ein Tag `v<version>` auf `main` (`git tag v1.0.0`, `git push origin v1.0.0`) lässt die Action die
   Firmware mit dieser Version übersetzen (`fw_version.h`, siehe `src/version.h`), alle Prüfungen ausführen und ein
-  GitHub-Release mit `waegezelle-<version>-pico2w.uf2` und dessen SHA-256 anlegen. Ein Tag mit Bindestrich
+  GitHub-Release mit `opensmartpress-<version>-pico2w.uf2` und dessen SHA-256 anlegen. Ein Tag mit Bindestrich
   (`v1.0.0-rc1`) wird zur Vorabversion. Jeder andere Lauf behält die `.uf2` als Artefakt.
 
 ## Lizenz

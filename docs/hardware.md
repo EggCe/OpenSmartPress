@@ -5,7 +5,7 @@
 Contents: microcontroller (Pico 2 W), load cell, drive (HB808C driver), linear module with ball screw.
 
 Technical data of the installed parts for reference (also as context for AI assistants). Wiring, pins and
-operation are in `README.md`, the limits in the code in `src/konfig.h`.
+operation are in `README.md`, the limits in the code in `src/config.h`.
 
 ## Microcontroller: Raspberry Pi Pico 2 W (RP2350)
 
@@ -30,14 +30,14 @@ Consequences for the firmware:
   affected), DRDY and MISO are driven by the ADS1256. `i` shows the stepping ("Prozessor: RP2350 A2"); whether newer
   steppings are affected is listed in the datasheet's errata.
 - Code that runs from interrupts must be in RAM. On the RP2350 (48 GPIOs) `gpio_get()` branches and is no longer
-  inlined; the DRDY interrupt therefore reads the pin directly from `sio_hw->gpio_in`. `tools/ram_pruefen.py` checks
+  inlined; the DRDY interrupt therefore reads the pin directly from `sio_hw->gpio_in`. `tools/check_ram.py` checks
   this after every build (also in CI).
 - Clock dividers: PWM clock 150 MHz / 150 = 1 MHz (integer), SPI clock for the ADS1256 1.875 MHz (≤ fCLKIN/4: 1.92 MHz with the 7.68 MHz module, 2 MHz with the control board's 8 MHz crystal).
 
 ## Load cell
 
 350 Ω full bridge, alloy steel. Values according to the dealer's datasheet (product series; "measuring range 0–2 t"
-there applies to the whole series; the installed one is the **50 kg variant**, `NENNLAST_G = 50000` in `src/konfig.h`).
+there applies to the whole series; the installed one is the **50 kg variant**, `RATED_LOAD_G = 50000` in `src/config.h`).
 
 | Parameter | Value |
 |---|---|
@@ -67,7 +67,7 @@ Wire colours: red = +excitation, black = GND, green = signal + (AIN0), white = s
 
 | Quantity | Value at 50 kg F.S. |
 |---|---|
-| Signal at rated load | 5–10 mV (1.0–2.0 mV/V × 5 V), typically ~7.5 mV → start factor `STANDARD_FAKTOR` ≈ 16.1 counts/g |
+| Signal at rated load | 5–10 mV (1.0–2.0 mV/V × 5 V), typically ~7.5 mV → start factor `DEFAULT_FACTOR` ≈ 16.1 counts/g |
 | Zero point without load | up to ± 500 g or ± 50–100 µV → removed by tare, well within ± 78 mV (PGA 64) |
 | Non-linearity | ± 250 g – cannot be corrected with a single factor (one-point calibration); choose a calibration weight close to the working range |
 | Hysteresis / repeatability | ± 150 g each – lower limit for the significance of individual presses, independent of the ADC noise |
@@ -173,13 +173,13 @@ Values according to the dealer's description (model GGP5080, series with Nema 17
 Consequences for this setup:
 
 - **Force limit:** Vertically the module is only specified for a 20 kg payload, the load cell and the firmware
-  allow up to 50 kg (`NENNLAST_G`, `maxKraftG`). The specification refers to the moving load (guide/bearings); the
+  allow up to 50 kg (`RATED_LOAD_G`, `maxKraftG`). The specification refers to the moving load (guide/bearings); the
   spindle itself (SFU1605, dynamic load rating in the kN range) holds considerably more, but guide, mount and
   motor coupling are the weak points. For presses above ~20 kg watch for deformation and play; do not set `mp fmax`
   unnecessarily high.
 - **Path resolution:** At 5 mm pitch and 4000 ppr (800 steps/mm) one step is 1.25 µm, much finer than the
   repeatability (20–50 µm) – path values in the press curves are accurate to about ± 0.05 mm, plus the
   elastic deformation of frame and load cell under load.
-- **Speed:** rapid traverse (`vanfahrt`, `vrueck`, `vfahrt`) and `vpress` at most 100 mm/s.
+- **Speed:** rapid traverse (`vapproach`, `vreturn`, `vjog`) and `vpress` at most 100 mm/s.
 - Ball screws are not self-locking: without motor current (ENA off, emergency stop, driver alarm) the
   carriage can run down under its own weight or residual force when mounted vertically.

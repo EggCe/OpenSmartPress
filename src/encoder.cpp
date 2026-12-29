@@ -1,0 +1,111 @@
+#include "encoder.h"
+
+#include <hardware/gpio.h>
+#include <hardware/sync.h>
+#include "config.h"
+#include "message.h"
+#include "drivers/Drive.h"
+
+// Core 0 writes active/zeroRequest, core 1 writes the counters (one writer each, 32 bits atomic)
+static volatile bool     active = false;
+static volatile bool     zeroRequest = false;
+static volatile int32_t  counter = 0;        // quadrature counts (+ = A leads B)
+static volatile uint32_t error = 0;         // impossible transitions (both tracks at once -> step missed)
+
+// core 1 only
+static bool    core1Ready = false;
+static uint8_t core1Old = 0;
+
+// core 0 only
+static int32_t  reported = 0;
+static uint32_t reportedErrors = 0;
+static uint32_t lastReportMs = 0;
+static int32_t  motorStart = 0;
+
+static const uint32_t REPORT_MS = 250;
+
+static uint8_t level() {
+  const uint32_t all = gpio_get_all();
+  return (uint8_t)(((all >> PIN_ENCODER_A) & 1u) | (((all >> PIN_ENCODER_B) & 1u) << 1));
+}
+
+void encoderCore1Step() {
+  if (!active) { core1Ready = false; return; }
+  if (zeroRequest) {
+    counter = 0;
+    error = 0;
+    zeroRequest = false;
+  }
+  const uint8_t s = level();
+  if (!core1Ready) { core1Ready = true; core1Old = s; return; }
+  if (s == core1Old) return;
+  // Index = old * 4 + new, state = B << 1 | A; forward 00 -> 01 -> 11 -> 10 -> 00
+  static const int8_t TABLE[16] = { 0, +1, -1, 0,  -1, 0, 0, +1,  +1, 0, 0, -1,  0, -1, +1, 0 };
+  if ((core1Old ^ s) == 3u) error = error + 1;
+  else counter = counter + TABLE[(core1Old << 2) | s];
+  core1Old = s;
+}
+
+static void reportPosition(const char *title) {
+  const int32_t z = counter;
+  const uint32_t f = error;
+  const int32_t m = drive::status().position - motorStart;
+  const uint8_t s = level();
+  msg.printf("# Encoder%s%s: A=%u B=%u, %ld counts (= %.2f lines), errors %lu, motor %ld steps",
+              title[0] ? " " : "", title, s & 1u, (s >> 1) & 1u, (long)z, z / 4.0, (unsigned long)f, (long)m);
+  if (m != 0) msg.printf(", %.3f counts/motor step", (double)z / (double)m);
+  msg.println();
+  reported = z;
+  reportedErrors = f;
+}
+
+void encoderCommand(const char *a1) {
+  if (a1 && strcmp(a1, "off") == 0) {
+    if (!active) { msg.println(F("# Encoder: not active.")); return; }
+    reportPosition("end");
+    active = false;
+    return;
+  }
+  if (a1 && strcmp(a1, "0") == 0) {
+    if (!active) { msg.println(F("# Encoder: not active ('enc' starts it).")); return; }
+    zeroRequest = true;
+    motorStart = drive::status().position;
+    reported = 0;
+    reportedErrors = 0;
+    msg.println(F("# Encoder: counter set to 0."));
+    return;
+  }
+  if (a1) { msg.println(F("# Usage: enc | enc 0 | enc off")); return; }
+  if (active) { reportPosition("now"); return; }
+
+  // Start: without an internal pull-down. RP2350 erratum E9: an enabled pull-down can hold the pin at
+  // approx. 2 V after a HIGH level. The LOW level comes from the divider's 20k resistor to GND;
+  // without a connected divider the inputs float and the reading is meaningless.
+  const uint8_t pins[2] = { PIN_ENCODER_A, PIN_ENCODER_B };
+  for (uint8_t p : pins) {
+    gpio_init(p);
+    gpio_set_dir(p, GPIO_IN);
+    gpio_disable_pulls(p);
+  }
+  motorStart = drive::status().position;
+  reported = 0;
+  reportedErrors = 0;
+  zeroRequest = true;
+  __dmb();
+  active = true;
+  lastReportMs = millis();
+  const uint8_t s = level();
+  msg.printf("# Encoder test: EA+ -> GP%u, EB+ -> GP%u (each through 10k, 20k to GND), GND -> EGND\n",
+              PIN_ENCODER_A, PIN_ENCODER_B);
+  msg.printf("#   Levels now: A=%u B=%u. Turn the shaft slowly by exactly 1 revolution:\n", s & 1u, (s >> 1) & 1u);
+  msg.println(F("#   counts = 4 x line count. 'enc 0' = zero, 'enc' = show, 'enc off' = stop."));
+  msg.println(F("#   During 'mot s <n>' the ratio counts/motor step shows whether encoder and driver match."));
+}
+
+void encoderStep() {
+  if (!active) return;
+  const uint32_t ms = millis();
+  if (ms - lastReportMs < REPORT_MS) return;
+  lastReportMs = ms;
+  if (counter != reported || error != reportedErrors) reportPosition("");
+}

@@ -1,34 +1,34 @@
 /*
- * motor.h - Antrieb auf Kern 0: Parameter, Sicherheitsprüfungen, Meldungen, Befehle
+ * motor.h - Drive on core 0: parameters, safety checks, messages, commands
  *
- * Die Bewegung selbst und die Kraftüberwachung laufen auf Kern 1 (treiber/Antrieb.cpp).
- * Kraftgrenzen werden hier aus aktueller Tara und Faktor in Counts umgerechnet und
- * mit jedem Befehl an Kern 1 geschickt.
+ * The movement itself and the force monitoring run on core 1 (drivers/Drive.cpp).
+ * Force limits are converted here to counts with the current tare and factor and
+ * sent to core 1 with every command.
  */
 #pragma once
 
 #include <Arduino.h>
-#include "treiber/Antrieb.h"
+#include "drivers/Drive.h"
 
-bool antriebSenden(antrieb::BefehlTyp t, int32_t schritte);   // mit aktuellen Parametern
-void antriebEreignisse();                                     // aus loop(): Meldungen von Kern 1
-void motorBefehl(const char *a1, const char *a2);             // Befehl 'mot'
-void motorParameter(const char *name, const char *wert);      // Befehl 'mp'
-double motorMaxKraftG();                                      // wirksame Maximalkraft (<= Nennlast)
-bool motorEndpunktAktuell();                                  // Hub seit dem Einschalten kalibriert
-float motorNachgiebigkeit();                                  // Nachgiebigkeitsausgleich in µm/N (0 = aus)
-int32_t motorPresseEndeMax();                                 // weiteste Fahrt beim Setzen (Schritte, mit Ausgleich)
-bool motorSimulation();                                       // Simulation ohne Motor aktiv
-void motorSimulationSetzen(bool an);                          // Befehl 'sim an|aus'
-void motorSimParameter(const char *name, const char *wert);    // Befehl 'sim <name> <wert>' bzw. 'sim par'
+bool driveSend(drive::CommandType t, int32_t steps);   // with the current parameters
+void driveEvents();                                     // from loop(): messages from core 1
+void motorCommand(const char *a1, const char *a2);             // command 'mot'
+void motorParameter(const char *name, const char *value);      // command 'mp'
+double motorMaxForceG();                                      // effective maximum force (<= rated load)
+bool motorEndpointCurrent();                                  // stroke calibrated since power-on
+float motorCompliance();                                  // compliance compensation in µm/N (0 = off)
+int32_t motorPressEndMax();                                 // furthest travel when seating (steps, with compensation)
+bool motorSimulation();                                       // simulation without a motor active
+void motorSetSimulation(bool an);                          // command 'sim on|aus'
+void motorSimParameter(const char *name, const char *value);    // command 'sim <name> <value>' or 'sim par'
 
-// Parameter des Kraftmodells (nur im RAM; die Pressseite merkt sie sich im Browser)
-struct SimEinst {
-  float werkzeugMm;         // virtuelles Werkzeug so weit unter der Position beim Einschalten
-  float wegMm;              // Höhe des Werkstücks über dem Werkzeug = Fügeweg
-  float fminG, fmaxG;       // Spitzenkraft je Pressung zufällig dazwischen
-  float rauschenG;          // Rauschen +- g
-  float rissProzent;        // Anteil der Pressungen mit Riss
-  float spitzeProzent;      // Einführspitze in % der Spitzenkraft
+// Parameters of the force model (RAM only; the press page remembers them in the browser)
+struct SimSettings {
+  float toolMm;         // virtual tool this far below the position at switch-on
+  float pathMm;              // height of the workpiece above the tool = insertion path
+  float fminG, fmaxG;       // peak force per press, random between these
+  float noiseG;          // noise +- g
+  float crackPercent;        // share of presses with a crack
+  float peakPercent;      // insertion peak in % of the peak force
 };
-const SimEinst &motorSimEinst();
+const SimSettings &motorSimSettings();

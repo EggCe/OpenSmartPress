@@ -1,20 +1,20 @@
 /*
- * filter.h - Glättung: gleitender Mittelwert über cfg.filterMs, unabhängig von der Datenrate
+ * filter.h - Smoothing: moving average over cfg.filterMs, independent of the data rate
  *
- * Je filterBlockLaenge() Rohwerte werden zu einer Blocksumme zusammengefasst;
- * gemittelt wird über die letzten filterBloecke() Blöcke (max. 256). Bei kurzen
- * Zeiten ist ein Block = ein Messwert, dann ist es ein exakter gleitender Mittelwert.
+ * Every filterBlockLength() raw values are combined into a block sum; the average
+ * runs over the last filterBlocks() blocks (max. 256). For short times one block =
+ * one sample, which makes it an exact moving average.
  */
 #pragma once
 
 #include <Arduino.h>
 
-// Muss nach jeder Änderung von Datenrate oder cfg.filterMs aufgerufen werden.
+// Must be called after every change of the data rate or cfg.filterMs.
 void     filterReset();
 void     filterUpdate(int32_t x);
-double   filterMittel();           // geglätteter Wert in Counts
-double   filterSekunden();         // tatsächliche Fensterlänge nach Rundung
-uint16_t filterBloecke();          // Anzahl Blöcke im Fenster
-uint32_t filterBlockLaenge();      // Rohwerte pro Block
+double   filterMean();           // smoothed value in counts
+double   filterSeconds();         // actual window length after rounding
+uint16_t filterBlocks();          // number of blocks in the window
+uint32_t filterBlockLength();      // raw values per block
 
-double   inGramm(double counts);   // (counts - Tara) / Faktor
+double   toGrams(double counts);   // (counts - tare) / factor

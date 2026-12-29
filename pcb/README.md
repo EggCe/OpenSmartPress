@@ -91,7 +91,7 @@ Platinenzahl multiplizieren). Sie stehen absichtlich nicht in der Bestückungs-B
 work“, TI nennt selbst ECS-80-5-4 mit 8 MHz). Folgen: alle Datenraten sind um den Faktor 8/7,68 = 1,0417 höher als
 die Tabelle (2000 → 2083 SPS), die 50/60-Hz-Kerben der langsamen Raten (≤ 60 SPS) verschieben sich entsprechend;
 SCLK-Grenze f/4 = 2 MHz (Firmware 1,9 MHz) und die Wartezeiten t6/t10/t11 passen weiter.
-**Firmware umgestellt (2026-12-03):** `ADS_TAKT_HZ = 8000000` in `src/konfig.h` (für das alte ADS1256-Modul
+**Firmware umgestellt (2026-12-03):** `ADS_CLOCK_HZ = 8000000` in `src/config.h` (für das alte ADS1256-Modul
 7680000). Die Raten behalten ihre Namen (Stufen der 7,68-MHz-Tabelle, `r 2000`); Anzeige, `i`, `#CFG` und Web-UI
 zeigen die tatsächliche Rate, Zeitbezüge (Filter, Timeouts, Pressaufzeichnung) rechnen mit ihr.
 
@@ -126,7 +126,7 @@ LMR16006X ca. 0,60 $; die meisten Passiven sind Basic-Teile, die ICs und Sonderw
 | Erweiterung | J5: 3V3, GP10, GP11, GP26, GP27, GND (z. B. Encoder-Teiler für `enc`) |
 | Pico | steckt auf J6 (Pins 1–20) und J7 (Pins 21–40); Antennen-Sperrfläche und Umriss aus dem Pico-Footprint |
 
-Pinbelegung wie `src/konfig.h` (GP2–7, GP16–21). Der Pico steckt auf Buchsenleisten, USB an der Unterkante, Antenne
+Pinbelegung wie `src/config.h` (GP2–7, GP16–21). Der Pico steckt auf Buchsenleisten, USB an der Unterkante, Antenne
 oben rechts über der Sperrfläche des Footprints. Eine durchgehende GND-Fläche (TI-Empfehlung für den ADS1256),
 Schaltregler unten links weit weg vom ADC.
 
@@ -177,7 +177,7 @@ Umgesetzt in `entwurf.py` / `steuerplatine/` (2026-12-05), v1.0 bleibt unveränd
 - [x] **Mehr LEDs:** D6 5VA (blau) und fünf lila Status-LEDs D7–D11 an GP14/GP13/GP12/GP9/GP8 (PRESSE, SENSOR,
       ALARM, MOTOR, WLAN), rechts neben dem Pico, auch mit eingestecktem Pico sichtbar. Keine 3V3-LED (blaue LED
       braucht 3,1 V). Bestückungsdruck „OpenSmartPress v1.1“, Klemmen beschriftet.
-- [ ] **Firmware für die Status-LEDs** (Pins in `src/konfig.h`, Ansteuerung, `led test`): erst wenn die v1.1-Platinen da
+- [ ] **Firmware für die Status-LEDs** (Pins in `src/config.h`, Ansteuerung, `led test`): erst wenn die v1.1-Platinen da
       sind (`TODO.md`).
 - [ ] Vor der Bestellung: `jlcpcb_export.py v1.1`, Drehwinkel (KF301, LEDs) in der JLCPCB-Vorschau prüfen,
       Lagerbestand (GL0603PU01 C51933300 hat den kleinsten Bestand), nach Freigabe Tag `steuerplatine-v1.1`.
