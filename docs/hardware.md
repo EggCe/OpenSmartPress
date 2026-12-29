@@ -30,7 +30,7 @@ Consequences for the firmware:
   affected), DRDY and MISO are driven by the ADS1256. `i` shows the stepping ("Prozessor: RP2350 A2"); whether newer
   steppings are affected is listed in the datasheet's errata.
 - Code that runs from interrupts must be in RAM. On the RP2350 (48 GPIOs) `gpio_get()` branches and is no longer
-  inlined; the DRDY interrupt therefore reads the pin directly from `sio_hw->gpio_in`. `tools/ram_pruefen.py` checks
+  inlined; the DRDY interrupt therefore reads the pin directly from `sio_hw->gpio_in`. `tools/check_ram.py` checks
   this after every build (also in CI).
 - Clock dividers: PWM clock 150 MHz / 150 = 1 MHz (integer), SPI clock for the ADS1256 1.875 MHz (≤ fCLKIN/4: 1.92 MHz with the 7.68 MHz module, 2 MHz with the control board's 8 MHz crystal).
 

@@ -47,3 +47,36 @@ The German commands no longer work. Single letters (`h i t k f r m n d c s w x`)
 | `sit neu`, `wahl`, `zu`, `loeschen <no> ja`, `pl <no> ja` | `batch new`, `select`, `close`, `delete <no> yes`, `delpress <no> yes` |
 | `einr`, `einr antrieb ok`, `einr fertig`, `einr neu` | `setup`, `setup drive ok`, `setup done`, `setup reset` |
 | `wlan an`, `aus`, `netz`, `hotspot aus`, `vergessen ja` | `wifi on`, `off`, `ssid`, `hotspot off`, `forget yes` |
+
+## Interfaces of earlier firmware
+
+Up to v0.9.0-rc2 the web interface and the machine-readable outputs had German names. The old names are gone; only the
+page addresses `/presse`, `/geraet`, `/einrichtung` and `/wlan` still redirect. Batches and settings on the Pico, old
+`.wza` archives and old extra data files keep working.
+
+| Old | New |
+|---|---|
+| header `X-Waegezelle: 1` | `X-OpenSmartPress: 1` |
+| `/presse/status`, `/presse/roh?ab=` | `/press/status`, `/press/raw?from=` |
+| `/sitzungen`, `/sitzung` (`a=neu`, `wahl`, `zu`, `aendern`, `loeschen`, `presse_loeschen`; `notiz=`) | `/batches`, `/batch` (`a=new`, `select`, `close`, `edit`, `delete`, `delete_press`; `note=`) |
+| `/sitzung/index`, `presse`, `export`, `archiv`, `import`, `zusatz` | `/batch/index`, `press`, `export`, `archive`, `import`, `extra` |
+| `/daten`, `/zeit`, `/steifigkeit` | `/data`, `/time`, `/stiffness` |
+| `/geraet`, `/einrichtung`, `/stil.css`, `/sprache.js` | `/device`, `/setup`, `/style.css`, `/language.js` |
+| `/wlan`, `/wlan/status`, `/wlan/netze` (`a=suchen`, `speichern`, `hotspot_an`, `hotspot_aus`, `vergessen`) | `/wifi`, `/wifi/status`, `/wifi/networks` (`a=scan`, `save`, `hotspot_on`, `hotspot_off`, `forget`) |
+| `#CFG` `tara`, `faktor`, `kalibriert`, `modus`, `nennlast_g`, `stufe`, `takt_hz`, `fw_datum` | `tare`, `factor`, `calibrated`, `mode`, `rated_load_g`, `rate_name`, `clock_hz`, `fw_date` |
+| CSV header `seq,t_us,roh` | `seq,t_us,raw` |
+| MCP `geraet_status`, `geraet_konfiguration`, `messkette_diagnose` | `device_status`, `device_config`, `measurement_diagnosis` |
+| MCP `lose_auflisten`, `los_uebersicht`, `pressung_kurve` | `list_batches`, `batch_overview`, `press_curve` |
+| files `los_NNNN.wza`, `los_NNNN_zusatz.json`, `waegezelle-<version>-pico2w.uf2` | `batch_NNNN.wza`, `batch_NNNN_extra.json`, `opensmartpress-<version>-pico2w.uf2` |
+| `wlan_zugang.h` (`WLAN_SSID`, `WLAN_PASSWORT`, `WLAN_HOSTNAME`) | `wifi_credentials.h` (`DEFAULT_WIFI_SSID`, `DEFAULT_WIFI_PASSWORD`, `DEFAULT_WIFI_HOSTNAME`) |
+
+JSON keys are English as well. The exception is stored data: the content of `zusatz.json` keeps its German keys,
+because existing batches and archives contain them:
+
+| Key | Meaning |
+|---|---|
+| `lad` | load data: `kaliber` cartridge, `geschoss` bullet, `huelse` case, `pulver` powder, `ladung` charge, `zuender` primer, … |
+| `sort` | sorting: `kw` metric (e.g. `pmittel` mean plateau force), `modus` mode, `soll` target, `a`/`b` limits |
+| `nh`, `ve` | next case number, unit of the velocity |
+| `p` | per press number: `h` case, `v` velocity, `c` CBTO, `f` flyer, `b` remark |
+| `stand` | range data: `datum` date, `ort` place, `waffe` rifle, `dist` distance, `druck` air pressure, `notiz` note, `gruppen` groups |

@@ -190,9 +190,9 @@ To only install or update the firmware you don't need the Arduino IDE: see
    ```
    git clone https://github.com/EggCe/OpenSmartPress.git
    ```
-3. *Optional (development):* copy `wlan_zugang.beispiel.h` to **`wlan_zugang.h`** and enter SSID and password
+3. *Optional (development):* copy `wifi_credentials.example.h` to **`wifi_credentials.h`** and enter SSID and password
    (2.4 GHz networks only). This file is not committed to the repository; it only applies as long as no
-   credentials have been saved via the `/wlan` page. Without it the scale starts in the setup hotspot
+   credentials have been saved via the `/wifi` page. Without it the scale starts in the setup hotspot
    (see [WLAN setup](#wlan-setup)).
 4. Open `OpenSmartPress.ino`, select board **"Raspberry Pi Pico 2W"**, under *Tools → CPU Architecture*
    **"ARM"** and under *Tools → Flash Size* **"4MB (Sketch: 2MB, FS: 2MB)"**, then upload (any other board or
@@ -211,8 +211,8 @@ Serial monitor messages and commands are English. The German commands of earlier
 
 ### Flashing the firmware (UF2)
 
-Every [release on GitHub](https://github.com/EggCe/OpenSmartPress/releases) contains the finished firmware as `waegezelle-<version>-pico2w.uf2`, built by
-the GitHub action with the board settings above and without `wlan_zugang.h`.
+Every [release on GitHub](https://github.com/EggCe/OpenSmartPress/releases) contains the finished firmware as `opensmartpress-<version>-pico2w.uf2`, built by
+the GitHub action with the board settings above and without `wifi_credentials.h`.
 
 1. Download the `.uf2` file (optional: compare its SHA-256 with the `.sha256` file next to it).
 2. Make sure the drive is at rest. While the Pico is in BOOTSEL mode or restarting, its outputs to the HB808C are
@@ -235,10 +235,10 @@ A firmware built locally reports the version `dev`; builds of the GitHub action 
 
 | Address | Content |
 |---|---|
-| `http://opensmartpress.local/` | **Main page** with three views: **Seating** (seating curve, result of the last cartridge, readiness, START/STOP, cartridges), **Evaluation** (sorting, distribution, MV, strings, trend, statistics, load data, compare and manage batches), **Settings** (setup, seating sequence, evaluation, appearance, WLAN, developer mode; in developer mode also simulation and log with command line). `/presse` shows the same page. |
-| `http://opensmartpress.local/einrichtung` | **Setup assistant** (first start-up, Settings › Start setup): safety, WLAN, scale, drive, drive check, stroke |
-| `http://opensmartpress.local/geraet` | **Scale & drive** (service, **developer mode only**): live scale with history, data rate, smoothing, noise tests, jog mode, stroke calibration, stiffness test, log |
-| `http://opensmartpress.local/wlan` | WLAN setup: search networks, credentials, device name, hotspot (Settings › WLAN) |
+| `http://opensmartpress.local/` | **Main page** with three views: **Seating** (seating curve, result of the last cartridge, readiness, START/STOP, cartridges), **Analysis** (sorting, distribution, MV, strings, trend, statistics, load data, compare and manage batches), **Settings** (setup, seating sequence, evaluation, appearance, WLAN, developer mode; in developer mode also simulation and log with command line). `/presse` shows the same page. |
+| `http://opensmartpress.local/setup` | **Setup assistant** (first start-up, Settings › Start setup): safety, WLAN, scale, drive, drive check, stroke |
+| `http://opensmartpress.local/device` | **Scale & drive** (service, **developer mode only**): live scale with history, data rate, smoothing, noise tests, jog mode, stroke calibration, stiffness test, log |
+| `http://opensmartpress.local/wifi` | WLAN setup: search networks, credentials, device name, hotspot (Settings › WLAN) |
 
 If `opensmartpress.local` does not work, use the IP address from the serial monitor. The pages are stored in the
 Pico's flash and need no internet. The "Help" button opens [help.md](help.md) (or the German
@@ -254,8 +254,8 @@ technical names (`batch`, `press`).
 are stored in the browser and apply to all pages; without a language choice the browser language decides. Switching
 is instant and does not reload the page, so it also works while the drive is moving. Number and date formats follow
 the language, and so do the browser's CSV exports (German: `;` and decimal comma, English: `,` and decimal point).
-The log and the Pico's feedback messages are always English; the server-side batch export (`/sitzung/export`) has
-German column names.
+The log and the Pico's feedback messages are always English; the server-side batch export (`/batch/export`) has
+English column names in both languages.
 
 Designed for a laptop or tablet at the loading bench (from about 1180 px width the Seating view fits on one screen
 without scrolling; on touch devices every control is at least 48 px high); on a phone the cards stack. No access
@@ -276,13 +276,13 @@ deviation from the mean):
 
 ![Settings in light mode](docs/settings-view.png)
 
-**Evaluation – sorting, distribution, "Is sorting worth it?" (neck tension ↔ MV) and strings:**
+**Analysis – sorting, distribution, "Is sorting worth it?" (neck tension ↔ MV) and strings:**
 
-![Evaluation: sorting, distribution and strings](docs/eval-view-1.png)
+![Analysis: sorting, distribution and strings](docs/eval-view-1.png)
 
-**Evaluation – trend over the cartridges and batch statistics:**
+**Analysis – trend over the cartridges and batch statistics:**
 
-![Evaluation: trend and statistics](docs/eval-view-2.png)
+![Analysis: trend and statistics](docs/eval-view-2.png)
 
 **Scale & drive (developer mode) – live scale, history and drive:**
 
@@ -296,7 +296,7 @@ deviation from the mean):
 
 1. **WLAN:** without credentials the scale opens its setup hotspot (see [WLAN setup](#wlan-setup)). Once
    connected, the WLAN page shows the address to open from your own network.
-2. As long as the setup is not completed, the main page opens the **setup assistant** `/einrichtung` by itself
+2. As long as the setup is not completed, the main page opens the **setup assistant** `/setup` by itself
    (not in developer mode; "Later" closes it for this browser tab – seating stays locked by the firmware anyway):
    - **Safety:** confirm the notes (hard-wired emergency stop, no cartridge, hands out of the press area). Every
      step that moves the drive additionally asks for its own checklist.
@@ -312,7 +312,7 @@ deviation from the mean):
 3. Run it again from Settings › **Start setup** after changing the load cell, drive or mechanics.
 
 **Developer mode** (Settings › Developer mode, stored per browser) shows the simulation, the page Scale & drive
-(`/geraet`) and the log with command line. Without it these stay hidden; `/geraet` redirects to the settings.
+(`/device`) and the log with command line. Without it these stay hidden; `/device` redirects to the settings.
 
 ### WLAN setup
 
@@ -322,9 +322,9 @@ updates).
 1. If the scale has no credentials, it opens the **open WLAN `OpenSmartPress-XXXX`** at power-on (XXXX = end of the
    MAC address). The same happens if the configured network has not been reachable for 2 minutes since power-on,
    if **START and STOPP are pressed together** at power-on, or with `wifi hotspot` or the button "Open hotspot"
-   on the `/wlan` page.
+   on the `/wifi` page.
 2. Connect a phone or laptop to `OpenSmartPress-XXXX`. The setup page opens by itself (sign-in page); otherwise open
-   `http://192.168.42.1/wlan` (the address is also shown in the serial monitor).
+   `http://192.168.42.1/wifi` (the address is also shown in the serial monitor).
 3. **Search networks**, tap a network, enter the password, optionally a device name (e.g. `presse-2`, then
    `http://presse-2.local`; needed when several scales share a network), **Save and connect**.
 4. Once connected, the page shows the new address and the hotspot closes after 60 s. Then reconnect the phone to
@@ -333,9 +333,9 @@ updates).
    closed; while the scale is connected it closes at the latest after 10 min without a device in the hotspot.
 
 Through the hotspot **only the WLAN page** is reachable, not the other pages (every other address
-is redirected to `/wlan`). The hotspot is open, i.e. without a password: while it is open, anyone within radio
+is redirected to `/wifi`). The hotspot is open, i.e. without a password: while it is open, anyone within radio
 range can change the credentials. That is why it only runs for setup. The network can also be changed later from
-the configured network via `/wlan`; if the new network is not reachable for 2 minutes, the hotspot opens again.
+the configured network via `/wifi`; if the new network is not reachable for 2 minutes, the hotspot opens again.
 Over USB it works without the hotspot: `wifi ssid <SSID>`, `wifi pw <password>`, `wifi ok`.
 
 A connection attempt stalls core 0 for up to a few seconds. It therefore never runs while the drive is moving,
@@ -412,7 +412,7 @@ Stop at any time with `x`, the Esc key in the browser, the STOP button or the ST
 On the main page `http://opensmartpress.local/` (Seating view):
 
 Readiness is shown on the right as a checklist; while something is open, START is locked and the reason is shown
-below it. The setup assistant (Settings › Start setup, `/einrichtung`) walks through everything once at the first start-up.
+below it. The setup assistant (Settings › Start setup, `/setup`) walks through everything once at the first start-up.
 
 1. **Insert the die and tare** – the weight of the die is subtracted.
 2. **Calibrate stroke** (without cartridge, required after every power-up): die end point = path 0, plus the
@@ -454,7 +454,7 @@ path and force.
 
 **Curve resolution:** The Pico stores at most 1984 path segments over the press path (force averaged per segment).
 If the main page is open during the press, the browser additionally fetches **every single sample**
-(`GET /presse/roh`, every 100 ms; buffer in the Pico 16384 samples ≈ 8 s at 2000 SPS) and stores it in its
+(`GET /press/raw`, every 100 ms; buffer in the Pico 16384 samples ≈ 8 s at 2000 SPS) and stores it in its
 IndexedDB. From this it builds a curve with one point per motor step (e.g. 1.25 µm at 800 steps/mm), which is used
 for the selected curve, the analysis and the "Raw data CSV" download (time, path, force, phase incl. hold time).
 Presses with raw data are marked **R** in the table. Without raw data (page was closed,
@@ -488,22 +488,22 @@ session active, enough storage, drive above the end point. If something is missi
 
 ### Stiffness check up to 20 kg
 
-In the browser: button **"Test stiffness …"** under Scale & drive (`/geraet`, drive card), see
+In the browser: button **"Check stiffness …"** under Scale & drive (`/device`, drive card), see
 [help.md](help.md#checking-the-stiffness). The drive loads the cell step by step up to the target force
 (default 20 kg) and back, tool resting on the cell, **without workpiece**. Output: stiffness in kg/mm,
 linearity, hysteresis (loading vs. unloading) and zero return. The main page uses the loading curve (taken over
 in the browser or loaded as CSV) to subtract the machine's compliance from the path (Analysis card,
 "Subtract compliance").
 
-After every completed check the page also saves the result on the Pico (`POST /steifigkeit` → `/steif.json`, the
-previous one is replaced); the MCP tool `messkette_diagnose` reports it. Layout (units g and mm, written by the
+After every completed check the page also saves the result on the Pico (`POST /stiffness` → `/steif.json`, the
+previous one is replaced); the MCP tool `measurement_diagnosis` reports it. Layout (units g and mm, written by the
 browser, the Pico only checks the `{ }` frame and the size ≤ 12 KB):
 
 ```
-{"v":1, "zeit":<unix s>,
- "einst":{"ziel_g","punkte","abstand_mm","ruhe_s","spmm","faktor","sps"},
- "erg":{"k_g_mm","spitze_g","x_spitze_mm","r2","lin_prozent","hyst_prozent","null_g","n","x0_mm","xa_mm","xb_mm"},
- "spalten":["phase","weg_mm","kraft_g","streuung_g"], "punkte":[["null|belasten|entlasten", mm, g, g], …]}
+{"v":2, "time":<unix s>,
+ "settings":{"target_g","points","distance_mm","settle_s","spmm","factor","sps"},
+ "result":{"k_g_mm","peak_g","x_peak_mm","r2","lin_percent","hyst_percent","zero_g","n","x0_mm","xa_mm","xb_mm"},
+ "columns":["phase","path_mm","force_g","spread_g"], "points":[["zero|loading|unloading", mm, g, g], …]}
 ```
 
 ### AI agents (MCP)
@@ -511,23 +511,23 @@ browser, the Pico only checks the `{ }` frame and the size ≤ 12 KB):
 The Pico serves an [MCP](https://modelcontextprotocol.io) server at `http://<IP address>/mcp` (also
 `http://opensmartpress.local/mcp`). Any AI agent with MCP support on the same network can use it to read all data
 and evaluate it further: trends, relationships between plateau force and muzzle velocity, outliers, the state of
-the measuring chain. The IP address is shown on the WLAN page and by the tool `geraet_status`; use it when the
+the measuring chain. The IP address is shown on the WLAN page and by the tool `device_status`; use it when the
 agent's computer cannot resolve `.local` names.
 
 Transport: MCP "Streamable HTTP", stateless, JSON-RPC 2.0 via `POST`; every answer is `application/json` (no SSE
 stream, `GET /mcp` → 405). Protocol versions 2024-11-05 to 2025-11-25. Tool results are JSON as text; the field
-names are German (like the JSON export). The server's `instructions` explain the terms and units for the agent.
+names are English (like the JSON export); only the stored additional data keep their German keys. The server's `instructions` explain the terms and units for the agent.
 
 | Tool | Content |
 |---|---|
-| `geraet_status` | firmware version and build date, readiness (otherwise the reason), drive state, position, current force, sensor monitor, simulation, setup, stroke calibrated, active batch, storage, WLAN |
-| `geraet_konfiguration` | technical parameters: ADC (clock, data rate, PGA, µV/count), scale (tare, factor, sensitivity in mV/V, resolution N/count, smoothing, limits), drive, stroke calibration, press process, simulation, load cell datasheet values |
-| `messkette_diagnose` | live noise (last seconds at full data rate), last noise analysis (`n`) and noise comparison (`nv`), **zero point at rest** between presses (one entry per 2 min for up to 8 h: mean, scatter, time at rest; linear drift in N/h – temperature drift and creep after load), **stiffness** (N/mm, compliance µm/N) from the saved [stiffness check](#stiffness-check-up-to-20-kg) with linearity, hysteresis, zero return and – with `verlauf` – all measuring points, otherwise from the stroke calibration if it goes at least 0.05 mm and 20 N beyond the contact (else `ermittelt: false` with the reason), lost samples. Argument `verlauf` (default true) |
-| `lose_auflisten` | all batches (sessions) with name, note, number of presses |
-| `los_uebersicht` | indicators per press of a batch (keys as in the JSON export) plus the main page's additional data (load data, case, MV, CBTO); arguments `los` (default: active batch), `ab`, `max` (≤ 500, paging via `naechste_nr`), `zusatz` |
-| `pressung_kurve` | force-path curve of one press, `[path_mm, force_N, t_ms]`, averaged down to `max_punkte` (default 400, ≤ 1984); arguments `los`, `nr` |
+| `device_status` | firmware version and build date, readiness (otherwise the reason), drive state, position, current force, sensor monitor, simulation, setup, stroke calibrated, active batch, storage, WLAN |
+| `device_config` | technical parameters: ADC (clock, data rate, PGA, µV/count), scale (tare, factor, sensitivity in mV/V, resolution N/count, smoothing, limits), drive, stroke calibration, press process, simulation, load cell datasheet values |
+| `measurement_diagnosis` | live noise (last seconds at full data rate), last noise analysis (`n`) and noise comparison (`nv`), **zero point at rest** between presses (one entry per 2 min for up to 8 h: mean, scatter, time at rest; linear drift in N/h – temperature drift and creep after load), **stiffness** (N/mm, compliance µm/N) from the saved [stiffness check](#stiffness-check-up-to-20-kg) with linearity, hysteresis, zero return and – with `history` – all measuring points, otherwise from the stroke calibration if it goes at least 0.05 mm and 20 N beyond the contact (else `determined: false` with the reason), lost samples. Argument `history` (default true) |
+| `list_batches` | all batches (sessions) with name, note, number of presses |
+| `batch_overview` | indicators per press of a batch (keys as in the JSON export) plus the main page's additional data (load data, case, MV, CBTO); arguments `batch` (default: active batch), `from`, `max` (≤ 500, paging via `next_nr`), `extra` |
+| `press_curve` | force-path curve of one press, `[path_mm, force_N, t_ms]`, averaged down to `max_points` (default 400, ≤ 1984); arguments `batch`, `nr` |
 
-While the drive is moving, `los_uebersicht` and `pressung_kurve` answer with an error (`isError`), the other tools
+While the drive is moving, `batch_overview` and `press_curve` answer with an error (`isError`), the other tools
 always work. **None of the tools changes anything:** pressing, moving and settings stay with the web interface.
 
 Connecting (if `opensmartpress.local` does not resolve, use the IP address from the serial monitor):
@@ -542,7 +542,7 @@ Cloud agents (e.g. connectors in a web chat) cannot reach the Pico on the local 
 computer in the same network. Do not expose the Pico to the internet (no password, see notes). Test without an agent:
 
 ```
-curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"messkette_diagnose\",\"arguments\":{\"verlauf\":false}}}" http://opensmartpress.local/mcp
+curl -X POST -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"measurement_diagnosis\",\"arguments\":{\"history\":false}}}" http://opensmartpress.local/mcp
 ```
 
 Protection against DNS rebinding (a foreign web page in the browser that points its name at the Pico's IP): if a
@@ -588,7 +588,7 @@ file names in it are English (terms: [docs/glossary.md](docs/glossary.md)).
 ```
 OpenSmartPress/
 ├── OpenSmartPress.ino        setup/loop (core 0) and setup1/loop1 (core 1)
-├── wlan_zugang.beispiel.h     template for wlan_zugang.h (optional WLAN default for development)
+├── wifi_credentials.example.h template for wifi_credentials.h (optional WLAN default for development)
 ├── LICENSE                    CC BY-NC-SA 4.0 (whole project)
 ├── src/
 │   ├── config.h               pins, reference, rated load, limits
@@ -621,19 +621,19 @@ OpenSmartPress/
 │   └── web/
 │       ├── wifi_manager.*     WLAN connection, mDNS, setup hotspot, command 'wifi'
 │       ├── wifi_web.cpp       routes of the WLAN page, redirect of hotspot requests
-│       ├── webserver.*        HTTP routes, JSON for /daten
-│       ├── press_web.cpp      main page routes (/, /presse), sessions, export
+│       ├── webserver.*        HTTP routes, JSON for /data
+│       ├── press_web.cpp      main page routes (/, /press/…, /batch…), sessions, export
 │       ├── mcp_web.cpp        MCP interface for AI agents (POST /mcp, read-only tools)
 │       ├── live_data.*        chart points and live statistics
-│       └── pages/             device.h (scale & drive), press.h (main page: seating, evaluation, settings), wifi.h (WLAN), style.h,
+│       └── pages/             device.h (scale & drive), press.h (main page: seating, analysis, settings), wifi.h (WLAN), style.h,
 │                              language.h (DE/EN); gz/ = gzip versions served by the firmware
 ├── tools/motortest/          separate sketch for the drive only (troubleshooting, WITHOUT force monitoring;
 │                             commands via serial monitor/plotter, 'h' = help)
-├── tools/sprache_pruefen.py   checks that every web UI text has an English translation
-├── tools/ram_pruefen.py       checks after compiling that the interrupt routines call nothing in flash
-├── tools/seiten_packen.py     generates src/web/pages/gz/ from the pages (run after every page change)
-├── tools/mcp_pruefen.py       checks that the MCP tool list in mcp_web.cpp is valid JSON
-├── tools/begleiter_bauen.py   builds the smartphone companion from the press page into companion/dist/
+├── tools/check_language.py    checks that every web UI text has a German translation
+├── tools/check_ram.py          checks after compiling that the interrupt routines call nothing in flash
+├── tools/pack_pages.py        generates src/web/pages/gz/ from the pages (run after every page change)
+├── tools/check_mcp.py          checks that the MCP tool list in mcp_web.cpp is valid JSON
+├── tools/build_companion.py   builds the smartphone companion from the press page into companion/dist/
 ├── tests/host/                tests of the hardware-independent logic on the PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: tests, translations, compile without warnings, RAM limit, interrupt code in RAM
 ├── companion/                 smartphone companion for the range (web app, GitHub Pages; concept and file format)
@@ -656,48 +656,48 @@ OpenSmartPress/
 Text messages always start with `#` and can appear between the frames. The `#CFG …` line contains all
 conversion values (data rate, µV per count, tare, factor) and is sent after every change. It also carries
 `fw` (firmware version: release tag, `dev-<commit>` from the GitHub action, `dev` when built locally) and
-`fw_datum` (build date, `YYYY-MM-DD`):
+`fw_date` (build date, `YYYY-MM-DD`):
 
 ```
-grams = (counts − tara) / faktor
+grams = (counts − tare) / factor
 µV    = counts × uv_count
 ```
 
-**USB, CSV mode (`m 2`):** `seq,t_us,roh` (sequence, time in µs, raw counts) as integers.
+**USB, CSV mode (`m 2`):** `seq,t_us,raw` (sequence, time in µs, raw counts) as integers.
 
 **HTTP:**
 
 | Address | Content |
 |---|---|
-| `GET /` (also `/presse`) / `GET /geraet` | main page / scale & drive, gzip-compressed (`Content-Encoding: gzip`). Also while the drive is moving: the Pico sends in 2 KB pieces and drains the buffers for samples and the press recording in between. The main page asks before leaving while the drive is moving (otherwise the browser's raw data of the running press would be incomplete). |
-| `GET /einrichtung` | setup assistant (gzip) |
-| `GET /stil.css` / `GET /sprache.js` | shared stylesheet / language switch with the English texts of both pages (gzip, cached for 5 min) |
-| `GET /daten?p=<point>&l=<log>` | JSON: configuration (`cfg.einr` = setup bits: 1 drive checked, 2 completed), chart points (time, mean, min, max, smoothed), statistics, drive, new log lines |
-| `POST /cmd` with `c=<command>` | executes a command (header `X-Waegezelle: 1` required, see below) |
-| `GET /presse/status` | JSON: firmware version (`fw`, build date `fwd`), readiness, drive, setup bits (`einr`), active session, live curve, raw data status, new log lines |
-| `GET /presse/roh?id=&ab=` | binary: every sample of the running/last press from sample `ab` (header 48 bytes + 8 bytes per sample, format in `src/web/press_web.cpp` and `src/press.h`) |
-| `GET /sitzungen` | JSON: all sessions (`id`, `name`, `n`, `erst` text, `et` creation Unix time, `notiz`) and storage usage |
-| `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binary: headers of all presses / one press (format in `src/batches.h`) |
-| `GET /sitzung/export?id=&f=csv\|json` | export for download (the JSON contains the additional data under `sitzung.zusatz`) |
-| `GET /sitzung/archiv?id=` | batch archive `los_NNNN.wza`: all files of the batch folder unchanged (layout see below); 409 while the drive is moving |
-| `POST /sitzung/import` | body = batch archive (`application/octet-stream`), header `X-Waegezelle: 1` → `{"ok":1,"id":<no>}` or 422 (reason in the log). The old number is kept if it is free, otherwise the next free one is used; the active batch stays active |
-| `GET /sitzung/zusatz?id=` / `POST /sitzung/zusatz?id=` | additional data of the main page (`/s/<id>/zusatz.json`: load data, sorting, next case number, per press case/MV/CBTO/flyer/remark, range data `stand` of the companion) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 16 KB, header `X-Waegezelle: 1`; 409 while the drive is moving |
-| `POST /sitzung` with `a=neu\|wahl\|zu\|aendern\|loeschen\|presse_loeschen` | manage sessions (new/select/close/rename/delete; `presse_loeschen` with `id` and `nr` deletes one press; header `X-Waegezelle: 1`) |
-| `GET /steifigkeit` / `POST /steifigkeit` | last stiffness check (`/steif.json`, layout see [stiffness check](#stiffness-check-up-to-20-kg)) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 12 KB, header `X-Waegezelle: 1`; 409 while the drive is moving |
-| `POST /zeit` with `t=<unix>&tz=<min>` | time from the browser (header `X-Waegezelle: 1`) |
-| `POST /mcp` | MCP interface for AI agents: JSON-RPC 2.0, read-only tools, see [AI agents (MCP)](#ai-agents-mcp). No `X-Waegezelle` header needed (changes nothing); `Origin` only IP, `localhost` or `.local` |
-| `GET /wlan` | WLAN page; the only page through the setup hotspot (everything else: 302 redirect to it) |
-| `GET /wlan/status` | JSON: hotspot (`hs`, `hsssid`, `hsip`, `aus` = s until it closes), connection (`verb`, `ssid`, `ip`, `name`, `rssi`), `fehler` (1 network not found, 2 wrong password, 3 failed). The password is never sent. |
-| `GET /wlan/netze` | JSON: result of the network search, `[ssid, rssi, open]` per network (`{"such":1}` while it runs) |
-| `POST /wlan` with `a=suchen\|speichern\|hotspot_an\|hotspot_aus\|vergessen` | start network search, save credentials (`ssid`, `pw` – if missing, the current one is kept –, `name`), open/close hotspot, delete credentials (header `X-Waegezelle: 1`) |
+| `GET /` / `GET /device` | main page / scale & drive, gzip-compressed (`Content-Encoding: gzip`). Also while the drive is moving: the Pico sends in 2 KB pieces and drains the buffers for samples and the press recording in between. The main page asks before leaving while the drive is moving (otherwise the browser's raw data of the running press would be incomplete). |
+| `GET /setup` | setup assistant (gzip) |
+| `GET /style.css` / `GET /language.js` | shared stylesheet / language switch with the German texts of all pages (gzip, cached for 5 min) |
+| `GET /data?p=<point>&l=<log>` | JSON: configuration (`cfg.setup` = setup bits: 1 drive checked, 2 completed), chart points (time, mean, min, max, smoothed), statistics, drive, new log lines |
+| `POST /cmd` with `c=<command>` | executes a command (header `X-OpenSmartPress: 1` required, see below) |
+| `GET /press/status` | JSON: firmware version (`fw`, build date `fwd`), readiness, drive, setup bits (`setup`), active session, live curve, raw data status, new log lines |
+| `GET /press/raw?id=&from=` | binary: every sample of the running/last press from sample `from` (header 48 bytes + 8 bytes per sample, format in `src/web/press_web.cpp` and `src/press.h`) |
+| `GET /batches` | JSON: all sessions (`id`, `name`, `n`, `created` text, `et` creation Unix time, `note`) and storage usage |
+| `GET /batch/index?id=` / `GET /batch/press?id=&nr=` | binary: headers of all presses / one press (format in `src/batches.h`) |
+| `GET /batch/export?id=&f=csv\|json` | export for download (the JSON contains the additional data under `batch.extra`) |
+| `GET /batch/archive?id=` | batch archive `batch_NNNN.wza`: all files of the batch folder unchanged (layout see below); 409 while the drive is moving |
+| `POST /batch/import` | body = batch archive (`application/octet-stream`), header `X-OpenSmartPress: 1` → `{"ok":1,"id":<no>}` or 422 (reason in the log). The old number is kept if it is free, otherwise the next free one is used; the active batch stays active |
+| `GET /batch/extra?id=` / `POST /batch/extra?id=` | additional data of the main page (`/s/<id>/zusatz.json`: load data, sorting, next case number, per press case/MV/CBTO/flyer/remark, range data `stand` of the companion) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 16 KB, header `X-OpenSmartPress: 1`; 409 while the drive is moving |
+| `POST /batch` with `a=new\|select\|close\|edit\|delete\|delete_press` | manage sessions (new/select/close/rename/delete; `delete_press` with `id` and `nr` deletes one press; header `X-OpenSmartPress: 1`) |
+| `GET /stiffness` / `POST /stiffness` | last stiffness check (`/steif.json`, layout see [stiffness check](#stiffness-check-up-to-20-kg)) read (`{}` without a file) or replace: body = JSON object as `text/plain`, at most 12 KB, header `X-OpenSmartPress: 1`; 409 while the drive is moving |
+| `POST /time` with `t=<unix>&tz=<min>` | time from the browser (header `X-OpenSmartPress: 1`) |
+| `POST /mcp` | MCP interface for AI agents: JSON-RPC 2.0, read-only tools, see [AI agents (MCP)](#ai-agents-mcp). No `X-OpenSmartPress` header needed (changes nothing); `Origin` only IP, `localhost` or `.local` |
+| `GET /wifi` | WLAN page; the only page through the setup hotspot (everything else: 302 redirect to it) |
+| `GET /wifi/status` | JSON: hotspot (`hotspot`, `hs_ssid`, `hs_ip`, `closes_in` = s until it closes), connection (`connected`, `ssid`, `ip`, `name`, `rssi`), `error` (1 network not found, 2 wrong password, 3 failed). The password is never sent. |
+| `GET /wifi/networks` | JSON: result of the network search, `[ssid, rssi, open]` per network (`{"scanning":1}` while it runs) |
+| `POST /wifi` with `a=scan\|save\|hotspot_on\|hotspot_off\|forget` | start network search, save credentials (`ssid`, `pw` – if missing, the current one is kept –, `name`), open/close hotspot, delete credentials (header `X-OpenSmartPress: 1`) |
 
-Writing requests (`POST /cmd`, `/sitzung`, `/sitzung/zusatz`, `/sitzung/import`, `/steifigkeit`, `/zeit`, `/wlan`) must send the header `X-Waegezelle: 1`, otherwise the
+Writing requests (`POST /cmd`, `/batch`, `/batch/extra`, `/batch/import`, `/stiffness`, `/time`, `/wifi`) must send the header `X-OpenSmartPress: 1`, otherwise the
 Pico answers with 403. A browser only sets such a header for a foreign web page after a
 CORS preflight, which the Pico never allows. So no other web page (link, image, form) can trigger a command or
 a move. From the command line:
 
 ```
-curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://opensmartpress.local/cmd
+curl -X POST -H "X-OpenSmartPress: 1" --data "c=i" http://opensmartpress.local/cmd
 ```
 
 **Batch archive (`.wza`, `src/archive.h`):** all files of `/s/<id>/` unchanged (little-endian). Header 16 bytes:
@@ -708,14 +708,14 @@ number) last; a marker left behind by a power failure is cleaned up at the next 
 the command line:
 
 ```
-curl -o los_0007.wza "http://opensmartpress.local/sitzung/archiv?id=7"
-curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --data-binary @los_0007.wza http://opensmartpress.local/sitzung/import
+curl -o batch_0007.wza "http://opensmartpress.local/batch/archive?id=7"
+curl -X POST -H "X-OpenSmartPress: 1" -H "Content-Type: application/octet-stream" --data-binary @batch_0007.wza http://opensmartpress.local/batch/import
 ```
 
 ## Notes
 
 - The web interface has **no password protection**. Anyone on the same WLAN can tare, calibrate, change the
-  data rate and move the drive. The `X-Waegezelle` header only protects against foreign web pages in the
+  data rate and move the drive. The `X-OpenSmartPress` header only protects against foreign web pages in the
   browser, not against programs on the network. Therefore only operate the press on a private, trusted WLAN.
   The MCP interface (`/mcp`) only reads, but it gives every device on the network all measured data.
 - When saving (`s`) and when changing rates, a few samples are lost; they are counted.
@@ -731,14 +731,14 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
   `/einst.bin`. A power failure during this always leaves the old or the new version. Older firmware
   stored in the EEPROM area; these values are taken over on the first start and written to the file with `s`.
 - **Tests:** `sh tests/host/run.sh` (needs g++, on Windows e.g. in WSL) checks CRC, binary frame, statistics,
-  sensor fault detection, batch archive, the MCP JSON reader and the zero point history on the PC. `python tools/sprache_pruefen.py` checks that every text of the web interface has
-  an English translation. The GitHub action `.github/workflows/firmware.yml` runs these checks and
+  sensor fault detection, batch archive, the MCP JSON reader and the zero point history on the PC. `python tools/check_language.py` checks that every text of the web interface has
+  a German translation. The GitHub action `.github/workflows/firmware.yml` runs these checks and
   compiles the firmware; it fails on compiler warnings, more than 410 000 bytes of static RAM, outdated gzip pages
-  (`python tools/seiten_packen.py --pruefen`) or a call into flash from interrupt code (`python tools/ram_pruefen.py <build-folder>` after
+  (`python tools/pack_pages.py --check`) or a call into flash from interrupt code (`python tools/check_ram.py <build-folder>` after
   `arduino-cli compile --build-path <build-folder>`).
 - **Releases:** a tag `v<version>` on `main` (`git tag v1.0.0`, `git push origin v1.0.0`) makes the action build
   the firmware with this version (`fw_version.h`, see `src/version.h`), run all checks and create a GitHub release
-  with `waegezelle-<version>-pico2w.uf2` and its SHA-256. A tag with a hyphen (`v1.0.0-rc1`) becomes a
+  with `opensmartpress-<version>-pico2w.uf2` and its SHA-256. A tag with a hyphen (`v1.0.0-rc1`) becomes a
   pre-release. Every other run keeps the `.uf2` as an artifact.
 
 ## Licence

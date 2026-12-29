@@ -35,11 +35,11 @@ ADS1256 mit PGA 64. Verdrahtung, Datenformate und Dateiaufbau stehen in der [REA
 ### WLAN einrichten
 
 Ohne gespeichertes Netz öffnet die Waage das offene WLAN **`OpenSmartPress-XXXX`**. Damit verbinden, die
-Einrichtungsseite öffnet sich von selbst (sonst `http://192.168.42.1/wlan`): **Netze suchen**, Netz wählen,
+Einrichtungsseite öffnet sich von selbst (sonst `http://192.168.42.1/wifi`): **Netze suchen**, Netz wählen,
 Passwort eingeben, **Speichern und verbinden**. Steht die Verbindung, schließt der Hotspot nach 60 s; die Waage ist
 dann unter `http://opensmartpress.local` (bzw. dem eingestellten Gerätenamen) erreichbar.
 
-- **Netz wechseln:** Einstellungen › **WLAN einstellen** (Seite `/wlan`).
+- **Netz wechseln:** Einstellungen › **WLAN einstellen** (Seite `/wifi`).
 - **Hotspot erzwingen**, z. B. wenn das alte Netz nicht mehr da ist: beim Einschalten START und STOPP gedrückt
   halten. Ist das eingestellte Netz 2 Minuten nach dem Einschalten nicht erreichbar, öffnet er sich auch von selbst.
 - Über den Hotspot ist nur die WLAN-Seite erreichbar. Er hat kein Passwort – nur zur Einrichtung offen lassen.
@@ -51,7 +51,7 @@ dann unter `http://opensmartpress.local` (bzw. dem eingestellten Gerätenamen) e
 
 ### Erste Inbetriebnahme
 
-Bei der ersten Inbetriebnahme führt der **Einrichtungs-Assistent** (`http://opensmartpress.local/einrichtung`) durch
+Bei der ersten Inbetriebnahme führt der **Einrichtungs-Assistent** (`http://opensmartpress.local/setup`) durch
 alles, was die Presse braucht. Solange die Einrichtung nicht abgeschlossen ist, öffnet ihn die Hauptseite von
 selbst; **Später** schließt ihn für diesen Browser-Tab. Das Setzen sperrt die Firmware, bis Waage und Antrieb
 eingerichtet sind – das Überspringen des Assistenten umgeht das nicht. Erneut durchlaufen (neue Wägezelle, andere
@@ -62,7 +62,7 @@ Die Leiste oben zeigt alle Schritte; ein Haken heißt erledigt. Zu jedem Schritt
 | Schritt | Was passiert | Sicherheit |
 |---|---|---|
 | 1 Sicherheit | Hinweise lesen und bestätigen: fest verdrahteter Not-Aus in Reichweite, keine Patrone und keine Hülse in der Presse, Hände aus dem Bereich unter dem Presskopf. | Nötig für jede Fahrt im Assistenten (je Browser-Tab). |
-| 2 WLAN | Zeigt Netz, Verbindung und Adresse. „WLAN ändern …“ öffnet `/wlan` und führt zurück. | – |
+| 2 WLAN | Zeigt Netz, Verbindung und Adresse. „WLAN ändern …“ öffnet `/wifi` und führt zurück. | – |
 | 3 Waage | Datenrate 2000 SPS (wird automatisch gesetzt), Tara mit eingesetzter Matrize, Prüfgewicht (möglichst ≥ 5 kg) und **Kalibrieren**, dann Gewicht abnehmen: die Anzeige muss wieder etwa 0 g zeigen. **Stimmt – speichern** legt Tara und Faktor ab. Die Empfindlichkeit in mV/V wird auf Plausibilität geprüft (üblich 1–2 mV/V). | Ohne kalibrierte Waage fährt der Antrieb überhaupt nicht. |
 | 4 Antrieb | Pulse pro Motorumdrehung (DIP-Schalter SW1–4 des HB808C, Steuerplatine: 4000), Spindelsteigung (SFU1605: 5 mm) und Übersetzung ergeben die Schritte pro mm. Dazu: nutzbarer Hub (weiteste Fahrt der Hub-Kalibrierung), Maximalkraft, ENA und ALM. **Übernehmen und speichern**. | Die Maximalkraft stoppt jede Abwärtsfahrt sofort. Ohne ENA kommt eine Rückfrage. |
 | 5 Antrieb prüfen | Checkliste abhaken (Presskopf ≥ 15 mm vom oberen Anschlag und von der Matrize). **2 mm nach oben fahren** und angeben, wohin sich der Presskopf bewegt hat – ging er nach unten, wird die Richtung umgestellt und der Test wiederholt. **10 mm nach oben fahren**, den Weg mit Messschieber oder Lineal messen und eintragen – weicht er mehr als 0,2 mm ab, werden die Schritte pro mm korrigiert und der Test wiederholt. **Antrieb geprüft** bestätigt (`setup drive ok`). Tippknöpfe erscheinen erst, wenn die Richtung feststeht. | Ohne diese Bestätigung verweigert die Firmware Hub-Kalibrierung und Setzen. Eine spätere Änderung von Schritten/mm oder Richtung setzt sie zurück. |
@@ -75,8 +75,8 @@ Position des Antriebs ist nach dem Ausschalten unbekannt. „Hub kalibrieren“ 
 ### Entwicklermodus
 
 Einstellungen › **Entwicklermodus** (je Browser gespeichert) zeigt zusätzlich die Simulation, die Seite
-**Waage & Antrieb** (`/geraet`) und das Protokoll mit Befehlszeile. Ohne ihn sehen Bediener nur, was die Produktion
-braucht; `/geraet` leitet zu den Einstellungen um. Gedacht für Inbetriebnahme, Fehlersuche und Rauschmessungen.
+**Waage & Antrieb** (`/device`) und das Protokoll mit Befehlszeile. Ohne ihn sehen Bediener nur, was die Produktion
+braucht; `/device` leitet zu den Einstellungen um. Gedacht für Inbetriebnahme, Fehlersuche und Rauschmessungen.
 
 ### Firmware aktualisieren
 
@@ -119,7 +119,7 @@ Die Hauptseite `http://opensmartpress.local/` hat drei Ansichten (Navigation obe
   Trend, Statistik des Loses, Ladedaten, Lose vergleichen und Lose verwalten.
 - **Einstellungen** – Einrichtungs-Assistent, Setzablauf (Wege, Geschwindigkeiten, Kontakt, Maximalkraft,
   Haltezeit), Auswertung, Darstellung, WLAN und Entwicklermodus; im [Entwicklermodus](#entwicklermodus) zusätzlich
-  Simulation, Protokoll mit Befehlszeile und der Weg zu **Waage & Antrieb** (`/geraet`).
+  Simulation, Protokoll mit Befehlszeile und der Weg zu **Waage & Antrieb** (`/device`).
 
 Begriffe: Pressung = **Patrone**, Sitzung = **Los**, Werkzeug = **Matrize**; Hersteller-Lose von Geschoss und Hülse
 heißen **Charge**. Befehle und Protokoll behalten die technischen Namen (`batch`, `press`). Es gibt keinen Zugriffsschutz.
@@ -143,7 +143,7 @@ Auf allen Seiten gilt:
   sind immer englisch.
 - Über unterstrichene Begriffe (z. B. Kennwerte) fahren zeigt eine kurze Erklärung.
 
-### Waage & Antrieb (`/geraet`)
+### Waage & Antrieb (`/device`)
 
 Nur im [Entwicklermodus](#entwicklermodus), über Einstellungen › Waage & Antrieb. Oben stehen Live-Waage und Messeinstellungen, darunter der Verlauf,
 der Antrieb, Live-Statistik und Protokoll.
@@ -160,7 +160,7 @@ der Antrieb, Live-Statistik und Protokoll.
 | Pause | Friert den angezeigten Verlauf ein. Die Messung läuft weiter. | Im angehaltenen Verlauf kann weiter gezoomt und verschoben werden. |
 | Y-Skala | **Auto** passt die Achse laufend an. **Auto mit Null** hält die Null-Linie im Bild. **Fest** nutzt die Werte für „von“ und „bis“ in der gewählten Einheit. | Im Diagramm: Mausrad zoomt um den Mauszeiger, Ziehen verschiebt, Doppelklick schaltet auf Auto. Bei fester Skala zeigt „▲ Werte darüber“ bzw. „▼ darunter“, dass etwas abgeschnitten ist. Beim Wechsel der Einheit springt die Skala auf Auto. |
 | Tara | Mittelt etwa 2 s und setzt diesen Wert als Nullpunkt. | Nur bei entlasteter, ruhiger Zelle drücken. |
-| Einrichtung | Öffnet den [Einrichtungs-Assistenten](#einrichtung) (`/einrichtung`). | – |
+| Einrichtung | Öffnet den [Einrichtungs-Assistenten](#einrichtung) (`/setup`). | – |
 | Speichern | Speichert Tara, Faktor, Glättung, Datenrate und Ausgabemodus dauerhaft (wie `s`). | Ohne Speichern gelten Änderungen nur bis zum Neustart. |
 | Rauschtest | Misst etwa 5 s ungeglättet und schreibt eine ausführliche Rauschanalyse ins Protokoll. | Zelle dabei nicht berühren. |
 | Rauschvergleich | Misst nacheinander bei mehreren Datenraten und gibt eine Vergleichstabelle aus. | Dauert etwa 25 s. Danach wird die vorherige Datenrate wiederhergestellt. |
@@ -241,7 +241,7 @@ Für belastbare Zahlen `nv 10 2000 100 2000 100` laufen lassen.
 Die Datenraten heißen nach ihrem Wert beim 7,68-MHz-Quarz des ADS1256-Moduls („Stufe“). Die Steuerplatine hat
 einen 8-MHz-Quarz, damit sind alle Raten um den Faktor 8 / 7,68 = 1,0417 höher: Stufe 2000 misst mit 2083 SPS,
 30000 mit 31250 SPS. `r` nimmt die Stufe oder die tatsächliche Rate (`r 2000` = `r 2083`), Anzeige, `i` und `#CFG`
-zeigen die tatsächliche Rate (`#CFG` zusätzlich `stufe=` und `takt_hz=`). Die Netzbrumm-Unterdrückung der
+zeigen die tatsächliche Rate (`#CFG` zusätzlich `rate_name=` und `clock_hz=`). Die Netzbrumm-Unterdrückung der
 langsamen Stufen verschiebt sich mit: Stufe 50 misst mit 52,1 SPS und unterdrückt 50 Hz deutlich schlechter.
 Der Quarz steht als `ADS_CLOCK_HZ` in `src/config.h` (Modul: 7680000).
 
@@ -292,7 +292,7 @@ Der Quarz steht als `ADS_CLOCK_HZ` in `src/config.h` (Modul: 7680000).
 
 ### Faktor bestimmen
 
-Am einfachsten mit dem **Einrichtungs-Assistenten** (Einstellungen › Einrichtung starten bzw. `/einrichtung`,
+Am einfachsten mit dem **Einrichtungs-Assistenten** (Einstellungen › Einrichtung starten bzw. `/setup`,
 Schritt „Waage“): Er führt durch Tara, Kalibrieren mit dem bekannten Gewicht, eine Nullkontrolle und Speichern und
 zeigt den neuen Faktor mit Empfindlichkeit. Steht beim Setzen „Waage nicht kalibriert“, öffnet der Link dort den
 Assistenten. Von Hand bzw. über USB:
@@ -365,7 +365,7 @@ Abbruchstelle stehen; mit `mot up <mm>` wieder hochfahren.
 ### Steifigkeit prüfen
 
 Die Steifigkeit aus der Hub-Kalibrierung beruht nur auf den 10 Überlauf-Schritten. Genauer misst der Knopf
-**„Steifigkeit prüfen …“** unter Waage & Antrieb (`/geraet`, Karte Antrieb): Er belastet die Zelle schrittweise bis
+**„Steifigkeit prüfen …“** unter Waage & Antrieb (`/device`, Karte Antrieb): Er belastet die Zelle schrittweise bis
 zur Zielkraft (Standard 20 kg) und entlastet sie wieder. Das Werkzeug liegt über der Zelle, ohne Werkstück. Die
 Waage muss kalibriert sein, Datenrate mindestens 500 SPS.
 
@@ -384,13 +384,13 @@ herunter, **„Für die Setzseite übernehmen“** speichert die Belastungskurve
 Nachgiebigkeitskorrektur (siehe [Auswertung](#auswertung-karte-auswertung)) und die Nachgiebigkeit (1 / Steigung der
 Geraden) auf dem Pico als [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) beim Setzen (`mp compl`, `s`). Nach einer vollständigen Prüfung werden
 Ergebnis und alle Messpunkte außerdem **auf dem Pico gespeichert** (`/steif.json`, die vorige Prüfung wird ersetzt):
-KI-Agenten lesen sie über die MCP-Schnittstelle (Werkzeug `messkette_diagnose`), unabhängig vom Browser. STOPP (oder
+KI-Agenten lesen sie über die MCP-Schnittstelle (Werkzeug `measurement_diagnosis`), unabhängig vom Browser. STOPP (oder
 Esc) hält an, fährt die Zelle frei und setzt `fmax` zurück. Seite während der Prüfung nicht schließen.
 
 **Sensorfehler:** Steht der Messwert am Anschlag des ADC (z. B. Aderbruch, fehlende Brückenspeisung) oder ändert er
 sich 64 Werte lang überhaupt nicht (ADC oder SPI hängt), ist die Kraft unbekannt. Dann hält jede Abwärtsfahrt sofort
 an („Sensorfehler“), und keine neue startet. Hochfahren mit `mot up <mm>` bleibt möglich. Im Protokoll steht
-„SENSORFEHLER“ und wieder „Sensor wieder plausibel“, sobald die Messwerte 0,5 s lang in Ordnung sind. In der
+„SENSOR FAULT“ (Sensorfehler) und „Sensor plausible again“ (wieder plausibel), sobald die Messwerte 0,5 s lang in Ordnung sind. In der
 Simulation wird nicht geprüft.
 
 > **Kraftreserve:** Ein Nema-23-Motor an einer Spindel kann ein Vielfaches der 50 kg Nennlast drücken.
@@ -531,7 +531,7 @@ Pressungen. **Fügetiefe** = Weg vom Kontakt bis zum Endpunkt minus „Anschlag 
   Werkstück. d(F) kommt aus der Belastungskurve der [Steifigkeitsprüfung](#steifigkeit-prüfen) („Für die Setzseite
   übernehmen“ oder „Steifigkeits-CSV laden …“), ist also auch bei nicht linearer Steifigkeit richtig; über die
   gemessene Höchstkraft hinaus wird mit der Steigung des oberen Drittels verlängert – dafür besser bis zur höchsten
-  Presskraft prüfen. Die Kurve bleibt im Browser (localStorage), Pico-Werte (Arbeit, `/sitzung/export`) bleiben
+  Presskraft prüfen. Die Kurve bleibt im Browser (localStorage), Pico-Werte (Arbeit, `/batch/export`) bleiben
   unkorrigiert. Nach Umbauten an Rahmen oder Werkzeug neu messen.
 
 „Auswertung als CSV“ exportiert alle Kennwerte und die Statistik in der gewählten Krafteinheit.
@@ -600,7 +600,7 @@ den Unterschied der Mittel, **p** des Welch-t-Tests (Mittelwerte), das SD-Verhä
 **Speicherort:** Ladedaten, Sortierung, nächste Hülsennummer und die Angaben je Patrone liegen auf dem Pico in
 `/s/<id>/zusatz.json` (höchstens 16 KB, reicht für einige Hundert Patronen mit allen Angaben). Der Browser speichert
 Änderungen nach einer knappen Sekunde, nur im Stillstand; bis dahin steht „noch nicht gespeichert …“ im Kartenkopf.
-Sie stehen im JSON-Export der Sitzung (`sitzung.zusatz`) und in „Auswertung als CSV“. Ändern zwei Browser gleichzeitig,
+Sie stehen im JSON-Export der Sitzung (`batch.extra`) und in „Auswertung als CSV“. Ändern zwei Browser gleichzeitig,
 gilt der zuletzt gespeicherte Stand; ein anderer Browser sieht Änderungen nach dem Neuladen der Seite.
 
 ### Einstellungen
@@ -675,7 +675,7 @@ Messwerte sie liefert.
 Im Flash des Pico ist Platz für etwa 200 Pressungen. Sitzungen lassen sich als CSV (für Excel: Semikolon,
 Dezimalkomma) oder JSON herunterladen. Danach alte Sitzungen löschen.
 
-**Los sichern und zurückholen:** „Archiv“ in der Los-Liste lädt das Los als `los_NNNN.wza` herunter – verlustfrei,
+**Los sichern und zurückholen:** „Archiv“ in der Los-Liste lädt das Los als `batch_NNNN.wza` herunter – verlustfrei,
 mit allen Kurven, Kennwerten, Ladedaten, Hülsen/v0/CBTO-Angaben und gelöschten Nummern. Danach das Los löschen, um
 Platz zu schaffen. **Los-Archiv importieren …** spielt die Datei wieder ein (auch auf einem anderen Pico); das Los
 bekommt seine alte Nummer, wenn sie frei ist, sonst die nächste freie, und das aktive Los bleibt aktiv. Der Import
@@ -683,7 +683,7 @@ geht nur im Stillstand und prüft vorher den freien Speicher; ist die Datei besc
 wird nichts Halbes gespeichert. Die Rohdaten je Motorschritt liegen nur im Browser (IndexedDB) und sind nicht im
 Archiv – nach dem Import zeigt die Auswertung die Pico-Kurve.
 
-**Zusatzdaten vom Schießstand:** **Zusatzdaten importieren …** liest die Datei `los_NNNN_zusatz.json` des
+**Zusatzdaten vom Schießstand:** **Zusatzdaten importieren …** liest die Datei `batch_NNNN_extra.json` des
 Smartphone-Begleiters (siehe unten) und übernimmt v0, Flieger, Bemerkungen,
 Hülsennummern und Ladedaten in ihr Los – gefunden über die Erstellzeit, auch wenn das Los durch einen Archiv-Import
 eine neue Nummer bekommen hat. Übernommen wird nur, was im Begleiter geändert wurde; was inzwischen auf dem Pico
@@ -705,7 +705,7 @@ geöffnet (z. B. mit weiteren Patronen), bleiben die Eingaben aus dem Begleiter 
 `companion/README.de.md`.
 
 **Einzelne Pressung löschen:** Pressung auswählen, in den Details unter „Verwaltung“ auf
-„Pressung löschen“ klicken und bestätigen (oder `batch delpress <Nr> yes` für die aktive Sitzung). Die Pressung fehlt danach
+„Patrone löschen“ klicken und bestätigen (oder `batch delpress <Nr> yes` für die aktive Sitzung). Die Pressung fehlt danach
 in Diagramm, Tabelle, Statistik, Trend und Export, ihre Rohdaten im Browser werden entfernt und ihr Flash-Block
 wird frei. Die Nummer bleibt belegt (die nächste Pressung bekommt nicht dieselbe Nummer), damit Nummern in
 exportierten Dateien eindeutig bleiben. Löschen geht nur im Stillstand und lässt sich nicht rückgängig machen.

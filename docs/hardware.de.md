@@ -31,7 +31,7 @@ Folgen für die Firmware:
   („Prozessor: RP2350 A2“); ob neuere Steppings betroffen sind, steht in der Errata-Liste des Datenblatts.
 - Code, der aus Interrupts läuft, muss im RAM liegen. `gpio_get()` verzweigt auf dem RP2350 (48 GPIOs) und wird
   nicht mehr eingebettet; im DRDY-Interrupt wird der Pin deshalb direkt aus `sio_hw->gpio_in` gelesen.
-  `tools/ram_pruefen.py` prüft das nach jedem Übersetzen (auch in der CI).
+  `tools/check_ram.py` prüft das nach jedem Übersetzen (auch in der CI).
 - Taktteiler: PWM-Takt 150 MHz / 150 = 1 MHz (ganzzahlig), SPI-Takt für den ADS1256 1,875 MHz (≤ fCLKIN/4: 1,92 MHz beim 7,68-MHz-Modul, 2 MHz beim 8-MHz-Quarz der Steuerplatine).
 
 ## Wägezelle

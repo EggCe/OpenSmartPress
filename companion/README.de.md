@@ -17,7 +17,7 @@ das Los auf dem Pico übernommen.
 ```
 Zu Hause (WLAN)                  Am Schießstand (offline)            Wieder zu Hause (WLAN)
 Handy öffnet die Pressseite →    Begleiter: „Los öffnen“ → .wza      Begleiter: „Zusatzdaten exportieren“
-Los → „Archiv“ (.wza)            Kurven, Klassen A/B/Ausschuss,      → los_NNNN_zusatz.json
+Los → „Archiv“ (.wza)            Kurven, Klassen A/B/Ausschuss,      → batch_NNNN_extra.json
 landet auf dem Handy             je Patrone v0, Flieger, Bemerkung,  Pressseite: „Zusatzdaten importieren …“
                                  Chronograph-CSV                     → Dreiwege-Abgleich → Los auf dem Pico
 ```
@@ -35,10 +35,10 @@ Ein erneuter Import des ganzen `.wza` würde ein zweites Los anlegen (der Archiv
 - **Keine direkte Verbindung Begleiter ↔ Pico:** eine HTTPS-Seite darf nicht von `http://` laden (Mixed Content).
   Der Rückweg ist eine Datei, die auf der Pressseite des Pico hochgeladen wird. Robust und ohne zusätzliche
   Firmware-Unterstützung.
-- **Wiederverwenden statt neu schreiben:** ein Build-Skript (`tools/begleiter_bauen.py`) nimmt HTML/JS aus
-  `press.h`, `style.h` und `language.h` und ergänzt eine fetch-Weiche, die `/sitzungen`, `/sitzung/index`,
-  `/sitzung/presse` und `/sitzung/zusatz` aus der IndexedDB beantwortet; gerätegebundene Teile (Pressen,
-  Einstellungen, Simulation, Protokoll) werden ausgeblendet. `/cmd`, `/presse/status`, `/presse/roh`, `/zeit`
+- **Wiederverwenden statt neu schreiben:** ein Build-Skript (`tools/build_companion.py`) nimmt HTML/JS aus
+  `press.h`, `style.h` und `language.h` und ergänzt eine fetch-Weiche, die `/batches`, `/batch/index`,
+  `/batch/press` und `/batch/extra` aus der IndexedDB beantwortet; gerätegebundene Teile (Pressen,
+  Einstellungen, Simulation, Protokoll) werden ausgeblendet. `/cmd`, `/press/status`, `/press/raw`, `/time`
   bekommen leere Antworten.
 
 ## Android und iPhone
@@ -55,67 +55,69 @@ Ein erneuter Import des ganzen `.wza` würde ein zweites Los anlegen (der Archiv
 ## Zusatzdaten-Datei (Rückweg)
 
 Schreibt der Begleiter, liest „Zusatzdaten importieren …“ in der Los-Liste der Pressseite.
-Name: `los_NNNN_zusatz.json`. UTF-8-JSON:
+Name: `batch_NNNN_extra.json`. UTF-8-JSON:
 
 ```json
 {
-  "typ": "waegezelle-zusatz",
-  "v": 1,
-  "los": { "id": 7, "erstellt": 1765380000, "name": ".308 Win 175 gr", "n": 42 },
-  "exportiert": 1765466400,
-  "basis":  { "...": "zusatz.json, wie es im Archiv war" },
-  "zusatz": { "...": "zusatz.json nach dem Schießstand" }
+  "type": "opensmartpress-extra",
+  "v": 2,
+  "batch": { "id": 7, "created": 1765380000, "name": ".308 Win 175 gr", "n": 42 },
+  "exported": 1765466400,
+  "base":  { "...": "zusatz.json, wie es im Archiv war" },
+  "extra": { "...": "zusatz.json nach dem Schießstand" }
 }
 ```
 
-- `los`: kennzeichnet das Los. `erstellt` = `SitzungMeta::erstellt` (Unix-Zeit, aus `meta.bin` im Archiv;
-  `/sitzungen` liefert sie als `et`). Die Pressseite sucht das Los mit dieser Erstellzeit (die Nummer kann sich
-  durch einen Archiv-Import geändert haben; bei mehreren Treffern entscheidet der Name); bei `erstellt = 0` (Pico
+- `batch`: kennzeichnet das Los. `created` = `BatchMeta::created` (Unix-Zeit, aus `meta.bin` im Archiv;
+  `/batches` liefert sie als `et`). Die Pressseite sucht das Los mit dieser Erstellzeit (die Nummer kann sich
+  durch einen Archiv-Import geändert haben; bei mehreren Treffern entscheidet der Name); bei `created = 0` (Pico
   hatte keine Uhrzeit) müssen Nummer und Name passen. `n` (Pressungen) ist nur zur Information.
-- `basis` / `zusatz`: Format von `zusatz.json` (Ladedaten `lad`, Sortierung `sort`, nächste Hülse `nh`,
+- `base` / `extra`: Format von `zusatz.json` (Ladedaten `lad`, Sortierung `sort`, nächste Hülse `nh`,
   v0-Einheit `ve`, je Pressungsnummer `p` = `{h, v, c, f, b}`, siehe README) und die Schießstanddaten des
   Begleiters: `stand` = `{datum, ort, waffe, dist [m], temp [°C], druck [hPa], wind, notiz, gruppen: [{n, g, b}]}`
   (Gruppe: Patronennummern als Text „1-5,7“, Streukreis [mm] Mitte zu Mitte, Bemerkung). Weitere Schlüssel sind
   erlaubt; die Pressseite erhält unbekannte Schlüssel.
-- **Abgleich** (`zZusammenfuehren()` in `press.h`), je Blattfeld (in Objekte wird hineingegangen, Arrays und Werte
+- **Abgleich** (`mergeExtra()` in `press.h`), je Blattfeld (in Objekte wird hineingegangen, Arrays und Werte
   sind Blätter): nur in der Datei geändert → übernommen; nur auf dem Pico oder gar nicht geändert → Pico-Wert
   bleibt; auf beiden Seiten verschieden geändert → Konflikt, der Dialog listet sie auf und fragt, ob Datei oder Pico
   gewinnt. Ein in der Datei entferntes Feld wird auf dem Pico entfernt (wenn dort noch der alte Wert stand).
-- Das Ergebnis muss in `SITZUNG_ZUSATZ_MAX` (16 KB) passen; Fotos bleiben deshalb auf dem Handy.
+- Dateien eines älteren Begleiters (`los_NNNN_zusatz.json`, `"typ": "waegezelle-zusatz"`, `"v": 1`) lassen sich weiterhin
+  importieren.
+- Das Ergebnis muss in `BATCH_EXTRA_MAX` (16 KB) passen; Fotos bleiben deshalb auf dem Handy.
 
 ## Dateien und Bauen
 
 | Datei | Zweck |
 |---|---|
 | `router.js` | wird vor der Pressseite geladen: beantwortet ihre Pico-Anfragen aus der IndexedDB (`wz_begleiter`, je Los ein Datensatz mit dem unveränderten `.wza`), liest das `.wza`, öffnet/ersetzt Lose, exportiert die Zusatzdaten-Datei, meldet den Service Worker an |
-| `toolbar.html` | Leiste des Begleiters (Los öffnen, Export, Installieren, Hinweise); wird hinter `<main id="oben">` eingesetzt |
+| `toolbar.html` | Leiste des Begleiters (Los öffnen, Export, Installieren, Hinweise); wird hinter `<main id="top">` eingesetzt |
 | `companion.css` | blendet die gerätegebundenen Teile der Pressseite über ihre ids aus |
 | `sw.js` | Service Worker: erst das Netz (höchstens 3 s), sonst der Cache – läuft am Schießstand offline |
 | `manifest.webmanifest`, `icon*.svg/png` | installierbare App |
-| `example.wza` | Beispiel-Los (Kopie von `tests/ppc2785.wza`): wird einmal geöffnet, solange auf dem Gerät kein Los liegt (localStorage `wz_beg_beispiel`); gelöscht kommt es nicht wieder |
+| `example.wza` | Beispiel-Los (Kopie von `tests/ppc2785.wza`): wird einmal geöffnet, solange auf dem Gerät kein Los liegt (localStorage `osp_cmp_example`); gelöscht kommt es nicht wieder |
 | `dist/` | Ergebnis des Bauens (nicht in git) |
 
 ```
-python tools/begleiter_bauen.py                       # -> companion/dist/
+python tools/build_companion.py                       # -> companion/dist/
 python -m http.server -d companion/dist 8000          # http://localhost:8000/ (sicherer Kontext: offline + Installieren gehen)
 ```
 
 Die Pressseite wird nicht von Hand kopiert: jedes Bauen nimmt die aktuellen `press.h`, `style.h` und
 `language.h`. Bei Änderungen an der Pressseite beachten: neue Pico-Routen, die sie abruft, brauchen eine Antwort in
 `router.js` (sonst 404), umbenannte ids gerätegebundener Karten müssen in `companion.css` nachgezogen werden, und
-neue Texte des Begleiters brauchen einen `WOERTER`-Eintrag (`tools/sprache_pruefen.py` prüft auch `toolbar.html` und
+neue Texte des Begleiters brauchen einen `GERMAN`-Eintrag (`tools/check_language.py` prüft auch `toolbar.html` und
 `tx("…")` in `router.js`). Die CI (`.github/workflows/companion.yml`) baut bei jedem Push und veröffentlicht `main`
 über GitHub Pages (einmalig: Repository-Einstellungen → Pages → Source „GitHub Actions“).
 
 Wird ein Los erneut geöffnet (gleiche Erstellzeit und gleicher Name, z. B. nachdem zu Hause weitere Patronen
 gesetzt wurden), ersetzt das neue Archiv das alte; im Begleiter geänderte Zusatzdaten werden mit demselben
-Dreiwege-Abgleich (`zZusammenfuehren()`) übernommen. Lose lassen sich im Begleiter umbenennen und löschen (nur auf
+Dreiwege-Abgleich (`mergeExtra()`) übernommen. Lose lassen sich im Begleiter umbenennen und löschen (nur auf
 dem Handy); einzelne Patronen löschen oder Lose anlegen wird abgelehnt.
 
 ## Phasen
 
 1. **Rückweg auf dem Pico** – fertig: „Zusatzdaten importieren …“ mit Dreiwege-Abgleich, unbekannte Schlüssel in
-   `zusatz.json` bleiben erhalten, `/sitzungen` liefert die Erstellzeit `et`.
+   `zusatz.json` bleiben erhalten, `/batches` liefert die Erstellzeit `et`.
 2. **Begleiter als Betrachter** – fertig: `.wza`-Leser, fetch-Weiche, Build-Skript, Service Worker + Manifest,
    GitHub Pages aus der CI, Export der Zusatzdaten-Datei (Teilen-Menü, sonst Download), Installationshinweis fürs
    iPhone, Anfrage nach dauerhaftem Speicher.

@@ -650,7 +650,7 @@ $("sfAdopt").onclick=async()=>{
   const points=sf.points.filter(p=>p.ph==="loading").map(p=>[+p.x.toFixed(5),+p.load.toFixed(2)]);
   if(points.length<3)return;
   try{localStorage.setItem("osp_compliance",JSON.stringify({on:true,time:Date.now(),source:"",points}));
-    notify(T("Applied – the seating page now subtracts the compliance from the path (can be switched off under Settings › Evaluation)."));}
+    notify(T("Applied – the seating page now subtracts the compliance from the path (can be switched off under Settings › Analysis)."));}
   catch(e){notify(T("Cannot save in the browser."),"error");}
   const k=sf.result?sf.result.k*0.00980665:0,n=k>0?1000/k:0;   // N/mm -> µm/N
   if(!(n>0&&n<=50)){notify(T("Compliance outside 0–50 µm/N – seating compensation not set."),"error");return;}

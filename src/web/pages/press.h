@@ -331,7 +331,7 @@ body:not(.dev) .onlyDev{display:none!important}
 
 <div class="card" id="cardLoadData">
   <div class="plothead"><div class="title">Load data of the batch</div><div class="sub extrastate"></div></div>
-  <div class="sub">Belong to the active batch, are stored on the Pico and appear in the JSON export and in “Evaluation as CSV”.</div>
+  <div class="sub">Belong to the active batch, are stored on the Pico and appear in the JSON export and in “Analysis as CSV”.</div>
   <div class="sub warn" id="loadWarn"></div>
   <div class="loadgrid" id="loadGrid"></div>
 </div>
@@ -2488,7 +2488,7 @@ $("anCsv").onclick=()=>{
   const z=csvNum,ja=T("yes");
   const list=metrics(),{r}=metricStats();
   const lines=[];
-  lines.push(csvRow([T("Evaluation batch"),batchId,batchName]));
+  lines.push(csvRow([T("Analysis batch"),batchId,batchName]));
   lines.push(csvRow([T("Created"),new Date().toLocaleString(LOC())]));
   lines.push(csvRow([T("Force unit"),E.n]));
   lines.push(csvRow([T("Neck tension window [% of seating depth]"),ANALYSIS.from+" - "+ANALYSIS.to]));
