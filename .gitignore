@@ -39,4 +39,4 @@ fp-info-cache
 !3dprint/rahmen-druck-vorschau.png
 
 # Begleiter: erzeugt von tools/begleiter_bauen.py
-begleiter/dist/
+companion/dist/

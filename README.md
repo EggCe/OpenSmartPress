@@ -2,7 +2,7 @@
 
 ![OpenSmartPress: press with stepper motor and load cell next to a laptop showing the web UI with seating curves](docs/osp.jpeg)
 
-**Try it in the browser:** [companion app](https://eggce.github.io/OpenSmartPress/) – the press page without a Pico, opens with an example batch ([details](begleiter/README.md))
+**Try it in the browser:** [companion app](https://eggce.github.io/OpenSmartPress/) – the press page without a Pico, opens with an example batch ([details](companion/README.md))
 
 **English** · [Deutsch](README.de.md)
 
@@ -146,7 +146,7 @@ active low (anode at 5 V, cathode via 1 kΩ to the pin): PRESSE (GP14), SENSOR (
 WLAN (GP8). The firmware does not drive them yet (planned, see `TODO.md`); until then they stay off. Board v1.0
 has only a white power LED.
 
-All pins are defined only in `src/konfig.h`: SPI0 to the ADS1256 on GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
+All pins are defined only in `src/config.h`: SPI0 to the ADS1256 on GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
 DRDY on GP20, PDWN on GP21.
 
 ### Drive
@@ -433,7 +433,7 @@ Sessions can be created, opened, renamed, deleted and exported as **CSV** (Excel
 When storage runs low, **Archive** saves a batch losslessly as a `.wza` file on the PC; it can then be deleted and
 loaded back later (also onto another Pico) with **Import batch archive …**.
 **Import additional data …** takes notes, MV and remarks from the range back into their batch (file of the
-smartphone companion, three-way merge with the batch's current data; see [begleiter/README.md](begleiter/README.md)).
+smartphone companion, three-way merge with the batch's current data; see [companion/README.md](companion/README.md)).
 **Analysis** (in the browser from the stored curves, settings on the page):
 curves optionally aligned **from contact**; **joining force** without the end stop at the end point; **insertion peak**;
 **plateau line** in an adjustable window (slope, intercept, **smoothness** = scatter around the line, work);
@@ -581,8 +581,8 @@ The two cores (Cortex-M33) of the RP2350 share the work:
 
 In the arduino-pico core without FreeRTOS, WLAN code may only run on core 0, hence this split.
 
-The program code is in `src/`; the Arduino IDE compiles this folder automatically. Identifiers and comments in the
-code are German.
+The program code is in `src/`; the Arduino IDE compiles this folder automatically. Identifiers, comments and
+file names in it are English (terms: [docs/glossary.md](docs/glossary.md)).
 
 ```
 OpenSmartPress/
@@ -590,52 +590,52 @@ OpenSmartPress/
 ├── wlan_zugang.beispiel.h     template for wlan_zugang.h (optional WLAN default for development)
 ├── LICENSE                    CC BY-NC-SA 4.0 (whole project)
 ├── src/
-│   ├── konfig.h               pins, reference, rated load, limits
+│   ├── config.h               pins, reference, rated load, limits
 │   ├── adc.*                  ADS1256 object, mailbox core 0 → core 1, init, data rate
-│   ├── verarbeitung.*         fetch samples, overload/clipping warning, DRDY timeout
+│   ├── processing.*           fetch samples, overload/clipping warning, DRDY timeout
 │   ├── filter.*               smoothing (moving average over a time)
-│   ├── statistik.h            Welford statistics, result of a noise measurement
-│   ├── auftraege.*            tare, calibration, noise analysis, noise comparison
-│   ├── usb_ausgabe.*          output modes readable/CSV/plotter/binary, #CFG line
-│   ├── befehle.*              commands from serial monitor and web interface
+│   ├── statistics.h           Welford statistics, result of a noise measurement
+│   ├── jobs.*                 tare, calibration, noise analysis, noise comparison
+│   ├── usb_output.*           output modes readable/CSV/plotter/binary, #CFG line
+│   ├── commands.*             commands from serial monitor and web interface
 │   ├── motor.*                drive on core 0: parameters, safety checks, messages
-│   ├── einstellungen.*        settings in flash (/einst.bin, fallback EEPROM): tare, factor, drive;
+│   ├── settings.*             settings in flash (/einst.bin, fallback EEPROM): tare, factor, drive;
 │   │                          WLAN credentials (/wlan.bin)
-│   ├── meldung.*              messages to USB and web log
-│   ├── archiv.h               batch archive (.wza): layout, chunked reader (export/import)
-│   ├── jsonlesen.h            minimal JSON reader for requests (MCP)
-│   ├── nullpunkt.h            zero point at rest over time (drift, MCP diagnostics)
-│   ├── pruefsumme.*           CRC-32 (flash) and CRC-8 (binary frame)
-│   ├── rahmen.h               USB binary frame (mode 4)
+│   ├── message.*              messages to USB and web log
+│   ├── archive.h              batch archive (.wza): layout, chunked reader (export/import)
+│   ├── json_reader.h          minimal JSON reader for requests (MCP)
+│   ├── zero_point.h           zero point at rest over time (drift, MCP diagnostics)
+│   ├── checksum.*             CRC-32 (flash) and CRC-8 (binary frame)
+│   ├── frame.h                USB binary frame (mode 4)
 │   ├── welford.h              Welford statistics (mean, variance)
 │   ├── watchdog.*             hardware watchdog for core 0, heartbeat monitoring of core 1, stack usage
-│   ├── presse.*               press process: start check, force-path curve, indicators
-│   ├── sitzungen.*            sessions and presses in flash (LittleFS)
-│   ├── treiber/
+│   ├── press.*                press process: start check, force-path curve, indicators
+│   ├── batches.*              sessions and presses in flash (LittleFS)
+│   ├── drivers/
 │   │   ├── ADS1256.*          RDATAC continuous mode, interrupt (in RAM), ring buffer, gap detection
-│   │   ├── Antrieb.*          HB808C: PWM steps, ramps, end point calibration, force monitoring
-│   │   ├── AnschlagWaechter.h die stop detection when seating
-│   │   ├── LastFilter.h       load averages for force monitoring
-│   │   └── SensorWaechter.h   sensor fault: reading clipped or frozen
+│   │   ├── Drive.*            HB808C: PWM steps, ramps, end point calibration, force monitoring
+│   │   ├── DieStopGuard.h     die stop detection when seating
+│   │   ├── LoadFilter.h       load averages for force monitoring
+│   │   └── SensorGuard.h      sensor fault: reading clipped or frozen
 │   └── web/
-│       ├── wlan.*             WLAN connection, mDNS, setup hotspot, command 'wlan'
-│       ├── wlan_web.cpp       routes of the WLAN page, redirect of hotspot requests
+│       ├── wifi_manager.*     WLAN connection, mDNS, setup hotspot, command 'wlan'
+│       ├── wifi_web.cpp       routes of the WLAN page, redirect of hotspot requests
 │       ├── webserver.*        HTTP routes, JSON for /daten
-│       ├── presse_web.cpp     main page routes (/, /presse), sessions, export
+│       ├── press_web.cpp      main page routes (/, /presse), sessions, export
 │       ├── mcp_web.cpp        MCP interface for AI agents (POST /mcp, read-only tools)
-│       ├── livedaten.*        chart points and live statistics
-│       └── seiten/            webui.h (scale & drive), presse.h (main page: seating, evaluation, settings), wlan_seite.h (WLAN), webstil.h,
-│                              sprache.h (DE/EN); gz/ = gzip versions served by the firmware
+│       ├── live_data.*        chart points and live statistics
+│       └── pages/             device.h (scale & drive), press.h (main page: seating, evaluation, settings), wifi.h (WLAN), style.h,
+│                              language.h (DE/EN); gz/ = gzip versions served by the firmware
 ├── tools/motortest/          separate sketch for the drive only (troubleshooting, WITHOUT force monitoring;
 │                             commands via serial monitor/plotter, 'h' = help)
 ├── tools/sprache_pruefen.py   checks that every web UI text has an English translation
 ├── tools/ram_pruefen.py       checks after compiling that the interrupt routines call nothing in flash
-├── tools/seiten_packen.py     generates src/web/seiten/gz/ from the pages (run after every page change)
+├── tools/seiten_packen.py     generates src/web/pages/gz/ from the pages (run after every page change)
 ├── tools/mcp_pruefen.py       checks that the MCP tool list in mcp_web.cpp is valid JSON
-├── tools/begleiter_bauen.py   builds the smartphone companion from the press page into begleiter/dist/
+├── tools/begleiter_bauen.py   builds the smartphone companion from the press page into companion/dist/
 ├── tests/host/                tests of the hardware-independent logic on the PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: tests, translations, compile without warnings, RAM limit, interrupt code in RAM
-├── begleiter/                 smartphone companion for the range (web app, GitHub Pages; concept and file format)
+├── companion/                 smartphone companion for the range (web app, GitHub Pages; concept and file format)
 ├── docs/                      hardware data (hardware.md / hardware.de.md), screenshots
 ├── 3dprint/                   3D-printed press frame (STL, STEP, FreeCAD), see 3dprint/README.md
 └── pcb/                       control board (KiCad 10, v1.0): steuerplatine/ is generated by werkzeug/platine_erzeugen.py
@@ -674,9 +674,9 @@ grams = (counts − tara) / faktor
 | `GET /daten?p=<point>&l=<log>` | JSON: configuration (`cfg.einr` = setup bits: 1 drive checked, 2 completed), chart points (time, mean, min, max, smoothed), statistics, drive, new log lines |
 | `POST /cmd` with `c=<command>` | executes a command (header `X-Waegezelle: 1` required, see below) |
 | `GET /presse/status` | JSON: firmware version (`fw`, build date `fwd`), readiness, drive, setup bits (`einr`), active session, live curve, raw data status, new log lines |
-| `GET /presse/roh?id=&ab=` | binary: every sample of the running/last press from sample `ab` (header 48 bytes + 8 bytes per sample, format in `src/web/presse_web.cpp` and `src/presse.h`) |
+| `GET /presse/roh?id=&ab=` | binary: every sample of the running/last press from sample `ab` (header 48 bytes + 8 bytes per sample, format in `src/web/press_web.cpp` and `src/press.h`) |
 | `GET /sitzungen` | JSON: all sessions (`id`, `name`, `n`, `erst` text, `et` creation Unix time, `notiz`) and storage usage |
-| `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binary: headers of all presses / one press (format in `src/sitzungen.h`) |
+| `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binary: headers of all presses / one press (format in `src/batches.h`) |
 | `GET /sitzung/export?id=&f=csv\|json` | export for download (the JSON contains the additional data under `sitzung.zusatz`) |
 | `GET /sitzung/archiv?id=` | batch archive `los_NNNN.wza`: all files of the batch folder unchanged (layout see below); 409 while the drive is moving |
 | `POST /sitzung/import` | body = batch archive (`application/octet-stream`), header `X-Waegezelle: 1` → `{"ok":1,"id":<no>}` or 422 (reason in the log). The old number is kept if it is free, otherwise the next free one is used; the active batch stays active |
@@ -699,7 +699,7 @@ a move. From the command line:
 curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://opensmartpress.local/cmd
 ```
 
-**Batch archive (`.wza`, `src/archiv.h`):** all files of `/s/<id>/` unchanged (little-endian). Header 16 bytes:
+**Batch archive (`.wza`, `src/archive.h`):** all files of `/s/<id>/` unchanged (little-endian). Header 16 bytes:
 `"WZA1"` | version u16 (1) | number of files u16 | sum of file sizes u32 | batch number u16 | 0 u16. Then per
 file: name (16 bytes, padded with `\0`, `[a-z0-9._]`) | size u32 | content | CRC-32 of the content. `meta.bin` comes
 first. Import writes into a new folder carrying the marker `import.lauf` and creates `meta.bin` (with the new

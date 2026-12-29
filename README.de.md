@@ -2,7 +2,7 @@
 
 ![OpenSmartPress: Presse mit Schrittmotor und Wägezelle neben einem Laptop mit der Weboberfläche und Setzkurven](docs/osp.jpeg)
 
-**Im Browser ausprobieren:** [Begleiter-App](https://eggce.github.io/OpenSmartPress/) – die Pressseite ohne Pico, öffnet mit einem Beispiel-Los ([Details](begleiter/README.de.md))
+**Im Browser ausprobieren:** [Begleiter-App](https://eggce.github.io/OpenSmartPress/) – die Pressseite ohne Pico, öffnet mit einem Beispiel-Los ([Details](companion/README.de.md))
 
 [English](README.md) · **Deutsch**
 
@@ -146,7 +146,7 @@ Pico, aktiv low (Anode an 5 V, Kathode über 1 kΩ an den Pin): PRESSE (GP14), S
 MOTOR (GP9), WLAN (GP8). Die Firmware steuert sie noch nicht an (geplant, siehe `TODO.md`); bis dahin bleiben sie
 aus. Platine v1.0 hat nur eine weiße Power-LED.
 
-Alle Pins stehen nur in `src/konfig.h`: SPI0 zum ADS1256 an GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
+Alle Pins stehen nur in `src/config.h`: SPI0 zum ADS1256 an GP16 (DOUT), GP17 (CS), GP18 (SCLK), GP19 (DIN),
 DRDY an GP20, PDWN an GP21.
 
 ### Antrieb
@@ -435,7 +435,7 @@ Sitzungen lassen sich anlegen, öffnen, umbenennen, löschen und als **CSV** (Ex
 Wird der Speicher knapp, sichert **Archiv** ein Los verlustfrei als `.wza`-Datei auf dem PC; danach kann es gelöscht
 und später mit **Los-Archiv importieren …** (auch auf einem anderen Pico) wieder eingespielt werden.
 **Zusatzdaten importieren …** übernimmt Notizen, v0 und Bemerkungen vom Schießstand in ihr Los (Datei des
-Smartphone-Begleiters, Dreiwege-Abgleich mit dem aktuellen Stand des Loses; siehe [begleiter/README.de.md](begleiter/README.de.md)).
+Smartphone-Begleiters, Dreiwege-Abgleich mit dem aktuellen Stand des Loses; siehe [companion/README.de.md](companion/README.de.md)).
 **Auswertung** (im Browser aus den gespeicherten Kurven, Einstellungen auf der Seite):
 Kurven wahlweise **ab Kontakt** ausgerichtet; **Fügekraft** ohne den Anschlag am Endpunkt; **Einführspitze**;
 **Plateau-Gerade** im einstellbaren Fenster (Steigung, Achsenabschnitt, **Laufruhe** = Streuung um die Gerade, Arbeit);
@@ -585,7 +585,8 @@ Die beiden Kerne (Cortex-M33) des RP2350 teilen sich die Arbeit:
 
 WLAN-Code darf im arduino-pico-Core ohne FreeRTOS nur auf Kern 0 laufen, daher diese Aufteilung.
 
-Der Programmcode liegt in `src/`; die Arduino IDE übersetzt diesen Ordner automatisch mit.
+Der Programmcode liegt in `src/`; die Arduino IDE übersetzt diesen Ordner automatisch mit. Bezeichner, Kommentare und
+Dateinamen darin sind englisch (Begriffe: [docs/glossary.md](docs/glossary.md)).
 
 ```
 OpenSmartPress/
@@ -593,52 +594,52 @@ OpenSmartPress/
 ├── wlan_zugang.beispiel.h     Vorlage für wlan_zugang.h (optionale WLAN-Vorgabe für die Entwicklung)
 ├── LICENSE                    CC BY-NC-SA 4.0 (gesamtes Projekt)
 ├── src/
-│   ├── konfig.h               Pins, Referenz, Nennlast, Grenzwerte
+│   ├── config.h               Pins, Referenz, Nennlast, Grenzwerte
 │   ├── adc.*                  ADS1256-Objekt, Postfach Kern 0 → Kern 1, Init, Datenrate
-│   ├── verarbeitung.*         Messwerte abholen, Überlast-/Übersteuerungswarnung, DRDY-Timeout
+│   ├── processing.*           Messwerte abholen, Überlast-/Übersteuerungswarnung, DRDY-Timeout
 │   ├── filter.*               Glättung (gleitender Mittelwert über eine Zeit)
-│   ├── statistik.h            Welford-Statistik, Ergebnis einer Rauschmessung
-│   ├── auftraege.*            Tara, Kalibrierung, Rauschanalyse, Rauschvergleich
-│   ├── usb_ausgabe.*          Ausgabemodi lesbar/CSV/Plotter/binär, #CFG-Zeile
-│   ├── befehle.*              Befehle aus seriellem Monitor und Weboberfläche
+│   ├── statistics.h           Welford-Statistik, Ergebnis einer Rauschmessung
+│   ├── jobs.*                 Tara, Kalibrierung, Rauschanalyse, Rauschvergleich
+│   ├── usb_output.*           Ausgabemodi lesbar/CSV/Plotter/binär, #CFG-Zeile
+│   ├── commands.*             Befehle aus seriellem Monitor und Weboberfläche
 │   ├── motor.*                Antrieb auf Kern 0: Parameter, Sicherheitsprüfungen, Meldungen
-│   ├── einstellungen.*        Einstellungen im Flash (/einst.bin, Rückfall EEPROM): Tara, Faktor, Antrieb;
+│   ├── settings.*             Einstellungen im Flash (/einst.bin, Rückfall EEPROM): Tara, Faktor, Antrieb;
 │   │                          WLAN-Zugangsdaten (/wlan.bin)
-│   ├── meldung.*              Meldungen an USB und Web-Protokoll
-│   ├── archiv.h               Los-Archiv (.wza): Aufbau, stückweiser Leser (Export/Import)
-│   ├── jsonlesen.h            minimaler JSON-Leser für Anfragen (MCP)
-│   ├── nullpunkt.h            Verlauf des Nullpunkts in Ruhe (Drift, MCP-Diagnose)
-│   ├── pruefsumme.*           CRC-32 (Flash) und CRC-8 (Binärrahmen)
-│   ├── rahmen.h               USB-Binärrahmen (Modus 4)
+│   ├── message.*              Meldungen an USB und Web-Protokoll
+│   ├── archive.h              Los-Archiv (.wza): Aufbau, stückweiser Leser (Export/Import)
+│   ├── json_reader.h          minimaler JSON-Leser für Anfragen (MCP)
+│   ├── zero_point.h           Verlauf des Nullpunkts in Ruhe (Drift, MCP-Diagnose)
+│   ├── checksum.*             CRC-32 (Flash) und CRC-8 (Binärrahmen)
+│   ├── frame.h                USB-Binärrahmen (Modus 4)
 │   ├── welford.h              Welford-Statistik (Mittelwert, Streuung)
 │   ├── watchdog.*             Hardware-Watchdog für Kern 0, Herzschlag-Überwachung von Kern 1, Stapelbelegung
-│   ├── presse.*               Pressvorgang: Startprüfung, Kraft-Weg-Kurve, Kennwerte
-│   ├── sitzungen.*            Sitzungen und Pressungen im Flash (LittleFS)
-│   ├── treiber/
+│   ├── press.*                Pressvorgang: Startprüfung, Kraft-Weg-Kurve, Kennwerte
+│   ├── batches.*              Sitzungen und Pressungen im Flash (LittleFS)
+│   ├── drivers/
 │   │   ├── ADS1256.*          RDATAC-Dauerbetrieb, Interrupt (im RAM), Ringpuffer, Lückenerkennung
-│   │   ├── Antrieb.*          HB808C: PWM-Schritte, Rampen, Endpunkt-Kalibrierung, Kraftüberwachung
-│   │   ├── AnschlagWaechter.h Anschlag der Matrize beim Setzen erkennen
-│   │   ├── LastFilter.h       Lastmittel für die Kraftüberwachung
-│   │   └── SensorWaechter.h   Sensorfehler: Messwert übersteuert oder eingefroren
+│   │   ├── Drive.*            HB808C: PWM-Schritte, Rampen, Endpunkt-Kalibrierung, Kraftüberwachung
+│   │   ├── DieStopGuard.h     Anschlag der Matrize beim Setzen erkennen
+│   │   ├── LoadFilter.h       Lastmittel für die Kraftüberwachung
+│   │   └── SensorGuard.h      Sensorfehler: Messwert übersteuert oder eingefroren
 │   └── web/
-│       ├── wlan.*             WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wlan'
-│       ├── wlan_web.cpp       Routen der WLAN-Seite, Umleitung der Hotspot-Anfragen
+│       ├── wifi_manager.*     WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wlan'
+│       ├── wifi_web.cpp       Routen der WLAN-Seite, Umleitung der Hotspot-Anfragen
 │       ├── webserver.*        HTTP-Routen, JSON für /daten
-│       ├── presse_web.cpp     Routen der Hauptseite (/, /presse), Sitzungen, Export
+│       ├── press_web.cpp      Routen der Hauptseite (/, /presse), Sitzungen, Export
 │       ├── mcp_web.cpp        MCP-Schnittstelle für KI-Agenten (POST /mcp, nur lesende Werkzeuge)
-│       ├── livedaten.*        Diagrammpunkte und Live-Statistik
-│       └── seiten/            webui.h (Waage & Antrieb), presse.h (Hauptseite: Setzen, Auswertung, Einstellungen), wlan_seite.h (WLAN), webstil.h,
-│                              sprache.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
+│       ├── live_data.*        Diagrammpunkte und Live-Statistik
+│       └── pages/             device.h (Waage & Antrieb), press.h (Hauptseite: Setzen, Auswertung, Einstellungen), wifi.h (WLAN), style.h,
+│                              language.h (DE/EN); gz/ = gzip-Fassungen, die die Firmware ausliefert
 ├── tools/motortest/          eigener Sketch nur für den Antrieb (Fehlersuche, OHNE Kraftüberwachung;
 │                             Befehle über seriellen Monitor/Plotter, 'h' = Hilfe)
 ├── tools/sprache_pruefen.py   prüft, ob jeder Text der Weboberfläche eine englische Übersetzung hat
 ├── tools/ram_pruefen.py       prüft nach dem Übersetzen, dass die Interrupt-Routinen nichts im Flash aufrufen
-├── tools/seiten_packen.py     erzeugt src/web/seiten/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
+├── tools/seiten_packen.py     erzeugt src/web/pages/gz/ aus den Seiten (nach jeder Seitenänderung ausführen)
 ├── tools/mcp_pruefen.py       prüft, ob die MCP-Werkzeugliste in mcp_web.cpp gültiges JSON ist
-├── tools/begleiter_bauen.py   baut den Smartphone-Begleiter aus der Pressseite nach begleiter/dist/
+├── tools/begleiter_bauen.py   baut den Smartphone-Begleiter aus der Pressseite nach companion/dist/
 ├── tests/host/                Tests der hardwareunabhängigen Logik auf dem PC (sh tests/host/run.sh)
 ├── .github/workflows/         CI: Tests, Übersetzungen, Übersetzen ohne Warnungen, RAM-Grenze, Interrupt-Code im RAM
-├── begleiter/                 Smartphone-Begleiter für den Schießstand (Web-App, GitHub Pages; Konzept und Dateiformat)
+├── companion/                 Smartphone-Begleiter für den Schießstand (Web-App, GitHub Pages; Konzept und Dateiformat)
 ├── docs/                      Hardwaredaten (hardware.de.md / hardware.md), Bildschirmfotos
 ├── 3dprint/                   Pressenrahmen für den 3D-Druck (STL, STEP, FreeCAD), siehe 3dprint/README.de.md
 └── pcb/                       Steuerplatine (KiCad 10, v1.0): steuerplatine/ wird von werkzeug/platine_erzeugen.py erzeugt
@@ -677,9 +678,9 @@ Gramm = (Counts − tara) / faktor
 | `GET /daten?p=<punkt>&l=<log>` | JSON: Konfiguration (`cfg.einr` = Einrichtungs-Bits: 1 Antrieb geprüft, 2 abgeschlossen), Diagrammpunkte (Zeit, Mittel, Min, Max, geglättet), Statistik, Antrieb, neue Protokollzeilen |
 | `POST /cmd` mit `c=<befehl>` | führt einen Befehl aus (Kopfzeile `X-Waegezelle: 1` nötig, siehe unten) |
 | `GET /presse/status` | JSON: Firmware-Version (`fw`, Übersetzungsdatum `fwd`), Bereitschaft, Antrieb, Einrichtungs-Bits (`einr`), aktive Sitzung, Live-Kurve, Rohdatenstand, neue Protokollzeilen |
-| `GET /presse/roh?id=&ab=` | binär: jede Probe der laufenden/letzten Pressung ab Probe `ab` (Kopf 48 Byte + 8 Byte je Probe, Format in `src/web/presse_web.cpp` und `src/presse.h`) |
+| `GET /presse/roh?id=&ab=` | binär: jede Probe der laufenden/letzten Pressung ab Probe `ab` (Kopf 48 Byte + 8 Byte je Probe, Format in `src/web/press_web.cpp` und `src/press.h`) |
 | `GET /sitzungen` | JSON: alle Sitzungen (`id`, `name`, `n`, `erst` als Text, `et` Erstellzeit als Unix-Zeit, `notiz`) und Speicherbelegung |
-| `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/sitzungen.h`) |
+| `GET /sitzung/index?id=` / `GET /sitzung/presse?id=&nr=` | binär: Köpfe aller Pressungen / eine Pressung (Format in `src/batches.h`) |
 | `GET /sitzung/export?id=&f=csv\|json` | Export zum Herunterladen (JSON enthält unter `sitzung.zusatz` die Zusatzdaten) |
 | `GET /sitzung/archiv?id=` | Los-Archiv `los_NNNN.wza`: alle Dateien des Los-Ordners unverändert (Aufbau siehe unten); 409, solange der Antrieb fährt |
 | `POST /sitzung/import` | Rumpf = Los-Archiv (`application/octet-stream`), Kopfzeile `X-Waegezelle: 1` → `{"ok":1,"id":<Nr>}` bzw. 422 (Grund im Protokoll). Die alte Nummer wird übernommen, wenn sie frei ist, sonst die nächste freie; das aktive Los bleibt |
@@ -702,7 +703,7 @@ eine Fahrt auslösen. Von der Kommandozeile:
 curl -X POST -H "X-Waegezelle: 1" --data "c=i" http://opensmartpress.local/cmd
 ```
 
-**Los-Archiv (`.wza`, `src/archiv.h`):** alle Dateien von `/s/<id>/` unverändert (little-endian). Kopf 16 Byte:
+**Los-Archiv (`.wza`, `src/archive.h`):** alle Dateien von `/s/<id>/` unverändert (little-endian). Kopf 16 Byte:
 `"WZA1"` | Version u16 (1) | Anzahl Dateien u16 | Summe der Dateigrößen u32 | Nummer des Loses u16 | 0 u16. Dann je
 Datei: Name (16 Byte, mit `\0` aufgefüllt, `[a-z0-9._]`) | Größe u32 | Inhalt | CRC-32 des Inhalts. `meta.bin` steht
 zuerst. Der Import schreibt in einen neuen Ordner mit der Marke `import.lauf` und legt `meta.bin` (mit der neuen

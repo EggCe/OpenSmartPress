@@ -10,7 +10,7 @@
  *   geraet_konfiguration  technical parameters: ADC, scale, drive, stroke calibration, press process, simulation,
  *                         datasheet values of the load cell
  *   messkette_diagnose    noise (live, last noise analysis, noise comparison), zero-point history/drift at rest
- *                         (nullpunkt.h), stiffness from the stroke calibration, lost samples, sensor guard
+ *                         (zero_point.h), stiffness from the stroke calibration, lost samples, sensor guard
  *   lose_auflisten        all batches
  *   los_uebersicht        statistics per press from index.bin (paged) + zusatz.json of the press page
  *   pressung_kurve        force over path of one press, condensed to max_punkte
@@ -29,18 +29,18 @@
 #include <LittleFS.h>
 #include <math.h>
 #include "webserver.h"
-#include "livedaten.h"
-#include "wlan.h"
-#include "../konfig.h"
-#include "../einstellungen.h"
+#include "live_data.h"
+#include "wifi_manager.h"
+#include "../config.h"
+#include "../settings.h"
 #include "../adc.h"
 #include "../filter.h"
-#include "../auftraege.h"
+#include "../jobs.h"
 #include "../motor.h"
-#include "../presse.h"
-#include "../sitzungen.h"
-#include "../verarbeitung.h"
-#include "../jsonlesen.h"
+#include "../press.h"
+#include "../batches.h"
+#include "../processing.h"
+#include "../json_reader.h"
 #include "../version.h"
 
 static WebServer *srv = nullptr;
@@ -433,7 +433,7 @@ static void toolDiagnosis() {
   toolStart();
   jsonf("{\"antrieb_ruhig_jetzt\":%s,", yesNo(quiet));
 
-  // --- Live statistics (livedaten.cpp) ---
+  // --- Live statistics (live_data.cpp) ---
   if (webResultId > 0) {
     const NoiseResult &e = webResult;
     jsonf("\"rauschen_live\":{\"fenster_s\":%.2f,", (double)webStatSec);
@@ -470,7 +470,7 @@ static void toolDiagnosis() {
     jsonf("\"rauschvergleich\":null,");
   }
 
-  // --- Zero point at rest (nullpunkt.h) ---
+  // --- Zero point at rest (zero_point.h) ---
   const ZeroHistory &np = zeroHistory();
   const uint16_t n = np.count();
   double sx = 0, sy = 0, sxx = 0, sxy = 0, ymin = INFINITY, ymax = -INFINITY;

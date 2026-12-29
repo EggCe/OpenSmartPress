@@ -2,11 +2,11 @@
 """
 sprache_pruefen.py - prüft, ob jeder deutsche Text der Weboberfläche eine englische Übersetzung hat.
 
-Liest die Seiten src/web/seiten/webui.h, presse.h, wlan_seite.h und einrichtung.h sowie die Leiste
-(begleiter/leiste.html) und die Texte tx("...") in begleiter/weiche.js des Begleiters und sammelt
+Liest die Seiten src/web/pages/device.h, press.h, wifi.h und setup.h sowie die Leiste
+(companion/toolbar.html) und die Texte tx("...") in companion/router.js des Begleiters und sammelt
   - statischen Text (Textknoten außerhalb von <script>/<style>/<pre>), title- und placeholder-Attribute,
   - die Schlüssel aller Aufrufe T("...") im Skript sowie die Texte in GRUND, STATUS, FEHLER und TIPP,
-und vergleicht sie mit dem Wörterbuch WOERTER in src/web/seiten/sprache.h.
+und vergleicht sie mit dem Wörterbuch WOERTER in src/web/pages/language.h.
 Firmware-Texte (TF) stehen nur im Wörterbuch und werden nicht geprüft.
 
 Aufruf:  python tools/sprache_pruefen.py          (Rückgabe 1, wenn Übersetzungen fehlen)
@@ -19,7 +19,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
-SEITEN = WURZEL / "src" / "web" / "seiten"
+SEITEN = WURZEL / "src" / "web" / "pages"
 BUCHSTABE = re.compile(r"[A-Za-zÄÖÜäöüß]")
 
 
@@ -87,30 +87,30 @@ def schluessel_aus_skript(js):
 
 
 def woerter():
-    text = (SEITEN / "sprache.h").read_text(encoding="utf-8")
+    text = (SEITEN / "language.h").read_text(encoding="utf-8")
     m = re.search(r"/\*WOERTER\*/(.*?)/\*ENDE\*/", text, re.S)
     if not m:
-        raise SystemExit("sprache.h: Marken /*WOERTER*/ ... /*ENDE*/ fehlen")
+        raise SystemExit("language.h: Marken /*WOERTER*/ ... /*ENDE*/ fehlen")
     return json.loads(m.group(1))
 
 
 def main():
     benoetigt = {}
-    for datei in ("webui.h", "presse.h", "wlan_seite.h", "einrichtung.h"):
+    for datei in ("device.h", "press.h", "wifi.h", "setup.h"):
         s = Sammler()
         s.feed(literal(SEITEN / datei))
         for t in s.texte + schluessel_aus_skript("\n".join(s.skripte)):
             benoetigt.setdefault(t, datei)
     # Begleiter: Leiste (statisches HTML) und Texte der Weiche
     s = Sammler()
-    s.feed((WURZEL / "begleiter" / "leiste.html").read_text(encoding="utf-8"))
+    s.feed((WURZEL / "companion" / "toolbar.html").read_text(encoding="utf-8"))
     for t in s.texte:
-        benoetigt.setdefault(t, "begleiter/leiste.html")
-    weiche = (WURZEL / "begleiter" / "weiche.js").read_text(encoding="utf-8")
+        benoetigt.setdefault(t, "companion/toolbar.html")
+    weiche = (WURZEL / "companion" / "router.js").read_text(encoding="utf-8")
     for m in re.finditer(r"\btx\(\s*(?:" + STRING + r")", weiche):
         k = m.group(1) if m.group(1) is not None else m.group(2)
         if BUCHSTABE.search(k):
-            benoetigt.setdefault(k, "begleiter/weiche.js")
+            benoetigt.setdefault(k, "companion/router.js")
     if "--liste" in sys.argv:
         for k, d in benoetigt.items():
             print(f"{d}\t{k}")

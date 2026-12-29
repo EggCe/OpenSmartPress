@@ -2,8 +2,8 @@
 """
 seiten_packen.py - gzip-Fassungen der Webseiten erzeugen bzw. prüfen
 
-Die Seiten werden in src/web/seiten/*.h als C++-Rohstring gepflegt (dort ändern; tools/sprache_pruefen.py liest
-sie). Die Firmware liefert aber die gzip-Fassung aus src/web/seiten/gz/*.h aus (ca. ein Viertel der Größe, kürzere
+Die Seiten werden in src/web/pages/*.h als C++-Rohstring gepflegt (dort ändern; tools/sprache_pruefen.py liest
+sie). Die Firmware liefert aber die gzip-Fassung aus src/web/pages/gz/*.h aus (ca. ein Viertel der Größe, kürzere
 Übertragung über WLAN). Nach jeder Änderung an einer Seite:
 
     python tools/seiten_packen.py            # gz/*.h neu schreiben
@@ -19,9 +19,9 @@ import re
 import sys
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SEITEN = os.path.join(WURZEL, "src", "web", "seiten")
+SEITEN = os.path.join(WURZEL, "src", "web", "pages")
 ZIEL = os.path.join(SEITEN, "gz")
-QUELLEN = ["webui.h", "presse.h", "webstil.h", "sprache.h", "wlan_seite.h", "einrichtung.h"]
+QUELLEN = ["device.h", "press.h", "style.h", "language.h", "wifi.h", "setup.h"]
 
 ROHSTRING = re.compile(r'static const char (\w+)\[\] = R"(\w+)\((.*?)\)\2"\s*;', re.S)
 BYTES = re.compile(r"0x([0-9a-f]{2})")
@@ -44,7 +44,7 @@ def zieldatei(datei):
 def schreiben(datei, name, daten):
     gz = gzip.compress(daten, compresslevel=9, mtime=0)
     zeilen = [
-        f"// Automatisch erzeugt von tools/seiten_packen.py aus src/web/seiten/{datei} - NICHT von Hand ändern.",
+        f"// Automatisch erzeugt von tools/seiten_packen.py aus src/web/pages/{datei} - NICHT von Hand ändern.",
         f"// {len(daten)} Byte -> {len(gz)} Byte gzip",
         "#pragma once",
         "#include <stddef.h>",
@@ -73,7 +73,7 @@ def pruefen(datei, name, daten):
     except OSError as e:
         return f"{os.path.relpath(pfad, WURZEL)}: kein gültiges gzip ({e})"
     if entpackt != daten:
-        return f"{os.path.relpath(pfad, WURZEL)} passt nicht zu src/web/seiten/{datei}"
+        return f"{os.path.relpath(pfad, WURZEL)} passt nicht zu src/web/pages/{datei}"
     return None
 
 

@@ -1,15 +1,15 @@
 /*
  * webserver.h - HTTP server of the web UI (core 0 only)
  *
- *   GET  /geraet    scale & drive, diagnosis and log (seiten/webui.h; in the browser only in developer mode)
- *   GET  /einrichtung  setup assistant: safety, WLAN, scale, drive, stroke (seiten/einrichtung.h)
- *   GET  /stil.css  shared stylesheet (seiten/webstil.h)
+ *   GET  /geraet    scale & drive, diagnosis and log (pages/device.h; in the browser only in developer mode)
+ *   GET  /einrichtung  setup assistant: safety, WLAN, scale, drive, stroke (pages/setup.h)
+ *   GET  /stil.css  shared stylesheet (pages/style.h)
  *   GET  /daten     JSON: configuration, graph points, statistics, drive, new log lines
  *                   parameters p/l = from point/log position
  *   POST /cmd       parameter c = command (as in the serial monitor)
- *   Main page / (seating, evaluation, settings) and batches: see presse_web.cpp
+ *   Main page / (seating, evaluation, settings) and batches: see press_web.cpp
  *   POST /mcp       MCP interface (JSON-RPC) for AI agents, read-only: see mcp_web.cpp
- *   WLAN setup (/wlan ...): see wlan_web.cpp
+ *   WLAN setup (/wlan ...): see wifi_web.cpp
  *
  * Writing requests (POST /cmd, /sitzung, /zeit, /wlan) need the header "X-Waegezelle: 1"
  * (webWriteAllowed). A foreign website cannot set it in the browser without a CORS
@@ -35,8 +35,8 @@ void jsonText(const char *s, size_t n);                  // text of any length, 
 void jsonEscaping(bool an);
 void jsonFlush();
 void jsonEnd();
-void pressWebRoutes();                                  // presse_web.cpp
-void wifiWebRoutes();                                    // wlan_web.cpp
+void pressWebRoutes();                                  // press_web.cpp
+void wifiWebRoutes();                                    // wifi_web.cpp
 void mcpWebRoutes();                                     // mcp_web.cpp
 bool webWriteAllowed();                              // false: 403 already sent
 // Send a page as gzip in pieces (even during a press); cache = Cache-Control or nullptr

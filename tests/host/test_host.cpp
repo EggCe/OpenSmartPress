@@ -4,7 +4,7 @@
  * Usage: sh tests/host/run.sh   (also runs in .github/workflows/firmware.yml)
  *
  * Covered: CRC-8/CRC-32, USB binary frame, Welford statistics, SensorGuard, batch archive (.wza),
- * die stop detection (also on the recorded presses from begleiter/beispiel.wza), load filter,
+ * die stop detection (also on the recorded presses from companion/example.wza), load filter,
  * JSON reader of the MCP interface, zero-point history.
  * The folder tests/ is not compiled by the Arduino IDE (only the sketch folder and src/).
  */
@@ -15,15 +15,15 @@
 #include <string>
 #include <vector>
 
-#include "archiv.h"
-#include "jsonlesen.h"
-#include "nullpunkt.h"
-#include "pruefsumme.h"
-#include "rahmen.h"
+#include "archive.h"
+#include "json_reader.h"
+#include "zero_point.h"
+#include "checksum.h"
+#include "frame.h"
 #include "welford.h"
-#include "treiber/AnschlagWaechter.h"
-#include "treiber/LastFilter.h"
-#include "treiber/SensorWaechter.h"
+#include "drivers/DieStopGuard.h"
+#include "drivers/LoadFilter.h"
+#include "drivers/SensorGuard.h"
 
 static int error = 0, checks = 0;
 
@@ -322,7 +322,7 @@ static void testLoadFilter() {
   CHECK(f.mean() == 42 && f.slow() == 42);
 }
 
-// Press like checkCompensation() in Antrieb.cpp: ends at the target, the die stop or the end of the curve
+// Press like checkCompensation() in Drive.cpp: ends at the target, the die stop or the end of the curve
 enum class EndKind { CURVE, TARGET, DIE_STOP };
 struct PressRun { EndKind end; int32_t pos; double forceN; };
 // force[i] = N at position start + i; umN = compliance, refN = force at the calibrated endpoint
@@ -380,7 +380,7 @@ class CollectSink : public ArchiveSink {
 };
 
 static void testDieStopRecorded() {
-  FILE *fp = fopen("begleiter/beispiel.wza", "rb");
+  FILE *fp = fopen("companion/example.wza", "rb");
   CHECK(fp != nullptr);
   if (!fp) return;
   CollectSink z;

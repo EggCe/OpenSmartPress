@@ -6,7 +6,7 @@
  * Environment: Arduino IDE, core "Raspberry Pi Pico/RP2040/RP2350" (Earle Philhower),
  *              board "Raspberry Pi Pico 2W", CPU Architecture "ARM",
  *              Flash Size "4MB (Sketch: 2MB, FS: 2MB)".
- *              Pins and limits: src/konfig.h
+ *              Pins and limits: src/config.h
  *
  * Split between the two cores:
  *   Core 1: everything on the ADS1256 (DRDY interrupt, SPI, init, data rate, calibration) and
@@ -17,21 +17,21 @@
  *   Samples travel from core 1 to core 0 through the driver's ring buffer.
  *
  * Modules (src/):
- *   konfig.h          pins, reference, rated load, limits
+ *   config.h          pins, reference, rated load, limits
  *   adc               ADS1256 object, mailbox core 0 -> core 1, init, data rate
- *   verarbeitung      fetch samples, monitoring, DRDY timeout
+ *   processing        fetch samples, monitoring, DRDY timeout
  *   filter            smoothing (moving average over a time span)
- *   auftraege         tare, calibration, noise analysis, noise comparison
- *   usb_ausgabe       output modes (readable, CSV, plotter, binary), #CFG line
- *   befehle           commands from the serial monitor and the web UI
+ *   jobs              tare, calibration, noise analysis, noise comparison
+ *   usb_output        output modes (readable, CSV, plotter, binary), #CFG line
+ *   commands          commands from the serial monitor and the web UI
  *   motor             drive on core 0: parameters, checks, messages
- *   einstellungen     flash storage (tare, factor, drive)
- *   meldung           messages to USB and the web log
+ *   settings          flash storage (tare, factor, drive)
+ *   message           messages to USB and the web log
  *   watchdog          hardware watchdog for core 0, heartbeat of core 1
- *   presse            press process: start, force-path curve, statistics
- *   sitzungen         batches and presses in flash (LittleFS)
+ *   press             press process: start, force-path curve, statistics
+ *   batches           batches and presses in flash (LittleFS)
  *   web/              WLAN, web server, live data, pages (HTML/CSS)
- *   treiber/          ADS1256 and drive (HB808C)
+ *   drivers/          ADS1256 and drive (HB808C)
  *
  * Operation:
  *   - Serial monitor, line ending "Newline". Command "h" shows the help.
@@ -42,23 +42,23 @@
  *   Data formats (USB and HTTP): see README.md.
  */
 #include <Arduino.h>
-#include "src/konfig.h"
-#include "src/meldung.h"
-#include "src/pruefsumme.h"
-#include "src/einstellungen.h"
+#include "src/config.h"
+#include "src/message.h"
+#include "src/checksum.h"
+#include "src/settings.h"
 #include "src/adc.h"
-#include "src/verarbeitung.h"
-#include "src/auftraege.h"
-#include "src/usb_ausgabe.h"
-#include "src/befehle.h"
+#include "src/processing.h"
+#include "src/jobs.h"
+#include "src/usb_output.h"
+#include "src/commands.h"
 #include "src/motor.h"
-#include "src/web/wlan.h"
+#include "src/web/wifi_manager.h"
 #include "src/web/webserver.h"
 #include "src/watchdog.h"
-#include "src/presse.h"
-#include "src/sitzungen.h"
-#include "src/treiber/Antrieb.h"
-#include "src/geber.h"
+#include "src/press.h"
+#include "src/batches.h"
+#include "src/drivers/Drive.h"
+#include "src/encoder.h"
 #include "src/version.h"
 
 // Core 1 gets its own 8 KB stack (instead of 4 KB shared with core 0)

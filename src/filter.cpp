@@ -2,7 +2,7 @@
 
 #include <math.h>
 #include "adc.h"
-#include "einstellungen.h"
+#include "settings.h"
 
 static constexpr uint16_t FILTER_BLOCKS = 256;   // max. number of blocks in the smoothing filter
 

@@ -1,8 +1,8 @@
 #include "watchdog.h"
 
 #include <hardware/watchdog.h>
-#include "meldung.h"
-#include "treiber/Antrieb.h"
+#include "message.h"
+#include "drivers/Drive.h"
 
 // Mark in scratch register 0 (survives the watchdog restart, not switching off).
 // The boot ROM uses registers 4..7, hence register 0.

@@ -4,15 +4,15 @@
 #include <math.h>
 #include <hardware/gpio.h>
 #include <hardware/sync.h>
-#include "konfig.h"
-#include "meldung.h"
-#include "einstellungen.h"
+#include "config.h"
+#include "message.h"
+#include "settings.h"
 #include "filter.h"
-#include "usb_ausgabe.h"
-#include "verarbeitung.h"
+#include "usb_output.h"
+#include "processing.h"
 #include "watchdog.h"
-#include "web/livedaten.h"
-#include "treiber/SensorWaechter.h"
+#include "web/live_data.h"
+#include "drivers/SensorGuard.h"
 
 static_assert(SensorGuard::CLIP_LIMIT == ADS1256::CLIP_LIMIT,
               "clipping limit must be the same in SensorGuard and the ADS1256 driver");

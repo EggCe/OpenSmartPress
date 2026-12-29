@@ -1,13 +1,13 @@
 #include "motor.h"
 
 #include <math.h>
-#include "konfig.h"
-#include "meldung.h"
-#include "einstellungen.h"
+#include "config.h"
+#include "message.h"
+#include "settings.h"
 #include "adc.h"
-#include "auftraege.h"
-#include "presse.h"
-#include "treiber/SensorWaechter.h"
+#include "jobs.h"
+#include "press.h"
+#include "drivers/SensorGuard.h"
 
 // Endpoint calibrated in this power cycle? (the position is unknown after a restart)
 static bool endpointCurrent = false;
@@ -96,7 +96,7 @@ float motorCompliance() {
 // Compliance compensation when seating: the frame (spindle, load cell, die) springs back under the seating
 // force, by 0.65 mm at 2.6 µm/N and 250 N. During calibration calForceG acted at the endpoint, so the target
 // is lowered by (force - calForceG) x compliance; core 1 recalculates this for every sample. In addition the
-// die stop detection (treiber/AnschlagWaechter.h): if the force before the target rises about as steeply as
+// die stop detection (drivers/DieStopGuard.h): if the force before the target rises about as steeply as
 // on the frame, the press head sits on the die.
 static void setCompensation(drive::Param &p) {
   p.compQ20 = 0;

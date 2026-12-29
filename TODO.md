@@ -69,7 +69,7 @@ HB808C laufen nicht über die Platine. Details in `pcb/README.md` („Nächste V
 - [ ] `jlcpcb_export.py v1.1`, JLCPCB-Vorschau prüfen (Drehwinkel KF301/LEDs), bestellen, Tag `steuerplatine-v1.1`.
   Die Fertigungsdaten von v1.0 (`pcb/steuerplatine/fertigung/v1.0/`) nicht überschreiben.
 - [ ] Wenn die Platinen da sind: Firmware für die Status-LEDs (aktiv low; PRESSE GP14, SENSOR GP13, ALARM GP12,
-  MOTOR GP9, WLAN GP8): Pins in `src/konfig.h`, Ansteuerung auf Kern 0 (WLAN verbunden/Hotspot blinkt, Antrieb
+  MOTOR GP9, WLAN GP8): Pins in `src/config.h`, Ansteuerung auf Kern 0 (WLAN verbunden/Hotspot blinkt, Antrieb
   beschäftigt, ALM/Stoppfehler, Sensorfehler, Pressung läuft), Befehl `led test` (+ `zeigeHilfe()`, help.md/help.de.md).
 
 ## Firmware-Update über GitHub und die Weboberfläche (geplant, noch nicht begonnen)

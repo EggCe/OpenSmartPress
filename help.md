@@ -247,8 +247,8 @@ The data rates are named after their value with the 7.68 MHz crystal of the ADS1
 board has an 8 MHz crystal, so every rate is higher by the factor 8 / 7.68 = 1.0417: step 2000 measures at
 2083 SPS, 30000 at 31250 SPS. `r` takes the step or the actual rate (`r 2000` = `r 2083`); the display, `i` and
 `#CFG` show the actual rate (`#CFG` also `stufe=` and `takt_hz=`). The mains-hum rejection of the slow steps moves
-along: step 50 measures at 52.1 SPS and rejects 50 Hz much less. The crystal is set as `ADS_TAKT_HZ` in
-`src/konfig.h` (module: 7680000).
+along: step 50 measures at 52.1 SPS and rejects 50 Hz much less. The crystal is set as `ADS_CLOCK_HZ` in
+`src/config.h` (module: 7680000).
 
 ---
 
@@ -608,7 +608,7 @@ the last saved state wins; another browser sees changes after reloading the page
 ### Settings
 
 Pressing and recording start at "Seat from" above the calibrated tool end point, at most **45 mm** (largest
-stroke, `PRESSWEG_MAX_MM` in `src/konfig.h`); above that the drive moves at approach speed.
+stroke, `PRESS_PATH_MAX_MM` in `src/config.h`); above that the drive moves at approach speed.
 
 `mp anfahrt <mm>` (0–45, default 5): from this many mm above the tool end point, pressing happens at press speed;
 choose slightly higher than the top edge of the workpiece. The 1984 points of the Pico curve are spread over this
@@ -700,7 +700,7 @@ velocity per class (does sorting pay off?), range data (date, place, rifle, dist
 wind) and groups (cartridges e.g. `1-5`, group size in mm → MOA, MV spread and classes of the group). The chronograph
 import works there too; curves, sorting and statistics work as on the Pico. Back home: **Export additional data** (share menu or download), then on the press page
 **Import additional data …**. Opening the same batch again later (e.g. with more cartridges) keeps the entries
-made in the companion. Details: `begleiter/README.md`.
+made in the companion. Details: `companion/README.md`.
 
 **Delete a single press:** select the press, click "Delete press" under "Management" in the details and
 confirm (or `sit pl <no> ja` for the active session). The press then no longer appears in the chart, table,

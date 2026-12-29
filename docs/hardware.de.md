@@ -5,7 +5,7 @@
 Inhalt: Mikrocontroller (Pico 2 W), Wägezelle, Antrieb (Treiber HB808C), Linearmodul mit Kugelumlaufspindel.
 
 Technische Daten der verbauten Teile als Referenz (auch als Kontext für KI-Assistenten). Verdrahtung, Pins und
-Bedienung stehen in `README.de.md`, die Grenzwerte im Code in `src/konfig.h`.
+Bedienung stehen in `README.de.md`, die Grenzwerte im Code in `src/config.h`.
 
 ## Mikrocontroller: Raspberry Pi Pico 2 W (RP2350)
 
@@ -37,7 +37,7 @@ Folgen für die Firmware:
 ## Wägezelle
 
 Vollbrücke 350 Ω, legierter Stahl. Angaben laut Datenblatt des Händlers (Baureihe, „Messbereich 0–2 T“ steht dort für
-die ganze Baureihe; verbaut ist die **50-kg-Variante**, `NENNLAST_G = 50000` in `src/konfig.h`).
+die ganze Baureihe; verbaut ist die **50-kg-Variante**, `RATED_LOAD_G = 50000` in `src/config.h`).
 
 | Parameter | Wert |
 |---|---|
@@ -67,7 +67,7 @@ Adernfarben: Rot = +Speisung, Schwarz = GND, Grün = Signal + (AIN0), Weiß = Si
 
 | Größe | Wert bei 50 kg F.S. |
 |---|---|
-| Signal bei Nennlast | 5–10 mV (1,0–2,0 mV/V × 5 V), typisch ~7,5 mV → Startfaktor `STANDARD_FAKTOR` ≈ 16,1 Counts/g |
+| Signal bei Nennlast | 5–10 mV (1,0–2,0 mV/V × 5 V), typisch ~7,5 mV → Startfaktor `DEFAULT_FACTOR` ≈ 16,1 Counts/g |
 | Nullpunkt ohne Last | bis ± 500 g bzw. ± 50–100 µV → wird per Tara entfernt, weit innerhalb ± 78 mV (PGA 64) |
 | Nichtlinearität | ± 250 g – mit einem Faktor (Einpunkt-Kalibrierung) nicht korrigierbar; Kalibriergewicht nahe am Arbeitsbereich wählen |
 | Hysterese / Wiederholbarkeit | je ± 150 g – Untergrenze für die Aussagekraft einzelner Pressungen, unabhängig vom ADC-Rauschen |
@@ -173,7 +173,7 @@ Angaben laut Händlerbeschreibung (Modell GGP5080, Baureihe mit Nema-17/23-Halte
 Folgen für diesen Aufbau:
 
 - **Kraftbegrenzung:** Das Modul ist vertikal nur für 20 kg Nutzlast angegeben, die Wägezelle und die Firmware
-  erlauben bis 50 kg (`NENNLAST_G`, `maxKraftG`). Die Angabe bezieht sich auf die bewegte Last (Führung/Lager); die
+  erlauben bis 50 kg (`RATED_LOAD_G`, `maxKraftG`). Die Angabe bezieht sich auf die bewegte Last (Führung/Lager); die
   Spindel selbst (SFU1605, dyn. Tragzahl im kN-Bereich) hält deutlich mehr, aber Führung, Halterung und
   Motorkupplung sind die Schwachstellen. Bei Pressungen über ~20 kg Verformung und Spiel beobachten; `mp fmax`
   nicht unnötig hoch setzen.

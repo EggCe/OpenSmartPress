@@ -9,7 +9,7 @@
 #pragma once
 
 #include <Arduino.h>
-#include "treiber/ADS1256.h"
+#include "drivers/ADS1256.h"
 
 extern ADS1256 ads;
 extern bool    adsOk;          // ADS1256 initialised and in continuous mode

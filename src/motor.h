@@ -1,14 +1,14 @@
 /*
  * motor.h - Drive on core 0: parameters, safety checks, messages, commands
  *
- * The movement itself and the force monitoring run on core 1 (treiber/Antrieb.cpp).
+ * The movement itself and the force monitoring run on core 1 (drivers/Drive.cpp).
  * Force limits are converted here to counts with the current tare and factor and
  * sent to core 1 with every command.
  */
 #pragma once
 
 #include <Arduino.h>
-#include "treiber/Antrieb.h"
+#include "drivers/Drive.h"
 
 bool driveSend(drive::CommandType t, int32_t steps);   // with the current parameters
 void driveEvents();                                     // from loop(): messages from core 1

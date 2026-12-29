@@ -10,12 +10,12 @@
  * Zeilenende "Neue Zeile". Der Plotter zeigt Soll (Schritte), Enc (Encoder-Zählschritte),
  * Fehler (Encoder) und ALM (Pegel GP5).
  *
- * Pins wie src/konfig.h (hier kopiert, weil ein eigener Sketch nicht aus src/ einbinden kann).
+ * Pins wie src/config.h (hier kopiert, weil ein eigener Sketch nicht aus src/ einbinden kann).
  */
 #include <Arduino.h>
 #include <hardware/gpio.h>
 
-// ----- Pins (wie src/konfig.h) -----
+// ----- Pins (wie src/config.h) -----
 static const uint8_t PIN_PUL   = 2;
 static const uint8_t PIN_DIR   = 3;
 static const uint8_t PIN_ENA   = 4;

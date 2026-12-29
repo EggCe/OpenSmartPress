@@ -242,7 +242,7 @@ einen 8-MHz-Quarz, damit sind alle Raten um den Faktor 8 / 7,68 = 1,0417 höher:
 30000 mit 31250 SPS. `r` nimmt die Stufe oder die tatsächliche Rate (`r 2000` = `r 2083`), Anzeige, `i` und `#CFG`
 zeigen die tatsächliche Rate (`#CFG` zusätzlich `stufe=` und `takt_hz=`). Die Netzbrumm-Unterdrückung der
 langsamen Stufen verschiebt sich mit: Stufe 50 misst mit 52,1 SPS und unterdrückt 50 Hz deutlich schlechter.
-Der Quarz steht als `ADS_TAKT_HZ` in `src/konfig.h` (Modul: 7680000).
+Der Quarz steht als `ADS_CLOCK_HZ` in `src/config.h` (Modul: 7680000).
 
 ---
 
@@ -605,7 +605,7 @@ gilt der zuletzt gespeicherte Stand; ein anderer Browser sieht Änderungen nach 
 ### Einstellungen
 
 Gepresst und aufgezeichnet wird ab „Setzen ab“ über dem kalibrierten Werkzeug-Endpunkt, höchstens **45 mm**
-(größter Hub, `PRESSWEG_MAX_MM` in `src/konfig.h`); darüber fährt der Antrieb mit der Anfahrgeschwindigkeit.
+(größter Hub, `PRESS_PATH_MAX_MM` in `src/config.h`); darüber fährt der Antrieb mit der Anfahrgeschwindigkeit.
 
 `mp anfahrt <mm>` (0–45, Standard 5): ab so vielen mm über dem Werkzeug-Endpunkt wird mit Pressgeschwindigkeit
 gepresst; etwas höher als die Oberkante des Werkstücks wählen. Die 1984 Punkte der Pico-Kurve verteilen sich auf
@@ -701,7 +701,7 @@ Klassen der Gruppe). Der Chronograph-Import geht dort ebenfalls; Kurven, Sortier
 auf dem Pico. Wieder zu Hause: **Zusatzdaten exportieren**
 (Teilen-Menü oder Download), dann auf der Pressseite **Zusatzdaten importieren …**. Wird dasselbe Los später erneut
 geöffnet (z. B. mit weiteren Patronen), bleiben die Eingaben aus dem Begleiter erhalten. Einzelheiten:
-`begleiter/README.de.md`.
+`companion/README.de.md`.
 
 **Einzelne Pressung löschen:** Pressung auswählen, in den Details unter „Verwaltung“ auf
 „Pressung löschen“ klicken und bestätigen (oder `sit pl <Nr> ja` für die aktive Sitzung). Die Pressung fehlt danach
