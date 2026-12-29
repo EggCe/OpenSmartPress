@@ -1,155 +1,154 @@
 /*
- * wifi.h - Seite /wlan: WLAN einrichten (Netz suchen, Zugangsdaten, Hotspot)
+ * wifi.h - page /wifi: set up the WLAN (find a network, credentials, hotspot)
  *
- * Erreichbar im eingestellten Netz (Einstellungen › WLAN bzw. Waage & Antrieb) und als einzige Seite über den
- * offenen Einrichtungs-Hotspot (erster Schritt der Inbetriebnahme; danach geht es auf /einrichtung weiter,
- * ?von=einrichtung führt dorthin zurück). Fragt /wlan/status ab, sucht über POST /wlan a=suchen und
- * /wlan/netze, speichert über POST /wlan a=speichern (siehe wifi_web.cpp).
- * Sprache: deutsche Texte hier, /sprache.js übersetzt (T(), TF() für Firmware-Fehlertexte).
+ * Reachable in the configured network (Settings > WLAN or Scale & drive) and as the only page via the open setup
+ * hotspot (first step of the first start-up; then it continues on /setup, ?from=setup leads back there).
+ * Polls /wifi/status, scans via POST /wifi a=scan and /wifi/networks, saves via POST /wifi a=save (see wifi_web.cpp).
+ * Language: English texts here, /language.js translates (T(), TF() for error texts of the firmware).
  */
 #pragma once
 
-static const char WLAN_HTML[] = R"WLANSEITE(<!doctype html>
-<html lang="de"><head><meta charset="utf-8">
+static const char WIFI_HTML[] = R"WIFI(<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WLAN-Einrichtung</title>
-<link rel="stylesheet" href="/stil.css">
-<script>try{const t=localStorage.getItem("wz_thema");if(t==="hell"||t==="dunkel")document.documentElement.dataset.thema=t;}catch(e){}</script>
-<script src="/sprache.js"></script>
+<title>WLAN setup</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/language.js"></script>
+<script>try{const t=localStorage.getItem("osp_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
-.netze{display:flex;flex-direction:column;gap:6px;margin:10px 0}
-.netze button{display:flex;justify-content:space-between;gap:12px;text-align:left}
-.netze button span:last-child{opacity:.7;white-space:nowrap}
+.networks{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.networks button{display:flex;justify-content:space-between;gap:12px;text-align:left}
+.networks button span:last-child{opacity:.7;white-space:nowrap}
 .wlform{display:grid;gap:10px;max-width:420px}
 .wlform label{display:flex;flex-direction:column;align-items:stretch;gap:4px}
 .wlform input[type=text],.wlform input[type=password]{width:100%;box-sizing:border-box}
 .wlstat{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0}
 .wlstat b{font-weight:600}
-.seitenkopf h1{font-size:28px;font-weight:700}
-.wlform label.zeile{flex-direction:row}
+.pagehead h1{font-size:28px;font-weight:700}
+.wlform label.row{flex-direction:row}
 </style></head><body>
-<header class="kopf"><div class="innen">
-  <a class="marke" href="/"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><path d="M7.6 2.5H20.8L26 7.75V25.5H2V8.07zM8.9 6.85L6.55 9.28V21.7H21.5V9.28L19.1 6.85z" fill="currentColor" fill-rule="evenodd"/><path d="M11.9 6.85h4.3v8.45h-4.3zM8.15 18.7h11.8v3h-11.8z" class="rot"/></svg>
-    <span>OpenSmart<em>Press</em><small>WLAN-Einrichtung</small></span></a>
-  <div class="rechts">
-    <div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div>
-    <a class="knopf" id="zurueck" href="/#einstellungen" hidden>Zurück zur Waage</a>
+<header class="topbar"><div class="inner">
+  <a class="brand" href="/"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><path d="M7.6 2.5H20.8L26 7.75V25.5H2V8.07zM8.9 6.85L6.55 9.28V21.7H21.5V9.28L19.1 6.85z" fill="currentColor" fill-rule="evenodd"/><path d="M11.9 6.85h4.3v8.45h-4.3zM8.15 18.7h11.8v3h-11.8z" class="red"/></svg>
+    <span>OpenSmart<em>Press</em><small>WLAN setup</small></span></a>
+  <div class="right">
+    <div class="langpick" title="Language / Sprache"><button data-l="de">DE</button><button data-l="en">EN</button></div>
+    <a class="button" id="back" href="/#settings" hidden>Back to the scale</a>
   </div>
 </div></header>
 <main>
-<div class="seitenkopf"><h1>WLAN</h1></div>
+<div class="pagehead"><h1>WLAN</h1></div>
 
-<div class="karte">
-  <div class="titel">Verbindung</div>
+<div class="card">
+  <div class="title">Connection</div>
   <div class="wlstat">
-    <span>Netz</span><b id="sNetz">–</b>
-    <span>Zustand</span><b id="sZustand">–</b>
-    <span>Adresse</span><b id="sAdresse">–</b>
+    <span>Network</span><b id="sNetwork">–</b>
+    <span>State</span><b id="sState">–</b>
+    <span>Address</span><b id="sAddress">–</b>
     <span>Hotspot</span><b id="sHotspot">–</b>
   </div>
-  <div class="knoepfe">
-    <button id="hsAn" hidden>Hotspot öffnen</button>
-    <button id="hsAus" hidden>Hotspot jetzt schließen</button>
+  <div class="buttons">
+    <button id="hsOpen" hidden>Open hotspot</button>
+    <button id="hsClose" hidden>Close hotspot now</button>
   </div>
 </div>
 
-<div class="karte" id="weiter" hidden>
-  <div class="titel">Nächster Schritt</div>
-  <div id="weiterText"></div>
-  <div class="knoepfe" id="weiterKnopf" hidden><a class="knopf primaer" href="/einrichtung">Weiter zur Einrichtung</a></div>
+<div class="card" id="nextStep" hidden>
+  <div class="title">Next step</div>
+  <div id="nextText"></div>
+  <div class="buttons" id="nextButton" hidden><a class="button primary" href="/setup">Continue to setup</a></div>
 </div>
 
-<div class="karte">
-  <div class="titel">Netz wählen</div>
-  <div class="sub">Nur 2,4-GHz-Netze. Nach dem Speichern verbindet sich die Waage mit dem Netz. Klappt das, schließt der Hotspot nach 60 s – danach das Handy wieder mit dem eigenen WLAN verbinden und die Adresse unten aufrufen.</div>
-  <div class="knoepfe"><button id="suchen">Netze suchen</button></div>
-  <div class="netze" id="netze"></div>
+<div class="card">
+  <div class="title">Choose network</div>
+  <div class="sub">2.4 GHz networks only. After saving, the scale connects to the network. If that works, the hotspot closes after 60 s – then reconnect your phone to your own WLAN and open the address below.</div>
+  <div class="buttons"><button id="scan">Search networks</button></div>
+  <div class="networks" id="networks"></div>
   <form class="wlform" id="form" autocomplete="off">
-    <label>Netzname (SSID) <input type="text" id="ssid" maxlength="32" required></label>
-    <label>Passwort <input type="password" id="pw" maxlength="63" placeholder="leer lassen = bisheriges behalten"></label>
-    <label class="zeile"><span><input type="checkbox" id="pwZeigen"> Passwort anzeigen</span></label>
-    <label>Gerätename <input type="text" id="name" maxlength="22" pattern="[a-zA-Z0-9\-]*" title="a–z, 0–9 und -; die Waage ist dann unter http://name.local erreichbar"></label>
-    <div class="knoepfe"><button class="primaer" type="submit" id="speichern">Speichern und verbinden</button></div>
+    <label>Network name (SSID) <input type="text" id="ssid" maxlength="32" required></label>
+    <label>Password <input type="password" id="pw" maxlength="63" placeholder="leave empty = keep current one"></label>
+    <label class="row"><span><input type="checkbox" id="pwShow"> Show password</span></label>
+    <label>Device name <input type="text" id="name" maxlength="22" pattern="[a-zA-Z0-9\-]*" title="a–z, 0–9 and -; the scale is then reachable at http://name.local"></label>
+    <div class="buttons"><button class="primary" type="submit" id="save">Save and connect</button></div>
   </form>
 </div>
 
-<div class="karte">
-  <div class="titel">Zugangsdaten löschen</div>
-  <div class="sub">Löscht Netz und Passwort und öffnet den Einrichtungs-Hotspot.</div>
-  <div class="knoepfe"><button class="stopp" id="vergessen">Zugangsdaten löschen</button></div>
+<div class="card">
+  <div class="title">Delete credentials</div>
+  <div class="sub">Deletes network and password and opens the setup hotspot.</div>
+  <div class="buttons"><button class="stop" id="forget">Delete credentials</button></div>
 </div>
 </main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-let st=null,gespeichertUm=0,ausfall=0;
-const FEHLER=["","Netz nicht gefunden","Passwort falsch","Verbindung fehlgeschlagen"];
+let st=null,savedAt=0,failures=0;
+const ERRORS=["","Network not found","Wrong password","Connection failed"];
 
-async function senden(daten){
+async function post(data){
   try{
-    const r=await fetch("/wlan",{method:"POST",headers:{"X-Waegezelle":"1"},body:new URLSearchParams(daten)});
+    const r=await fetch("/wifi",{method:"POST",headers:{"X-OpenSmartPress":"1"},body:new URLSearchParams(data)});
     const t=await r.text();
     if(!r.ok){alert(TF(t));return false;}
     return true;
-  }catch(e){alert(T("Keine Verbindung zum Pico"));return false;}
+  }catch(e){alert(T("No connection to the Pico"));return false;}
 }
 
-function zeigen(){
+function render(){
   if(!st)return;
-  $("sNetz").textContent=st.zug?st.ssid:T("keins eingestellt");
+  $("sNetwork").textContent=st.has_credentials?st.ssid:T("none set");
   let z;
-  if(st.verb)z=T("verbunden ({0} dBm)",st.rssi);
-  else if(!st.zug)z=T("keine Zugangsdaten");
-  else if(st.fehler)z=T(FEHLER[st.fehler]||FEHLER[3]);
-  else z=T("verbinde …");
-  $("sZustand").textContent=z;
-  $("sZustand").className=st.verb?"ok":(st.fehler?"warn":"");
-  const a=$("sAdresse");a.textContent="";
-  if(st.verb){
+  if(st.connected)z=T("connected ({0} dBm)",st.rssi);
+  else if(!st.has_credentials)z=T("no credentials");
+  else if(st.error)z=T(ERRORS[st.error]||ERRORS[3]);
+  else z=T("connecting …");
+  $("sState").textContent=z;
+  $("sState").className=st.connected?"ok":(st.error?"warn":"");
+  const a=$("sAddress");a.textContent="";
+  if(st.connected){
     for(const u of ["http://"+st.name+".local","http://"+st.ip]){
       const l=document.createElement("a");l.href=u;l.textContent=u;a.append(l," ");
     }
   }else a.textContent="http://"+st.name+".local";
-  $("sHotspot").textContent=st.hs?(st.aus?T("offen ({0}), schließt in {1} s",st.hsssid,st.aus):T("offen ({0})",st.hsssid)):T("geschlossen");
-  $("hsAn").hidden=st.hs;$("hsAus").hidden=!st.hs;
-  $("zurueck").hidden=!!st.hier;
-  // Nach dem Verbinden: über den Hotspot zurück ins eigene Netz, sonst direkt weiter zur Einrichtung
-  $("weiter").hidden=!st.verb;
-  $("weiterKnopf").hidden=!!st.hier;
-  $("weiterText").textContent=st.hier?T("Verbunden mit {0}. Handy bzw. PC jetzt wieder mit diesem Netz verbinden und http://{1}.local/einrichtung öffnen – dort geht die Einrichtung weiter (Waage, Antrieb).",st.ssid,st.name):
-    T("Verbunden. Weiter mit Waage und Antrieb.");
-  if(!$("ssid").value&&st.zug&&document.activeElement!==$("ssid"))$("ssid").value=st.ssid;
+  $("sHotspot").textContent=st.hotspot?(st.closes_in?T("open ({0}), closes in {1} s",st.hs_ssid,st.closes_in):T("open ({0})",st.hs_ssid)):T("closed");
+  $("hsOpen").hidden=st.hotspot;$("hsClose").hidden=!st.hotspot;
+  $("back").hidden=!!st.via_hotspot;
+  // After connecting: from the hotspot back to the own network, otherwise straight on to the setup
+  $("nextStep").hidden=!st.connected;
+  $("nextButton").hidden=!!st.via_hotspot;
+  $("nextText").textContent=st.via_hotspot?T("Connected to {0}. Now connect your phone or PC to this network again and open http://{1}.local/einrichtung – setup continues there (scale, drive).",st.ssid,st.name):
+    T("Connected. Continue with scale and drive.");
+  if(!$("ssid").value&&st.has_credentials&&document.activeElement!==$("ssid"))$("ssid").value=st.ssid;
   if(!$("name").value&&document.activeElement!==$("name"))$("name").value=st.name;
 }
 
-async function abfragen(){
+async function poll(){
   try{
-    const r=await fetch("/wlan/status",{cache:"no-store"});
-    st=await r.json();ausfall=0;zeigen();
+    const r=await fetch("/wifi/status",{cache:"no-store"});
+    st=await r.json();failures=0;render();
   }catch(e){
-    ausfall++;
-    if(gespeichertUm&&ausfall>2){
-      $("sZustand").textContent=T("Hotspot-Verbindung unterbrochen. Hat die Verbindung geklappt, ist die Waage im gewählten Netz unter http://{0}.local erreichbar.",st?st.name:"opensmartpress");
+    failures++;
+    if(savedAt&&failures>2){
+      $("sState").textContent=T("Hotspot connection lost. If the connection worked, the scale is reachable in the chosen network at http://{0}.local.",st?st.name:"opensmartpress");
     }
   }
-  setTimeout(abfragen,1500);
+  setTimeout(poll,1500);
 }
 
-async function suchen(){
-  const b=$("suchen");b.disabled=true;b.textContent=T("suche …");
-  if(await senden({a:"suchen"})){
+async function scan(){
+  const b=$("scan");b.disabled=true;b.textContent=T("searching …");
+  if(await post({a:"scan"})){
     for(let i=0;i<40;i++){
       await new Promise(res=>setTimeout(res,500));
       try{
-        const j=await (await fetch("/wlan/netze",{cache:"no-store"})).json();
-        if(j.such)continue;
-        const box=$("netze");box.textContent="";
+        const j=await (await fetch("/wifi/networks",{cache:"no-store"})).json();
+        if(j.scanning)continue;
+        const box=$("networks");box.textContent="";
         j.n.sort((x,y)=>y[1]-x[1]);
-        if(!j.n.length)box.textContent=T("Keine Netze gefunden.");
-        for(const [ssid,rssi,offen] of j.n){
+        if(!j.n.length)box.textContent=T("No networks found.");
+        for(const [ssid,rssi,isOpen] of j.n){
           const k=document.createElement("button");k.type="button";
           const s1=document.createElement("span");s1.textContent=ssid;
-          const s2=document.createElement("span");s2.textContent=(offen?T("offen"):"🔒")+" "+rssi+" dBm";
+          const s2=document.createElement("span");s2.textContent=(isOpen?T("open"):"🔒")+" "+rssi+" dBm";
           k.append(s1,s2);
           k.onclick=()=>{$("ssid").value=ssid;$("pw").value="";$("pw").focus();};
           box.append(k);
@@ -158,26 +157,26 @@ async function suchen(){
       }catch(e){}
     }
   }
-  b.disabled=false;b.textContent=T("Netze suchen");
+  b.disabled=false;b.textContent=T("Search networks");
 }
 
-$("suchen").onclick=suchen;
-$("pwZeigen").onchange=e=>{$("pw").type=e.target.checked?"text":"password";};
-$("hsAn").onclick=()=>senden({a:"hotspot_an"});
-$("hsAus").onclick=()=>{if(st&&!st.verb&&!confirm(T("Die Waage ist mit keinem Netz verbunden. Hotspot trotzdem schließen?")))return;senden({a:"hotspot_aus"});};
-$("vergessen").onclick=()=>{if(confirm(T("Netz und Passwort wirklich löschen?")))senden({a:"vergessen"});};
+$("scan").onclick=scan;
+$("pwShow").onchange=e=>{$("pw").type=e.target.checked?"text":"password";};
+$("hsOpen").onclick=()=>post({a:"hotspot_on"});
+$("hsClose").onclick=()=>{if(st&&!st.connected&&!confirm(T("The scale is not connected to any network. Close the hotspot anyway?")))return;post({a:"hotspot_off"});};
+$("forget").onclick=()=>{if(confirm(T("Really delete network and password?")))post({a:"forget"});};
 $("form").onsubmit=async e=>{
   e.preventDefault();
-  const d={a:"speichern",ssid:$("ssid").value,name:$("name").value.trim().toLowerCase()};
+  const d={a:"save",ssid:$("ssid").value,name:$("name").value.trim().toLowerCase()};
   const pw=$("pw").value;
   if(pw||!st||d.ssid!==st.ssid)d.pw=pw;
-  if(pw&&pw.length<8){alert(T("Das Passwort muss mindestens 8 Zeichen haben."));return;}
-  if(await senden(d)){gespeichertUm=Date.now();$("pw").value="";$("sZustand").textContent=T("verbinde …");}
+  if(pw&&pw.length<8){alert(T("The password must have at least 8 characters."));return;}
+  if(await post(d)){savedAt=Date.now();$("pw").value="";$("sState").textContent=T("connecting …");}
 };
-if(new URLSearchParams(location.search).get("von")==="einrichtung"){
-  const z=$("zurueck");z.href="/einrichtung#s1";z.textContent="Zurück zur Einrichtung";
+if(new URLSearchParams(location.search).get("from")==="setup"){
+  const z=$("back");z.href="/setup#s1";z.textContent="Back to setup";
 }
-spracheStart(zeigen);
-abfragen();
+startLanguage(render);
+poll();
 </script>
-</body></html>)WLANSEITE";
+</body></html>)WIFI";

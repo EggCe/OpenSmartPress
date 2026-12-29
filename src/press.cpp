@@ -158,7 +158,7 @@ static void finishSection() {
   curN = 0;
 }
 
-// Compact sample into the raw data buffer (the browser fetches it via /presse/roh)
+// Compact sample into the raw data buffer (the browser fetches it via /press/raw)
 static void recordRaw(const drive::PressSample &p) {
   if (rawCount == 0) rawT0 = p.tMicros;
   RawSample &r = raw[rawCount & (RAW_N - 1)];

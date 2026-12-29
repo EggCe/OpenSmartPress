@@ -1,21 +1,21 @@
 /*
  * press_web.cpp - HTTP routes of the press page (core 0 only)
  *
- *   GET  / and /presse              main page: seating, evaluation, settings (pages/press.h)
- *   GET  /presse/status?ab=&id=&l=  JSON: readiness, drive, batch, live curve from point ab, new log lines from l
- *   GET  /presse/roh?id=&ab=        binary: raw data of the running/last press from sample ab (header 48 bytes + RawSample 8 bytes each)
- *   GET  /sitzungen                 JSON: all batches, storage usage
- *   GET  /sitzung/index?id=         binary: PressHeader per press (128 bytes)
- *   GET  /sitzung/presse?id=&nr=    binary: PressHeader + points
- *   GET  /sitzung/export?id=&f=&e=  CSV (Excel, ';' and decimal comma, force in e = N|kg|lbs) or JSON (always N)
- *   GET  /sitzung/archiv?id=        batch archive (.wza, archive.h): all files of the batch, lossless
- *   POST /sitzung/import            body = batch archive (application/octet-stream) -> {"ok":1,"id":new}; 422 on error
- *   GET  /sitzung/zusatz?id=        JSON of the press page (load data, sorting, per press case/v0/CBTO), "{}" without a file
- *   POST /sitzung/zusatz?id=        body (text/plain) = new JSON object, <= BATCH_EXTRA_MAX; 409 while moving
- *   GET  /steifigkeit               last stiffness check (/steif.json, written by device.h), "{}" without a file
- *   POST /steifigkeit               body (text/plain) = JSON object of the check, <= STIFF_MAX; 409 while moving
- *   POST /sitzung  a=neu|wahl|zu|aendern|loeschen|presse_loeschen, id, name, notiz, nr
- *   POST /zeit     t = Unix time, tz = minutes east of UTC
+ *   GET  /                        main page: seating, analysis, settings (pages/press.h)
+ *   GET  /press/status?from=&id=&l=  JSON: readiness, drive, batch, live curve from point from, new log lines from l
+ *   GET  /press/raw?id=&from=     binary: raw data of the running/last press from sample from (header 48 bytes + RawSample 8 bytes each)
+ *   GET  /batches                 JSON: all batches, storage usage
+ *   GET  /batch/index?id=         binary: PressHeader per press (128 bytes)
+ *   GET  /batch/press?id=&nr=     binary: PressHeader + points
+ *   GET  /batch/export?id=&f=&e=  CSV (Excel, ';' and decimal comma, force in e = N|kg|lbs) or JSON (always N)
+ *   GET  /batch/archive?id=       batch archive (.wza, archive.h): all files of the batch, lossless
+ *   POST /batch/import            body = batch archive (application/octet-stream) -> {"ok":1,"id":new}; 422 on error
+ *   GET  /batch/extra?id=         JSON of the press page (load data, sorting, per press case/v0/CBTO), "{}" without a file
+ *   POST /batch/extra?id=         body (text/plain) = new JSON object, <= BATCH_EXTRA_MAX; 409 while moving
+ *   GET  /stiffness               last stiffness check (/steif.json, written by device.h), "{}" without a file
+ *   POST /stiffness               body (text/plain) = JSON object of the check, <= STIFF_MAX; 409 while moving
+ *   POST /batch   a=new|select|close|edit|delete|delete_press, id, name, note, nr
+ *   POST /time    t = Unix time, tz = minutes east of UTC
  */
 #include <WebServer.h>
 #include <LittleFS.h>
@@ -34,7 +34,7 @@
 #include "../batches.h"
 #include "../processing.h"
 #include "../watchdog.h"
-#include "pages/gz/press_gz.h"   // gzip version of pages/press.h (tools/seiten_packen.py)
+#include "pages/gz/press_gz.h"   // gzip version of pages/press.h (tools/pack_pages.py)
 
 static WebServer *srv = nullptr;
 
@@ -55,7 +55,7 @@ static void background() { webBackground(); }
 // Page and status
 // ===========================================================================
 static void webPressPage() {
-  webSendPage("text/html; charset=utf-8", PRESSE_HTML_GZ, PRESSE_HTML_GZ_LAENGE);
+  webSendPage("text/html; charset=utf-8", PRESS_HTML_GZ, PRESS_HTML_GZ_LENGTH);
 }
 
 static void webPressStatus() {
@@ -66,63 +66,63 @@ static void webPressStatus() {
   const double absFactor = fabs((double)cfg.factor);
 
   jsonStart();
-  jsonf("{\"t\":%lu,\"bereit\":%u,\"grund\":\"%s\",\"zust\":\"%s\",\"bes\":%u,\"alarm\":%u,",
+  jsonf("{\"t\":%lu,\"ready\":%u,\"reason\":\"%s\",\"state\":\"%s\",\"busy\":%u,\"alarm\":%u,",
         (unsigned long)millis(), ready ? 1u : 0u, reason, drive::stateText(s.state),
         drive::busy() ? 1u : 0u, s.alarm ? 1u : 0u);
   jsonf("\"fw\":\"%s\",\"fwd\":\"%s\",", FW_VERSION, fwDate());
-  jsonf("\"ok\":%u,\"rate\":%g,\"kal\":%u,\"auftrag\":%u,\"ref\":%u,\"sim\":%u,\"einr\":%u,",
+  jsonf("\"ok\":%u,\"rate\":%g,\"cal\":%u,\"job\":%u,\"ref\":%u,\"sim\":%u,\"setup\":%u,",
         adsOk ? 1u : 0u, (double)ads.sampleRate(), (unsigned)cfg.calibrated, jobRunning() ? 1u : 0u,
         s.referenced ? 1u : 0u, motorSimulation() ? 1u : 0u, (unsigned)cfg.setupFlags);
   jsonNumber("pos", mot.stepsPerMm > 0.0f ? (float)(s.position / spmm) : NAN, 3);
-  jsonNumber("kraft", adsOk ? (float)(toGrams(filterMean()) * N_PER_GRAM) : NAN, 2);
-  jsonNumber("last", (float)(s.loadCounts / absFactor * N_PER_GRAM), 2);
-  jsonf("\"end\":{\"akt\":%u,", motorEndpointCurrent() ? 1u : 0u);
-  jsonNumber("tiefe", mot.calValid ? (float)(mot.calDepth / spmm) : NAN, 3);
-  jsonNumber("ende", mot.calValid ? (float)(mot.calEnd / spmm) : NAN, 4);
-  jsonNumber("kraft", mot.calValid ? mot.calForceG * N_PER_GRAM : NAN, 1, false);
+  jsonNumber("force", adsOk ? (float)(toGrams(filterMean()) * N_PER_GRAM) : NAN, 2);
+  jsonNumber("load", (float)(s.loadCounts / absFactor * N_PER_GRAM), 2);
+  jsonf("\"end\":{\"cur\":%u,", motorEndpointCurrent() ? 1u : 0u);
+  jsonNumber("depth", mot.calValid ? (float)(mot.calDepth / spmm) : NAN, 3);
+  jsonNumber("end", mot.calValid ? (float)(mot.calEnd / spmm) : NAN, 4);
+  jsonNumber("force", mot.calValid ? mot.calForceG * N_PER_GRAM : NAN, 1, false);
   jsonf("},\"par\":{");
-  jsonNumber("anfahrt", pres.approachMm, 2);
+  jsonNumber("approach", pres.approachMm, 2);
   jsonNumber("vpress", pres.vPressMmS, 3);
-  jsonNumber("vanfahrt", pres.vApproachMmS, 2);
-  jsonNumber("vrueck", pres.vReturnMmS, 2);
-  jsonNumber("kalrueck", mot.calReturn100 * 0.01f, 2);
-  jsonf("\"halt\":%lu,", (unsigned long)pres.holdMs);
-  jsonNumber("nachg", motorCompliance(), 3);
+  jsonNumber("vapproach", pres.vApproachMmS, 2);
+  jsonNumber("vreturn", pres.vReturnMmS, 2);
+  jsonNumber("calreturn", mot.calReturn100 * 0.01f, 2);
+  jsonf("\"hold\":%lu,", (unsigned long)pres.holdMs);
+  jsonNumber("compliance", motorCompliance(), 3);
   jsonNumber("fmax", (float)(motorMaxForceG() * N_PER_GRAM), 1);
-  jsonNumber("kontakt", mot.contactG * N_PER_GRAM, 2);
-  jsonNumber("vfahrt", mot.vJogMmS, 2);
+  jsonNumber("contact", mot.contactG * N_PER_GRAM, 2);
+  jsonNumber("vjog", mot.vJogMmS, 2);
   jsonNumber("spmm", mot.stepsPerMm, 3, false);
   jsonf("},");
   {
     const SimSettings &se = motorSimSettings();
-    jsonf("\"simp\":{\"werkzeug\":%.2f,\"weg\":%.2f,\"fmin\":%.0f,\"fmax\":%.0f,\"rauschen\":%.0f,\"riss\":%.1f,"
-          "\"spitze\":%.1f,\"wegmax\":%.1f},",
+    jsonf("\"simp\":{\"tool\":%.2f,\"path\":%.2f,\"fmin\":%.0f,\"fmax\":%.0f,\"noise\":%.0f,\"crack\":%.1f,"
+          "\"peak\":%.1f,\"pathmax\":%.1f},",
           (double)se.toolMm, (double)se.pathMm, (double)se.fminG, (double)se.fmaxG, (double)se.noiseG,
           (double)se.crackPercent, (double)se.peakPercent, (double)PRESS_PATH_MAX_MM);
   }
 
   if (batchActive()) {
     const BatchMeta &m = batchActiveMeta();
-    jsonf("\"sit\":{\"id\":%u,\"name\":\"%s\",\"n\":%lu},", m.id, m.name, (unsigned long)batchActiveCount());
+    jsonf("\"batch\":{\"id\":%u,\"name\":\"%s\",\"n\":%lu},", m.id, m.name, (unsigned long)batchActiveCount());
   } else {
-    jsonf("\"sit\":null,");
+    jsonf("\"batch\":null,");
   }
   uint32_t b, g;
   storageUsage(b, g);
-  jsonf("\"sp\":{\"b\":%lu,\"g\":%lu},", (unsigned long)b, (unsigned long)g);
+  jsonf("\"storage\":{\"b\":%lu,\"g\":%lu},", (unsigned long)b, (unsigned long)g);
 
-  // Live curve: new points from 'ab'; from the beginning for a new press (id)
+  // Live curve: new points from 'from'; from the beginning for a new press (id)
   const uint32_t id = pressLiveId();
-  uint32_t from = srv->hasArg("ab") ? strtoul(srv->arg("ab").c_str(), nullptr, 10) : 0;
+  uint32_t from = srv->hasArg("from") ? strtoul(srv->arg("from").c_str(), nullptr, 10) : 0;
   if (!srv->hasArg("id") || strtoul(srv->arg("id").c_str(), nullptr, 10) != id) from = 0;
   const uint16_t n = pressLiveCount();
   if (from > n) from = 0;
   const RawInfo ri = pressRawInfo();
-  jsonf("\"roh\":{\"id\":%lu,\"n\":%lu},", (unsigned long)ri.id, (unsigned long)ri.count);
-  jsonf("\"pr\":{\"lauf\":%u,\"id\":%lu,", pressRunning() ? 1u : 0u, (unsigned long)id);
+  jsonf("\"raw\":{\"id\":%lu,\"n\":%lu},", (unsigned long)ri.id, (unsigned long)ri.count);
+  jsonf("\"press\":{\"running\":%u,\"id\":%lu,", pressRunning() ? 1u : 0u, (unsigned long)id);
   jsonNumber("s", pressLiveStartMm(), 5);
   jsonNumber("d", pressLivePointMm(), 6);
-  jsonf("\"ab\":%lu,\"p\":[", (unsigned long)from);
+  jsonf("\"from\":%lu,\"p\":[", (unsigned long)from);
   const PressPoint *p = pressLivePoints();
   for (uint32_t i = from; i < n; i++) {
     if (p[i].force == POINT_EMPTY) jsonf("%snull", i == from ? "" : ",");
@@ -131,7 +131,7 @@ static void webPressStatus() {
   }
   jsonf("]},");
 
-  // new log lines (as in /daten)
+  // new log lines (as in /data)
   const uint32_t logPos = webLogPos;
   uint32_t logFrom = srv->hasArg("l") ? strtoul(srv->arg("l").c_str(), nullptr, 10) : UINT32_MAX;
   if (logFrom > logPos) logFrom = (logPos > 1500) ? logPos - 1500 : 0;
@@ -153,7 +153,7 @@ static constexpr uint32_t RAW_MAX_REPLY = 2048;     // 16 KB per response
 
 static void webPressRaw() {
   const RawInfo r = pressRawInfo();
-  uint32_t from = srv->hasArg("ab") ? strtoul(srv->arg("ab").c_str(), nullptr, 10) : 0;
+  uint32_t from = srv->hasArg("from") ? strtoul(srv->arg("from").c_str(), nullptr, 10) : 0;
   if (!srv->hasArg("id") || strtoul(srv->arg("id").c_str(), nullptr, 10) != r.id) from = 0;
   if (from > r.count) from = 0;
   if (r.count - from > RAW_N) from = r.count - RAW_N;
@@ -190,7 +190,7 @@ static void listEntry(const BatchMeta &m, uint32_t count, void *ctx) {
   timeText(m.created, t, sizeof(t));
   // et = creation time as Unix time: identifies the batch for returned extra data (companion), numbers change
   // on archive import
-  jsonf("%s{\"id\":%u,\"name\":\"%s\",\"n\":%lu,\"erst\":\"%s\",\"et\":%lu,\"notiz\":\"", c->first ? "" : ",", m.id,
+  jsonf("%s{\"id\":%u,\"name\":\"%s\",\"n\":%lu,\"created\":\"%s\",\"et\":%lu,\"note\":\"", c->first ? "" : ",", m.id,
         m.name, (unsigned long)count, t, (unsigned long)m.created);
   for (const char *q = m.comment; *q; q++) jsonChar(*q);
   jsonf("\"}");
@@ -201,7 +201,7 @@ static void webBatches() {
   uint32_t b, g;
   storageUsage(b, g);
   jsonStart();
-  jsonf("{\"aktiv\":%u,\"sp\":{\"b\":%lu,\"g\":%lu},\"liste\":[", batchActive(), (unsigned long)b, (unsigned long)g);
+  jsonf("{\"active\":%u,\"storage\":{\"b\":%lu,\"g\":%lu},\"list\":[", batchActive(), (unsigned long)b, (unsigned long)g);
   ListCtx c{true};
   listBatches(listEntry, &c);
   jsonf("]}");
@@ -236,18 +236,18 @@ static void webBatchAction() {
   bool ok = false;
   if (pressRunning() || drive::busy()) {
     msg.println(F("# Drive moving - change batches only at standstill."));
-  } else if (a == "neu") {
-    ok = batchNew(srv->arg("name").c_str(), srv->arg("notiz").c_str()) != 0;
-  } else if (a == "wahl") {
+  } else if (a == "new") {
+    ok = batchNew(srv->arg("name").c_str(), srv->arg("note").c_str()) != 0;
+  } else if (a == "select") {
     ok = batchSelect(id);
-  } else if (a == "zu") {
+  } else if (a == "close") {
     batchClose();
     ok = true;
-  } else if (a == "aendern") {
-    ok = batchEdit(id, srv->arg("name").c_str(), srv->hasArg("notiz") ? srv->arg("notiz").c_str() : nullptr);
-  } else if (a == "loeschen") {
+  } else if (a == "edit") {
+    ok = batchEdit(id, srv->arg("name").c_str(), srv->hasArg("note") ? srv->arg("note").c_str() : nullptr);
+  } else if (a == "delete") {
     ok = batchDelete(id);
-  } else if (a == "presse_loeschen") {
+  } else if (a == "delete_press") {
     ok = batchDeletePress(id, strtoul(srv->arg("nr").c_str(), nullptr, 10));
   }
   srv->send(200, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
@@ -395,7 +395,7 @@ static void webExport() {
   char ix[40];
   batchPath(ix, sizeof(ix), id, "index.bin");
   char file[80];
-  snprintf(file, sizeof(file), "attachment; filename=\"sitzung_%04u.%s\"", id, csv ? "csv" : "json");
+  snprintf(file, sizeof(file), "attachment; filename=\"batch_%04u.%s\"", id, csv ? "csv" : "json");
   srv->sendHeader("Content-Disposition", file);
   jsonStart(csv ? "text/csv; charset=utf-8" : "application/json");
 
@@ -408,12 +408,12 @@ static void webExport() {
     setCsvUnit(srv->arg("e"));
     const char *E = csvUnit;
     jsonf("\xEF\xBB\xBF");                               // BOM: Excel recognises UTF-8
-    jsonf("Sitzung;%u;%s\r\n", m.id, m.name);
-    jsonf("Notiz;%s\r\n", m.comment);
-    jsonf("Erstellt;%s\r\nExportiert;%s\r\nPressungen;%lu\r\n\r\n", firstPart, now, (unsigned long)batchValidCount(id));
-    jsonf("Nr;Zeit;Status;Endgrund;Kontakt [mm];Endpunkt [mm];Presstiefe [mm];Fmax [%s];Weg bei Fmax [mm];", E);
-    jsonf("Fend [%s];Fhalt [%s];Fmittel [%s];Sigma [%s];Fmin [%s];Spannweite [%s];", E, E, E, E, E, E);
-    jsonf("Arbeit [J];Presszeit [s];Zykluszeit [s];Proben;Verloren;Pressgeschw. [mm/s];Haltezeit [ms];Simulation\r\n");
+    jsonf("Batch;%u;%s\r\n", m.id, m.name);
+    jsonf("Note;%s\r\n", m.comment);
+    jsonf("Created;%s\r\nExported;%s\r\nPresses;%lu\r\n\r\n", firstPart, now, (unsigned long)batchValidCount(id));
+    jsonf("No.;Time;Status;End reason;Contact [mm];End point [mm];Press depth [mm];Fmax [%s];Path at Fmax [mm];", E);
+    jsonf("Fend [%s];Fhold [%s];Fmean [%s];Sigma [%s];Fmin [%s];Range [%s];", E, E, E, E, E, E);
+    jsonf("Work [J];Press time [s];Cycle time [s];Samples;Lost;Press speed [mm/s];Hold time [ms];Simulation\r\n");
     File f = LittleFS.open(ix, "r");
     while (f && readHeader(f, k)) {
       if (k.status == PRESS_DELETED) continue;        // do not export deleted presses
@@ -426,37 +426,37 @@ static void webExport() {
             forceDecimal(v[9], 16, k.fminN), forceDecimal(v[10], 16, k.frangeN), decimalComma(v[11], 16, k.workJ, 4));
       jsonf("%s;%s;%lu;%lu;%s;%lu;%s\r\n", decimalComma(v[0], 16, k.pressTimeS, 3), decimalComma(v[1], 16, k.cycleTimeS, 2),
             (unsigned long)k.samples, (unsigned long)k.lost, decimalComma(v[2], 16, k.vPressMmS, 3), (unsigned long)k.holdMs,
-            k.simulated ? "ja" : "");
+            k.simulated ? "yes" : "");
     }
     if (f) f.close();
     background();
-    jsonf("\r\nNr;Weg [mm];Kraft [%s];Zeit [ms]\r\n", E);
+    jsonf("\r\nNo.;Path [mm];Force [%s];Time [ms]\r\n", E);
     f = LittleFS.open(ix, "r");
     while (f && readHeader(f, k)) { if (k.status != PRESS_DELETED) readPoints(id, k, csvPoint); background(); }
     if (f) f.close();
   } else {
     // jsonf sends at most 255 characters per call: name and note separately
-    jsonf("{\"format\":\"waegezelle-sitzung\",\"version\":1,\"sitzung\":{\"id\":%u,\"name\":\"%s\",", m.id, m.name);
-    jsonf("\"notiz\":\"%s\",", m.comment);
-    jsonf("\"erstellt\":%lu,\"exportiert\":%lu,\"zusatz\":", (unsigned long)m.created, (unsigned long)timeNow());
+    jsonf("{\"format\":\"opensmartpress-batch\",\"version\":2,\"batch\":{\"id\":%u,\"name\":\"%s\",", m.id, m.name);
+    jsonf("\"note\":\"%s\",", m.comment);
+    jsonf("\"created\":%lu,\"exported\":%lu,\"extra\":", (unsigned long)m.created, (unsigned long)timeNow());
     streamExtra(id);                                   // load data, sorting, case/v0/CBTO of the press page
-    jsonf("},\"pressen\":[");
+    jsonf("},\"presses\":[");
     File f = LittleFS.open(ix, "r");
     bool first = true;
     while (f && readHeader(f, k)) {
       if (k.status == PRESS_DELETED) continue;
-      jsonf("%s{\"nr\":%lu,\"zeit\":%lu,\"status\":\"%s\",\"endgrund\":\"%s\",\"kontakt\":%u,\"simuliert\":%u,",
+      jsonf("%s{\"nr\":%lu,\"time\":%lu,\"status\":\"%s\",\"end_reason\":\"%s\",\"contact\":%u,\"simulated\":%u,",
             first ? "" : ",", (unsigned long)k.nr, (unsigned long)k.timestamp, statusText(k.status),
             drive::stopText((drive::StopReason)k.endReason), k.contact, k.simulated);
-      jsonNumber("kontaktMm", k.contactMm, 4); jsonNumber("endMm", k.endMm, 4); jsonNumber("tiefeMm", k.depthMm, 4);
+      jsonNumber("contactMm", k.contactMm, 4); jsonNumber("endMm", k.endMm, 4); jsonNumber("depthMm", k.depthMm, 4);
       jsonNumber("fmaxN", k.fmaxN, 2); jsonNumber("fmaxMm", k.fmaxMm, 4); jsonNumber("fendN", k.fendN, 2);
-      jsonNumber("fhaltN", k.fholdN, 2); jsonNumber("fmittelN", k.fmeanN, 2); jsonNumber("fsigmaN", k.fsigmaN, 3);
-      jsonNumber("fminN", k.fminN, 2); jsonNumber("fspanneN", k.frangeN, 2); jsonNumber("arbeitJ", k.workJ, 4);
-      jsonNumber("presszeitS", k.pressTimeS, 3); jsonNumber("zykluszeitS", k.cycleTimeS, 2);
-      jsonf("\"proben\":%lu,\"verloren\":%lu,", (unsigned long)k.samples, (unsigned long)k.lost);
-      jsonf("\"einstellungen\":{\"tara\":%.1f,\"faktor\":%.6f,\"schritteProMm\":%.3f,\"sps\":%g,\"kalTiefe\":%ld,",
+      jsonNumber("fholdN", k.fholdN, 2); jsonNumber("fmeanN", k.fmeanN, 2); jsonNumber("fsigmaN", k.fsigmaN, 3);
+      jsonNumber("fminN", k.fminN, 2); jsonNumber("frangeN", k.frangeN, 2); jsonNumber("workJ", k.workJ, 4);
+      jsonNumber("pressTimeS", k.pressTimeS, 3); jsonNumber("cycleTimeS", k.cycleTimeS, 2);
+      jsonf("\"samples\":%lu,\"lost\":%lu,", (unsigned long)k.samples, (unsigned long)k.lost);
+      jsonf("\"settings\":{\"tare\":%.1f,\"factor\":%.6f,\"stepsPerMm\":%.3f,\"sps\":%g,\"calDepth\":%ld,",
             (double)k.tare, (double)k.factor, (double)k.stepsPerMm, (double)k.sps, (long)k.calDepth);
-      jsonf("\"kalEnde\":%ld,\"vPressMmS\":%.3f,\"anfahrtMm\":%.2f,\"haltMs\":%lu},\"punkte\":[",
+      jsonf("\"calEnd\":%ld,\"vPressMmS\":%.3f,\"approachMm\":%.2f,\"holdMs\":%lu},\"points\":[",
             (long)k.calEnd, (double)k.vPressMmS, (double)k.approachMm, (unsigned long)k.holdMs);
       exportJsonFirst = true;
       readPoints(id, k, jsonPoint);
@@ -518,7 +518,7 @@ static void webArchive() {
   if (!files) { srv->send(404, "text/plain", "Batch not found"); return; }
 
   char file[80];
-  snprintf(file, sizeof(file), "attachment; filename=\"los_%04u.wza\"", e.id);
+  snprintf(file, sizeof(file), "attachment; filename=\"batch_%04u.wza\"", e.id);
   srv->sendHeader("Content-Disposition", file);
   srv->sendHeader("Cache-Control", "no-store");
   srv->setContentLength(ARCHIVE_HEADER + (size_t)files * (ARCHIVE_ENTRY + 4) + e.sum);
@@ -542,7 +542,7 @@ static void webImportData() {
   if (r.status == RAW_START) {
     importNew = 0;
     // Only check the header here; webImport() sends the 403 response
-    const bool allowed = srv->method() == HTTP_POST && srv->header("X-Waegezelle") == "1";
+    const bool allowed = srv->method() == HTTP_POST && srv->header("X-OpenSmartPress") == "1";
     if (allowed && (pressRunning() || drive::busy())) msg.println(F("# Drive moving - import only at standstill."));
     importAccepted = allowed && !pressRunning() && !drive::busy() && batchImportStart();
     if (importAccepted) msg.println(F("# Importing a batch archive ..."));
@@ -569,20 +569,20 @@ static void webImport() {
 // ===========================================================================
 void pressWebRoutes() {
   srv = &webServer();
-  srv->on("/", HTTP_GET, webPressPage);          // main page (seating, evaluation, settings)
-  srv->on("/presse", HTTP_GET, webPressPage);    // former address, for bookmarks
-  srv->on("/presse/status", HTTP_GET, webPressStatus);
-  srv->on("/presse/roh", HTTP_GET, webPressRaw);
-  srv->on("/sitzungen", HTTP_GET, webBatches);
-  srv->on("/sitzung/index", HTTP_GET, webBatchIndex);
-  srv->on("/sitzung/presse", HTTP_GET, webSinglePress);
-  srv->on("/sitzung/export", HTTP_GET, webExport);
-  srv->on("/sitzung/archiv", HTTP_GET, webArchive);
-  srv->on("/sitzung/import", HTTP_POST, webImport, webImportData);
-  srv->on("/sitzung/zusatz", HTTP_GET, webReadExtra);
-  srv->on("/sitzung/zusatz", HTTP_POST, webWriteExtra);
-  srv->on("/sitzung", HTTP_POST, webBatchAction);
-  srv->on("/steifigkeit", HTTP_GET, webReadStiffness);
-  srv->on("/steifigkeit", HTTP_POST, webWriteStiffness);
-  srv->on("/zeit", HTTP_POST, webTime);
+  srv->on("/", HTTP_GET, webPressPage);          // main page (seating, analysis, settings)
+  webRedirect("/presse", "/");                   // former address, for bookmarks
+  srv->on("/press/status", HTTP_GET, webPressStatus);
+  srv->on("/press/raw", HTTP_GET, webPressRaw);
+  srv->on("/batches", HTTP_GET, webBatches);
+  srv->on("/batch/index", HTTP_GET, webBatchIndex);
+  srv->on("/batch/press", HTTP_GET, webSinglePress);
+  srv->on("/batch/export", HTTP_GET, webExport);
+  srv->on("/batch/archive", HTTP_GET, webArchive);
+  srv->on("/batch/import", HTTP_POST, webImport, webImportData);
+  srv->on("/batch/extra", HTTP_GET, webReadExtra);
+  srv->on("/batch/extra", HTTP_POST, webWriteExtra);
+  srv->on("/batch", HTTP_POST, webBatchAction);
+  srv->on("/stiffness", HTTP_GET, webReadStiffness);
+  srv->on("/stiffness", HTTP_POST, webWriteStiffness);
+  srv->on("/time", HTTP_POST, webTime);
 }

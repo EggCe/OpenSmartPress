@@ -59,7 +59,7 @@ static void showHelp() {
   msg.println(F("#      mot zero|on|off    set position 0 / motor current on / off"));
   msg.println(F("#      mot stop           stop (also 'x' and the STOP button)"));
   msg.println(F("#      mp [name value]    show or set drive and press parameters (approach, vpress, vapproach, vreturn, hold, calreturn, compl ...)"));
-  msg.println(F("#      setup              state of the setup (assistant: web page /einrichtung)"));
+  msg.println(F("#      setup              state of the setup (assistant: web page /setup)"));
   msg.println(F("#      setup drive ok     mark direction and travel of the drive as checked (otherwise no 'mot cal'/pressing)"));
   msg.println(F("#      setup done | reset complete / reset the setup (then 's')"));
   msg.println(F("#      enc [0|off]        encoder test: count EA+/EB+ through dividers on GP10/GP11"));
@@ -67,7 +67,7 @@ static void showHelp() {
   msg.println(F("#                         ('wifi off' for noise measurements without radio; on again only over USB)"));
   msg.println(F("#      wifi ssid <SSID>   prepare the Wi-Fi credentials (case-sensitive) ..."));
   msg.println(F("#      wifi pw <password> ... password (empty = open network), 'wifi name <name>' = device name"));
-  msg.println(F("#      wifi ok            ... save and connect (otherwise web page /wlan or hotspot)"));
+  msg.println(F("#      wifi ok            ... save and connect (otherwise web page /wifi or hotspot)"));
   msg.println(F("#      wifi hotspot [off] open/close the setup hotspot (also: START+STOP at power-on)"));
   msg.println(F("#      wifi forget yes    delete the Wi-Fi credentials, open the hotspot"));
   msg.println(F("#      wd                 watchdog status, reason of the last restart, stack usage"));
@@ -76,7 +76,7 @@ static void showHelp() {
   msg.println(F("# ---------------------------------------------------------------"));
 }
 
-// Command 'setup': state of the first start-up (setup assistant /einrichtung)
+// Command 'setup': state of the first start-up (setup assistant /setup)
 static void setupCommand(const char *a1, const char *a2) {
   if (!a1) {
     const WifiState w = wifiStatus();
@@ -110,7 +110,7 @@ static void setupCommand(const char *a1, const char *a2) {
   }
   if (strcmp(a1, "reset") == 0) {
     cfg.setupFlags &= (uint8_t)~(SETUP_DRIVE_CHECKED | SETUP_DONE);
-    msg.println(F("# Setup reset: assistant /einrichtung, check the drive again (save with 's')."));
+    msg.println(F("# Setup reset: assistant /setup, check the drive again (save with 's')."));
     return;
   }
   msg.println(F("# Usage: setup | setup drive ok | setup done | setup reset"));

@@ -1,587 +1,586 @@
 /*
- * setup.h - Einrichtungs-Assistent der Weboberfläche (/einrichtung, ohne externe Dateien)
+ * setup.h - setup assistant of the web UI (/setup, no external files)
  *
- * Führt beim ersten Start (Einstellungen::einrichtung ohne EINR_FERTIG, die Hauptseite leitet hierher um)
- * der Reihe nach durch:
- *   0 Sicherheit       - Hinweise bestätigen (Not-Aus, keine Patrone, Hände weg); nötig für jede Fahrt hier
- *   1 WLAN             - Stand aus /wlan/status, Ändern auf /wlan?von=einrichtung
- *   2 Waage            - Datenrate 2000 SPS (r 2000), Tara (t), Prüfgewicht (k <g>), Nullkontrolle, Speichern (s)
- *   3 Antrieb          - Schritte/mm aus Pulsen je Umdrehung, Steigung, Übersetzung; Hub, Maximalkraft, ENA, ALM (mp …)
- *   4 Antrieb prüfen   - 2 mm aufwärts: Richtung bestätigen (sonst mp dir), 10 mm aufwärts: Weg nachmessen
- *                        (sonst mp spmm korrigieren), dann 'setup drive ok' (ohne: Firmware verweigert mot cal/press)
- *   5 Hub kalibrieren  - mot cal mit Checkliste, Rückstellweg (mp calreturn)
- *   6 Fertig           - 'setup done' + 's'
- * Fahrten gibt es erst nach Schritt 0 und der Checkliste des jeweiligen Schritts; die Firmware prüft unabhängig
- * davon Kalibrierung, Datenrate, Kraftgrenzen und das Prüf-Bit (motor.cpp, press.cpp).
+ * Guides through the first start (Settings::setupFlags without SETUP_DONE, the main page redirects here):
+ *   0 safety           - confirm the notes (emergency stop, no cartridge, hands off); needed for every move here
+ *   1 WLAN             - state from /wifi/status, change on /wifi?from=setup
+ *   2 scale            - data rate 2000 SPS (r 2000), tare (t), test weight (k <g>), zero check, save (s)
+ *   3 drive            - steps/mm from pulses per turn, lead, ratio; stroke, max. force, ENA, ALM (mp ...)
+ *   4 check the drive  - 2 mm up: confirm the direction (otherwise mp dir), 10 mm up: measure the travel
+ *                        (otherwise correct mp spmm), then 'setup drive ok' (without it the firmware refuses mot cal/press)
+ *   5 calibrate stroke - mot cal with a checklist, return distance (mp calreturn)
+ *   6 done             - 'setup done' + 's'
+ * Moves are only possible after step 0 and the checklist of the step; independently of that the firmware checks
+ * calibration, data rate, force limits and the check bit (motor.cpp, press.cpp).
  *
- * Daten: GET /daten (wie device.h, 3x pro Sekunde), Befehle per POST /cmd (Kopfzeile X-Waegezelle).
- * Sprache: deutsche Texte hier, /sprache.js übersetzt (T(), TF() für Firmware-Texte).
+ * Data: GET /data (as in device.h, 3x per second), commands via POST /cmd (header X-OpenSmartPress).
+ * Language: English texts here, /language.js translates (T(), TF() for firmware texts).
  */
 #pragma once
 
-static const char EINRICHTUNG_HTML[] = R"EINRICHTUNG(<!doctype html>
-<html lang="de"><head><meta charset="utf-8">
+static const char SETUP_HTML[] = R"SETUP(<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OpenSmartPress – Einrichtung</title>
-<link rel="stylesheet" href="/stil.css">
-<script>try{const t=localStorage.getItem("wz_thema");if(t==="hell"||t==="dunkel")document.documentElement.dataset.thema=t;}catch(e){}</script>
-<script src="/sprache.js"></script>
+<title>OpenSmartPress – Setup</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/language.js"></script>
+<script>try{const t=localStorage.getItem("osp_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
 main{max-width:980px}
-.seitenkopf{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between}
-.seitenkopf h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
-.fortschritt{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
-.fortschritt button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 6px;border-radius:999px;font-weight:600;color:var(--text2)}
-.fortschritt button .nr{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--bg2);border:1px solid var(--rand2)}
-.fortschritt button.ok .nr{background:var(--okBg);border-color:transparent;color:var(--okText)}
-.fortschritt button.aktiv{background:var(--navAktiv);border-color:transparent;color:var(--navAktivText)}
-.fortschritt button.aktiv .nr{background:var(--aktion);border-color:var(--aktion);color:var(--aktionText)}
+.pagehead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between}
+.pagehead h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
+.progress{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.progress button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 6px;border-radius:999px;font-weight:600;color:var(--text2)}
+.progress button .nr{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--bg2);border:1px solid var(--border2)}
+.progress button.ok .nr{background:var(--okBg);border-color:transparent;color:var(--okText)}
+.progress button.active{background:var(--navActive);border-color:transparent;color:var(--navActiveText)}
+.progress button.active .nr{background:var(--action);border-color:var(--action);color:var(--actionText)}
 .panel h2{font-size:20px;font-weight:700;margin-bottom:6px}
 .panel p{margin:8px 0;color:var(--text2);max-width:760px}
-.hinweise{margin:10px 0 0;padding-left:22px;color:var(--text2)}
-.hinweise li{margin:6px 0}
-.hinweise b{color:var(--text)}
-.bestaetigen{margin-top:14px;padding:12px 14px;border:1px solid var(--rand2);border-radius:12px;background:var(--bg2);align-items:flex-start}
-.bestaetigen input{margin-top:2px;flex:none}
-.gefahrkasten{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--warnBg);color:var(--warnText);font-weight:600}
-.livewaage{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:flex-end;padding:14px 16px;margin:14px 0 4px;border-radius:14px;background:var(--bg2);border:1px solid var(--rand)}
-.livewaage .wert{font-size:40px}
-.livewaage .einh{font-size:18px}
-.formgitter{display:grid;grid-template-columns:minmax(0,1fr) 130px 52px;gap:10px 12px;align-items:center;max-width:640px;margin-top:12px}
-.formgitter input,.formgitter select{width:100%}
-.formgitter span{color:var(--leise);font-size:13px}
-.formgitter select{grid-column:2/4}
-.ergebnis{margin-top:8px;font-size:14px}
-.frage{margin-top:12px;padding:12px 14px;border:1px solid var(--akzent2);border-radius:12px}
-.frage b{display:block;margin-bottom:4px}
-.unten{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:22px;padding-top:16px;border-top:1px solid var(--rand)}
+.hints{margin:10px 0 0;padding-left:22px;color:var(--text2)}
+.hints li{margin:6px 0}
+.hints b{color:var(--text)}
+.confirm{margin-top:14px;padding:12px 14px;border:1px solid var(--border2);border-radius:12px;background:var(--bg2);align-items:flex-start}
+.confirm input{margin-top:2px;flex:none}
+.dangerbox{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--warnBg);color:var(--warnText);font-weight:600}
+.livescale{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:flex-end;padding:14px 16px;margin:14px 0 4px;border-radius:14px;background:var(--bg2);border:1px solid var(--border)}
+.livescale .value{font-size:40px}
+.livescale .unit{font-size:18px}
+.formgrid{display:grid;grid-template-columns:minmax(0,1fr) 130px 52px;gap:10px 12px;align-items:center;max-width:640px;margin-top:12px}
+.formgrid input,.formgrid select{width:100%}
+.formgrid span{color:var(--quiet);font-size:13px}
+.formgrid select{grid-column:2/4}
+.result{margin-top:8px;font-size:14px}
+.question{margin-top:12px;padding:12px 14px;border:1px solid var(--accent2);border-radius:12px}
+.question b{display:block;margin-bottom:4px}
+.lower{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:22px;padding-top:16px;border-top:1px solid var(--border)}
 .status2{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:8px 0}
 .status2 b{font-weight:600}
 </style></head><body>
-<div class="banner offline" id="offlineBanner" role="alert" hidden>Keine Verbindung zum Pico – Befehle sind gesperrt, die Seite verbindet sich von selbst neu.</div>
-<header class="kopf"><div class="innen">
-  <a class="marke" href="/"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><path d="M7.6 2.5H20.8L26 7.75V25.5H2V8.07zM8.9 6.85L6.55 9.28V21.7H21.5V9.28L19.1 6.85z" fill="currentColor" fill-rule="evenodd"/><path d="M11.9 6.85h4.3v8.45h-4.3zM8.15 18.7h11.8v3h-11.8z" class="rot"/></svg>
-    <span>OpenSmart<em>Press</em><small>Einrichtung</small></span></a>
-  <div class="rechts">
-    <div class="status" id="status">verbinde …</div>
-    <div class="sprachwahl" title="Sprache / Language"><button data-l="de">DE</button><button data-l="en">EN</button></div>
-    <a class="chip" href="https://github.com/EggCe/OpenSmartPress/blob/main/help.de.md#einrichtung" data-href-en="https://github.com/EggCe/OpenSmartPress/blob/main/help.md#setup" target="_blank" rel="noopener">Hilfe</a>
-    <a class="knopf" id="spaeter" href="/" title="Assistent schließen; Pressen bleibt gesperrt, bis Waage und Antrieb eingerichtet sind">Später</a>
+<div class="banner offline" id="offlineBanner" role="alert" hidden>No connection to the Pico – commands are locked, the page reconnects automatically.</div>
+<header class="topbar"><div class="inner">
+  <a class="brand" href="/"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><path d="M7.6 2.5H20.8L26 7.75V25.5H2V8.07zM8.9 6.85L6.55 9.28V21.7H21.5V9.28L19.1 6.85z" fill="currentColor" fill-rule="evenodd"/><path d="M11.9 6.85h4.3v8.45h-4.3zM8.15 18.7h11.8v3h-11.8z" class="red"/></svg>
+    <span>OpenSmart<em>Press</em><small>Setup</small></span></a>
+  <div class="right">
+    <div class="status" id="status">connecting …</div>
+    <div class="langpick" title="Language / Sprache"><button data-l="de">DE</button><button data-l="en">EN</button></div>
+    <a class="chip" href="https://github.com/EggCe/OpenSmartPress/blob/main/help.md#setup" data-href-de="https://github.com/EggCe/OpenSmartPress/blob/main/help.de.md#einrichtung" target="_blank" rel="noopener">Help</a>
+    <a class="button" id="later" href="/" title="Close the assistant; pressing stays locked until scale and drive are set up">Later</a>
   </div>
 </div></header>
 <main>
-<div class="seitenkopf"><div><div class="sub">Erste Inbetriebnahme</div><h1>Einrichtung</h1></div></div>
-<nav class="fortschritt" id="fortschritt" aria-label="Schritte"></nav>
+<div class="pagehead"><div><div class="sub">First start-up</div><h1>Setup</h1></div></div>
+<nav class="progress" id="progress" aria-label="Steps"></nav>
 
-<!-- 0 Sicherheit -->
-<section class="karte panel" data-schritt="0" hidden>
-  <h2>Sicherheit zuerst</h2>
-  <p>Der Assistent bewegt den Antrieb. Ein Nema-23-Motor an einer Spindel drückt ein Vielfaches der 50 kg, für die
-    die Wägezelle gebaut ist. Die Firmware hält bei Kontakt und Maximalkraft sofort an – das ersetzt aber keinen Not-Aus.</p>
-  <ul class="hinweise">
-    <li><b>Not-Aus:</b> Ein fest verdrahteter Not-Aus trennt die Versorgung des Schrittmotortreibers und ist in Reichweite. Der STOPP-Taster und die STOPP-Knöpfe sind kein Not-Aus.</li>
-    <li><b>Keine Patrone, keine Hülse</b> in der Presse, solange der Assistent läuft.</li>
-    <li><b>Hände und Werkzeug</b> aus dem Bereich unter dem Presskopf, sobald eine Fahrt startet.</li>
-    <li>Presse fest aufgestellt, Wägezelle und Matrize montiert, alle Stecker gesteckt.</li>
-    <li>Anhalten jederzeit mit <b>STOPP</b> (Leiste unten, Taste Esc oder STOPP-Taster).</li>
+<!-- 0 safety -->
+<section class="card panel" data-step="0" hidden>
+  <h2>Safety first</h2>
+  <p>The assistant moves the drive. A Nema 23 motor on a spindle pushes many times the 50 kg the load cell is
+    built for. The firmware stops immediately on contact and at the maximum force – but that does not replace an
+    emergency stop.</p>
+  <ul class="hints">
+    <li><b>Emergency stop:</b> A hard-wired emergency stop disconnects the supply of the stepper driver and is within reach. The STOP push-button and the STOP buttons are not an emergency stop.</li>
+    <li><b>No cartridge, no case</b> in the press while the assistant is running.</li>
+    <li><b>Hands and tools</b> out of the area below the ram as soon as a move starts.</li>
+    <li>Press set up firmly, load cell and die mounted, all connectors plugged in.</li>
+    <li>Stop at any time with <b>STOP</b> (bar at the bottom, Esc key or STOP push-button).</li>
   </ul>
-  <label class="bestaetigen"><input type="checkbox" id="sicherOk"> <span>Ich habe die Hinweise gelesen, der Not-Aus ist vorhanden und erreichbar.</span></label>
-  <div class="unten"><span></span><button class="primaer" data-weiter>Weiter</button></div>
+  <label class="confirm"><input type="checkbox" id="safetyOk"> <span>I have read the notes, the emergency stop is installed and within reach.</span></label>
+  <div class="lower"><span></span><button class="primary" data-next>Next</button></div>
 </section>
 
 <!-- 1 WLAN -->
-<section class="karte panel" data-schritt="1" hidden>
+<section class="card panel" data-step="1" hidden>
   <h2>WLAN</h2>
-  <p>Diese Seite läuft schon über das WLAN – die Verbindung steht. Gerätename und Netz lassen sich hier prüfen.</p>
+  <p>This page already runs over the WLAN – the connection works. Device name and network can be checked here.</p>
   <div class="status2">
-    <span>Netz</span><b id="wNetz">–</b>
-    <span>Zustand</span><b id="wZustand">–</b>
-    <span>Adresse</span><b id="wAdresse">–</b>
+    <span>Network</span><b id="wNetwork">–</b>
+    <span>State</span><b id="wState">–</b>
+    <span>Address</span><b id="wAddress">–</b>
   </div>
-  <div class="knoepfe"><a class="knopf" href="/wlan?von=einrichtung">WLAN ändern …</a></div>
-  <div class="unten"><button data-zurueck>Zurück</button><button class="primaer" data-weiter>Weiter</button></div>
+  <div class="buttons"><a class="button" href="/wifi?from=setup">Change WLAN …</a></div>
+  <div class="lower"><button data-back>Back</button><button class="primary" data-next>Next</button></div>
 </section>
 
-<!-- 2 Waage -->
-<section class="karte panel" data-schritt="2" hidden>
-  <h2>Waage kalibrieren</h2>
-  <p>Ohne kalibrierte Waage sind die Kraftgrenzen unsicher – der Antrieb fährt erst danach. Am besten 15–30 min nach
-    dem Einschalten kalibrieren, dann ist die Elektronik warm.</p>
-  <div class="livewaage">
-    <div><div class="etikett">Waage live</div><span class="wert" id="gWert">–</span><span class="einh">g</span></div>
+<!-- 2 scale -->
+<section class="card panel" data-step="2" hidden>
+  <h2>Calibrate scale</h2>
+  <p>Without a calibrated scale the force limits are unreliable – the drive only moves after calibration. Best
+    calibrate 15–30 min after switching on, when the electronics are warm.</p>
+  <div class="livescale">
+    <div><div class="caption">Scale live</div><span class="value" id="gValue">–</span><span class="unit">g</span></div>
     <div class="sub" id="gSub">&nbsp;</div>
   </div>
-  <div class="schritt" id="g1"><div class="nr">1</div><div>
-    <b>Datenrate 2000 SPS</b>
+  <div class="step" id="g1"><div class="nr">1</div><div>
+    <b>Data rate 2000 SPS</b>
     <div class="sub" id="g1t">–</div>
-    <div class="knoepfe"><button class="sendet" id="gRate">Einstellen</button></div></div></div>
-  <div class="schritt" id="g2"><div class="nr">2</div><div>
-    <b>Nullpunkt (Tara)</b>
-    <div class="sub">Matrize bzw. Halter wie im Betrieb einsetzen, sonst nichts auf der Zelle, nicht berühren. Mittelt etwa 2 s.</div>
-    <div class="knoepfe"><button class="sendet" id="gTara">Tara setzen</button></div></div></div>
-  <div class="schritt" id="g3"><div class="nr">3</div><div>
-    <b>Prüfgewicht auflegen</b>
-    <div class="sub">Ein genau bekanntes Gewicht mittig auflegen, möglichst 5 kg oder mehr (z. B. nachgewogene Hantelscheibe). Etwa 10 s warten, bis die Anzeige ruhig ist.</div>
-    <div class="leiste" style="margin-top:8px"><label>Gewicht [g] <input type="number" id="gGewicht" min="100" max="50000" step="any" value="5000"></label>
-      <button class="primaer sendet" id="gKal">Kalibrieren</button></div>
-    <div class="ergebnis" id="g3t"></div></div></div>
-  <div class="schritt" id="g4"><div class="nr">4</div><div>
-    <b>Kontrolle und Speichern</b>
-    <div class="sub">Gewicht abnehmen: die Anzeige muss wieder etwa 0 g zeigen. Dann speichern – Tara und Faktor bleiben über einen Neustart erhalten.</div>
-    <div class="ergebnis" id="g4t"></div>
-    <div class="knoepfe"><button class="primaer sendet" id="gSpeichern">Stimmt – speichern</button></div></div></div>
-  <div class="unten"><button data-zurueck>Zurück</button><button class="primaer" data-weiter>Weiter</button></div>
+    <div class="buttons"><button class="sends" id="gRate">Set</button></div></div></div>
+  <div class="step" id="g2"><div class="nr">2</div><div>
+    <b>Zero point (tare)</b>
+    <div class="sub">Insert the die or holder as in operation, nothing else on the cell, do not touch. Averages about 2 s.</div>
+    <div class="buttons"><button class="sends" id="gTare">Set tare</button></div></div></div>
+  <div class="step" id="g3"><div class="nr">3</div><div>
+    <b>Place the test weight</b>
+    <div class="sub">Place an exactly known weight in the centre, preferably 5 kg or more (e.g. a re-weighed weight plate). Wait about 10 s until the reading is steady.</div>
+    <div class="toolbar" style="margin-top:8px"><label>Weight [g] <input type="number" id="gWeight" min="100" max="50000" step="any" value="5000"></label>
+      <button class="primary sends" id="gCal">Calibrate</button></div>
+    <div class="result" id="g3t"></div></div></div>
+  <div class="step" id="g4"><div class="nr">4</div><div>
+    <b>Check and save</b>
+    <div class="sub">Remove the weight: the reading must return to about 0 g. Then save – tare and factor survive a restart.</div>
+    <div class="result" id="g4t"></div>
+    <div class="buttons"><button class="primary sends" id="gSave">Correct – save</button></div></div></div>
+  <div class="lower"><button data-back>Back</button><button class="primary" data-next>Next</button></div>
 </section>
 
-<!-- 3 Antrieb einstellen -->
-<section class="karte panel" data-schritt="3" hidden>
-  <h2>Antrieb einstellen</h2>
-  <p>Die Werte stehen auf den DIP-Schaltern des Treibers HB808C und auf der Spindel. Schritte pro mm werden im nächsten
-    Schritt nachgemessen – ein falscher Wert lässt den Antrieb sonst weiter fahren als angezeigt.</p>
-  <div class="formgitter">
-    <label for="aPpr" title="Am HB808C mit SW1–4 eingestellt (Steuerplatine: 4000)">Pulse pro Motorumdrehung</label><input type="number" id="aPpr" min="200" max="25600" step="1"><span></span>
-    <label for="aSteig" title="Weg je Spindelumdrehung, z. B. SFU1605 = 5 mm">Spindelsteigung</label><input type="number" id="aSteig" min="0.5" max="40" step="any"><span>mm</span>
-    <label for="aUeb" title="Motorumdrehungen je Spindelumdrehung (Riemen/Getriebe); direkt gekuppelt = 1">Übersetzung</label><input type="number" id="aUeb" min="0.1" max="100" step="any"><span>: 1</span>
-    <label>= Schritte pro mm</label><b id="aSpmm">–</b><span></span>
-    <label for="aHub" title="Weiteste Fahrt bei der Hub-Kalibrierung: etwas mehr als der Abstand vom Presskopf (oben) bis zur Matrize, höchstens 45 mm">Nutzbarer Hub</label><input type="number" id="aHub" min="1" max="45" step="0.5"><span>mm</span>
-    <label for="aFmax" title="Bei dieser Kraft hält der Motor sofort an. Für Geschosse reichen meist 20–30 kg; kleiner schont Teile bei Fehlern.">Maximalkraft</label><input type="number" id="aFmax" min="1" max="50" step="0.5"><span>kg</span>
-    <label for="aEna" title="ENA schaltet den Treiber ab; ein Öffner des Not-Aus-Schützes zwischen ENA− und GND hält ihn auch bei verschweißtem Schütz aus (README, Antrieb)">ENA (Treiber-Freigabe)</label>
-    <select id="aEna"><option value="1">angeschlossen (empfohlen)</option><option value="0">nicht angeschlossen</option><option value="2">angeschlossen, invertiert</option></select>
-    <label for="aAlm" title="Alarmausgang des Treibers (Schleppfehler, Überstrom) – stoppt jede Fahrt">ALM (Treiber-Alarm)</label>
-    <select id="aAlm"><option value="0">nicht ausgewertet</option><option value="1">Alarm bei LOW</option><option value="2">Alarm bei HIGH</option></select>
+<!-- 3 set up the drive -->
+<section class="card panel" data-step="3" hidden>
+  <h2>Set up the drive</h2>
+  <p>The values are on the DIP switches of the HB808C driver and on the spindle. Steps per mm are measured in the
+    next step – a wrong value would otherwise make the drive move further than displayed.</p>
+  <div class="formgrid">
+    <label for="aPpr" title="Set on the HB808C with SW1–4 (control board: 4000)">Pulses per motor revolution</label><input type="number" id="aPpr" min="200" max="25600" step="1"><span></span>
+    <label for="aLead" title="Travel per spindle revolution, e.g. SFU1605 = 5 mm">Spindle pitch</label><input type="number" id="aLead" min="0.5" max="40" step="any"><span>mm</span>
+    <label for="aRatio" title="Motor revolutions per spindle revolution (belt/gear); directly coupled = 1">Gear ratio</label><input type="number" id="aRatio" min="0.1" max="100" step="any"><span>: 1</span>
+    <label>= steps per mm</label><b id="aSpmm">–</b><span></span>
+    <label for="aStroke" title="Longest move of the stroke calibration: a little more than the distance from the ram (top) to the die, at most 45 mm">Usable stroke</label><input type="number" id="aStroke" min="1" max="45" step="0.5"><span>mm</span>
+    <label for="aFmax" title="At this force the motor stops immediately. 20–30 kg is usually enough for bullets; lower protects parts in case of faults.">Max. force</label><input type="number" id="aFmax" min="1" max="50" step="0.5"><span>kg</span>
+    <label for="aEna" title="ENA disables the driver; a normally closed contact of the emergency stop contactor between ENA− and GND keeps it off even if the contactor welds (README, Drive)">ENA (driver enable)</label>
+    <select id="aEna"><option value="1">connected (recommended)</option><option value="0">not wired</option><option value="2">connected, inverted</option></select>
+    <label for="aAlm" title="Alarm output of the driver (following error, overcurrent) – stops every move">ALM (driver alarm)</label>
+    <select id="aAlm"><option value="0">not used</option><option value="1">Alarm on LOW</option><option value="2">Alarm on HIGH</option></select>
   </div>
   <div class="sub" id="aInfo">&nbsp;</div>
-  <div class="knoepfe"><button class="primaer sendet" id="aSetzen">Übernehmen und speichern</button></div>
-  <div class="unten"><button data-zurueck>Zurück</button><button class="primaer" data-weiter>Weiter</button></div>
+  <div class="buttons"><button class="primary sends" id="aApply">Apply and save</button></div>
+  <div class="lower"><button data-back>Back</button><button class="primary" data-next>Next</button></div>
 </section>
 
-<!-- 4 Antrieb prüfen -->
-<section class="karte panel" data-schritt="4" hidden>
-  <h2>Antrieb prüfen: Richtung und Weg</h2>
-  <p>Zwei kurze Fahrten nach oben. Erst danach erlaubt die Firmware die Hub-Kalibrierung und das Setzen – eine falsche
-    Richtung würde sonst ohne Kraftüberwachung gegen den oberen Anschlag fahren.</p>
-  <div class="gefahrkasten" id="pSperre" hidden></div>
-  <label class="bestaetigen"><input type="checkbox" id="pSicher"> <span>Presskopf steht mindestens 15 mm unter dem oberen Anschlag und über der Matrize. Keine Patrone, Hände aus dem Pressbereich, Not-Aus in Reichweite.</span></label>
-  <div class="schritt" id="p1"><div class="nr">1</div><div>
-    <b>Richtung</b>
-    <div class="sub">Fährt 2 mm nach oben. Beobachten, in welche Richtung sich der Presskopf bewegt.</div>
-    <div class="knoepfe"><button class="sendet" id="pRichtung">▲ 2 mm nach oben fahren</button></div>
-    <div class="frage" id="pFrage" hidden><b>In welche Richtung hat sich der Presskopf bewegt?</b>
-      <div class="knoepfe" style="margin-top:6px"><button id="pOben">Nach oben</button><button id="pUnten">Nach unten</button><button id="pNicht">Gar nicht</button></div></div>
-    <div class="ergebnis" id="p1t"></div></div></div>
-  <div class="schritt" id="p2"><div class="nr">2</div><div>
-    <b>Weg</b>
-    <div class="sub">Abstand vom Presskopf zu einem festen Punkt messen (Messschieber, Lineal), 10 mm nach oben fahren, wieder messen.</div>
-    <div class="knoepfe"><button class="sendet" id="pWeg">▲ 10 mm nach oben fahren</button>
-      <label>gemessen [mm] <input type="number" id="pGemessen" min="1" max="50" step="0.05" value="10"></label>
-      <button id="pWegOk">Übernehmen</button></div>
-    <div class="ergebnis" id="p2t"></div></div></div>
-  <div class="schritt" id="p3"><div class="nr">3</div><div>
-    <b>Bestätigen</b>
-    <div class="sub">Richtung und Weg stimmen. Wird Schritte/mm oder die Richtung später geändert, ist die Prüfung neu nötig.</div>
-    <div class="knoepfe"><button class="primaer sendet" id="pBestaetigen">Antrieb geprüft</button></div>
-    <div class="ergebnis" id="p3t"></div></div></div>
-  <div class="leiste" id="pTipp" style="margin-top:14px"><span class="sub">Tippbetrieb:</span>
-    <button class="sendet" data-tipp="mot up 5">▲ 5 mm</button><button class="sendet" data-tipp="mot up 1">▲ 1 mm</button>
-    <button class="sendet" data-tipp="mot down 1">▼ 1 mm</button><button class="sendet" data-tipp="mot down 5">▼ 5 mm</button>
-    <button class="stopp" data-c="x">STOPP</button></div>
-  <div class="unten"><button data-zurueck>Zurück</button><button class="primaer" data-weiter>Weiter</button></div>
+<!-- 4 check the drive -->
+<section class="card panel" data-step="4" hidden>
+  <h2>Check drive: direction and travel</h2>
+  <p>Two short moves upwards. Only then does the firmware allow the stroke calibration and seating – a wrong
+    direction would otherwise drive into the upper stop without force monitoring.</p>
+  <div class="dangerbox" id="pBlocked" hidden></div>
+  <label class="confirm"><input type="checkbox" id="pSafe"> <span>The ram is at least 15 mm below the upper stop and above the die. No cartridge, hands out of the press area, emergency stop within reach.</span></label>
+  <div class="step" id="p1"><div class="nr">1</div><div>
+    <b>Direction</b>
+    <div class="sub">Moves 2 mm up. Watch which way the ram moves.</div>
+    <div class="buttons"><button class="sends" id="pDirection">▲ Move up 2 mm</button></div>
+    <div class="question" id="pQuestion" hidden><b>Which way did the ram move?</b>
+      <div class="buttons" style="margin-top:6px"><button id="pUp">Up</button><button id="pDown">Down</button><button id="pNone">Not at all</button></div></div>
+    <div class="result" id="p1t"></div></div></div>
+  <div class="step" id="p2"><div class="nr">2</div><div>
+    <b>Path</b>
+    <div class="sub">Measure the distance from the ram to a fixed point (caliper, ruler), move up 10 mm, measure again.</div>
+    <div class="buttons"><button class="sends" id="pTravel">▲ Move up 10 mm</button>
+      <label>measured [mm] <input type="number" id="pMeasured" min="1" max="50" step="0.05" value="10"></label>
+      <button id="pTravelOk">Apply</button></div>
+    <div class="result" id="p2t"></div></div></div>
+  <div class="step" id="p3"><div class="nr">3</div><div>
+    <b>Confirm</b>
+    <div class="sub">Direction and travel are correct. If steps/mm or the direction are changed later, the check is needed again.</div>
+    <div class="buttons"><button class="primary sends" id="pConfirm">Drive checked</button></div>
+    <div class="result" id="p3t"></div></div></div>
+  <div class="toolbar" id="pJog" style="margin-top:14px"><span class="sub">Jog:</span>
+    <button class="sends" data-jog="mot up 5">▲ 5 mm</button><button class="sends" data-jog="mot up 1">▲ 1 mm</button>
+    <button class="sends" data-jog="mot down 1">▼ 1 mm</button><button class="sends" data-jog="mot down 5">▼ 5 mm</button>
+    <button class="stop" data-c="x">STOP</button></div>
+  <div class="lower"><button data-back>Back</button><button class="primary" data-next>Next</button></div>
 </section>
 
-<!-- 5 Hub kalibrieren -->
-<section class="karte panel" data-schritt="5" hidden>
-  <h2>Hub kalibrieren</h2>
+<!-- 5 calibrate the stroke -->
+<section class="card panel" data-step="5" hidden>
+  <h2>Calibrate stroke</h2>
   <p id="hText"></p>
-  <div class="gefahrkasten" id="hSperre" hidden></div>
-  <div class="formgitter">
-    <label for="hRueck" title="Nach dem Kalibrieren so weit über der Matrize stehen bleiben – das ist die Startposition jeder Patrone. 0 = zurück zur Position vor dem Kalibrieren">Danach stehen bleiben über der Matrize</label>
-    <input type="number" id="hRueck" min="0" max="45" step="0.5"><span>mm</span>
+  <div class="dangerbox" id="hBlocked" hidden></div>
+  <div class="formgrid">
+    <label for="hReturn" title="After calibrating, stop this far above the die – that is the start position of every cartridge. 0 = back to the position before calibrating">Then stop above the die at</label>
+    <input type="number" id="hReturn" min="0" max="45" step="0.5"><span>mm</span>
   </div>
-  <label class="bestaetigen"><input type="checkbox" id="hSicher"> <span>Matrize eingesetzt, keine Patrone und keine Hülse, nichts im Pressbereich. Der Presskopf steht über der Matrize.</span></label>
-  <div class="livewaage">
-    <div><div class="etikett">Position</div><span class="wert" id="hPos">–</span><span class="einh">mm</span></div>
-    <div><div class="etikett">Kraft</div><span class="wert" id="hKraft">–</span><span class="einh">kg</span></div>
-    <div class="sub" id="hZust">&nbsp;</div>
+  <label class="confirm"><input type="checkbox" id="hSafe"> <span>Die inserted, no cartridge and no case, nothing in the press area. The ram is above the die.</span></label>
+  <div class="livescale">
+    <div><div class="caption">Position</div><span class="value" id="hPos">–</span><span class="unit">mm</span></div>
+    <div><div class="caption">Force</div><span class="value" id="hForce">–</span><span class="unit">kg</span></div>
+    <div class="sub" id="hState">&nbsp;</div>
   </div>
-  <div class="knoepfe"><button class="primaer sendet" id="hStart">Hub kalibrieren</button><button class="stopp" data-c="x">STOPP</button></div>
-  <div class="ergebnis" id="hErg"></div>
-  <div class="leiste" style="margin-top:14px"><span class="sub">Tippbetrieb:</span>
-    <button class="sendet" data-tipp="mot up 5">▲ 5 mm</button><button class="sendet" data-tipp="mot up 1">▲ 1 mm</button>
-    <button class="sendet" data-tipp="mot down 1">▼ 1 mm</button><button class="sendet" data-tipp="mot down 5">▼ 5 mm</button></div>
-  <div class="unten"><button data-zurueck>Zurück</button><button class="primaer" data-weiter>Weiter</button></div>
+  <div class="buttons"><button class="primary sends" id="hStart">Calibrate stroke</button><button class="stop" data-c="x">STOP</button></div>
+  <div class="result" id="hResult"></div>
+  <div class="toolbar" style="margin-top:14px"><span class="sub">Jog:</span>
+    <button class="sends" data-jog="mot up 5">▲ 5 mm</button><button class="sends" data-jog="mot up 1">▲ 1 mm</button>
+    <button class="sends" data-jog="mot down 1">▼ 1 mm</button><button class="sends" data-jog="mot down 5">▼ 5 mm</button></div>
+  <div class="lower"><button data-back>Back</button><button class="primary" data-next>Next</button></div>
 </section>
 
-<!-- 6 Fertig -->
-<section class="karte panel" data-schritt="6" hidden>
-  <h2>Fertig</h2>
-  <div id="fListe"></div>
-  <div class="knoepfe"><button class="primaer sendet" id="fAbschliessen">Einrichtung abschließen</button></div>
-  <div class="ergebnis" id="fErg"></div>
-  <p><b>Nach jedem Einschalten</b> (Seite Setzen): mit eingesetzter Matrize <b>Tara</b>, dann <b>Hub kalibrieren</b> –
-    die Position des Antriebs ist nach dem Ausschalten unbekannt. Wege und Geschwindigkeiten des Setzens stehen unter
-    Einstellungen › Setzablauf.</p>
-  <div class="unten"><button data-zurueck>Zurück</button><a class="knopf primaer" href="/#setzen">Zum Setzen</a></div>
+<!-- 6 done -->
+<section class="card panel" data-step="6" hidden>
+  <h2>Done</h2>
+  <div id="fList"></div>
+  <div class="buttons"><button class="primary sends" id="fFinish">Complete setup</button></div>
+  <div class="result" id="fResult"></div>
+  <p><b>After every power-up</b> (Seating page): with the die inserted, <b>Tare</b>, then <b>Calibrate stroke</b> – the position of the drive is unknown after switching off. Paths and speeds of seating are under Settings ›
+    Seating sequence.</p>
+  <div class="lower"><button data-back>Back</button><a class="button primary" href="/#seating">Go to seating</a></div>
 </section>
 </main>
-<div class="stoppleiste" id="stoppleiste" hidden><span id="stoppText">Antrieb fährt</span>
-  <button class="stopp" data-c="x" title="Taste Esc">STOPP</button></div>
-<div class="meldungen" id="meldungen" role="status" aria-live="polite"></div>
+<div class="stopbar" id="stopBar" hidden><span id="stopText">Drive moving</span>
+  <button class="stop" data-c="x" title="Esc key">STOP</button></div>
+<div class="notices" id="notices" role="status" aria-live="polite"></div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const SCHRITTE=["Sicherheit","WLAN","Waage","Antrieb","Antrieb prüfen","Hub","Fertig"];
-const ERREGUNG_V=5;                                           // Brückenspeisung (config.h ERREGUNG_V)
-const EINR_GEPRUEFT=1,EINR_FERTIG=2;                          // Bits wie EINR_* in settings.h
-let D=null,pn=null,ln=null,logRest="",logGeladen=false,offlineSeit=Date.now(),datenNr=0,wl=null;
-let aktiv=0,beschaeftigt=false;
-const lokal={taraOk:false,kalOk:false,gespeichert:false,richtungOk:false,wegGefahren:false,wegOk:false,frage:false,hubVersucht:false};
+const STEPS=["Safety","WLAN","Scale","Drive","Check drive","Stroke","Done"];
+const EXCITATION_V=5;                                         // bridge excitation (config.h EXCITATION_V)
+const SETUP_DRIVE_CHECKED=1,SETUP_DONE=2;                     // bits as SETUP_* in settings.h
+let D=null,pn=null,ln=null,logRest="",logLoaded=false,offlineSince=Date.now(),dataNr=0,wl=null;
+let active=0,busy=false;
+const local={tareOk:false,calOk:false,saved:false,directionOk:false,travelled:false,travelOk:false,question:false,strokeTried:false};
 const f=(v,d)=>isFinite(v)?Number(v).toLocaleString(LOC(),{minimumFractionDigits:d,maximumFractionDigits:d}):"–";
-const zahl=id=>parseFloat(String($(id).value).replace(",","."));
-const schlaf=ms=>new Promise(r=>setTimeout(r,ms));
-const ssLesen=k=>{try{return sessionStorage.getItem(k);}catch(e){return null;}};
-const ssSchreiben=(k,v)=>{try{sessionStorage.setItem(k,v);}catch(e){}};
-let sicherOk=ssLesen("wz_einr_sicher")==="1";
-$("sicherOk").checked=sicherOk;
+const fieldNum=id=>parseFloat(String($(id).value).replace(",","."));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ssRead=k=>{try{return sessionStorage.getItem(k);}catch(e){return null;}};
+const ssWrite=(k,v)=>{try{sessionStorage.setItem(k,v);}catch(e){}};
+let safetyOk=ssRead("osp_setup_safe")==="1";
+$("safetyOk").checked=safetyOk;
 
-// ---------- Rückmeldungen (Antworten des Pico nach einem Befehl, Fehler immer) ----------
-let rmBis=0;
-function meldung(text,art){
-  const box=$("meldungen"),el=document.createElement("div");
-  el.className="meldung"+(art?" "+art:"");el.textContent=text;box.appendChild(el);
+// ---------- Notices (the Pico's replies after a command, errors always) ----------
+let replyUntil=0;
+function notify(text,kind){
+  const box=$("notices"),el=document.createElement("div");
+  el.className="notice"+(kind?" "+kind:"");el.textContent=text;box.appendChild(el);
   while(box.children.length>4)box.firstChild.remove();
-  setTimeout(()=>el.remove(),art==="fehler"?9000:art==="warn"?7000:4000);
+  setTimeout(()=>el.remove(),kind==="error"?9000:kind==="warn"?7000:4000);
 }
-const RM_FEHLER=/ERROR|ALARM|sensor fault|invalid|unknown/i;
-const RM_WARN=/aborted|refused|\b(not|no|first)\b|Note:|warn|Drive (still )?moving/i;
-function logAufnehmen(neu){
-  const s=logRest+neu,k=s.lastIndexOf("\n");
+const MSG_ERROR=/ERROR|ALARM|sensor fault|invalid|unknown/i;
+const MSG_WARN=/aborted|refused|\b(not|no|first)\b|Note:|warn|Drive (still )?moving/i;
+function takeLog(next){
+  const s=logRest+next,k=s.lastIndexOf("\n");
   if(k<0){logRest=s;return;}
   logRest=s.slice(k+1);
-  if(!logGeladen)return;                                      // erste Antwort = alter Verlauf
-  const jetzt=Date.now(),l=[];
+  if(!logLoaded)return;                                       // first reply = old history
+  const now=Date.now(),l=[];
   for(const z of s.slice(0,k).split("\n")){
     if(!z.startsWith("#")||z.startsWith("#CFG"))continue;
     const t=z.replace(/^#\s*/,"").trim();
     if(!t||/^[-=]{3}/.test(t))continue;
-    const art=RM_FEHLER.test(t)?"fehler":RM_WARN.test(t)?"warn":"";
-    if(jetzt<rmBis||art==="fehler")l.push([t,art]);
+    const kind=MSG_ERROR.test(t)?"error":MSG_WARN.test(t)?"warn":"";
+    if(now<replyUntil||kind==="error")l.push([t,kind]);
   }
-  for(const [t,art] of l.slice(0,3))meldung(t,art);
+  for(const [t,kind] of l.slice(0,3))notify(t,kind);
 }
-async function befehl(c){
-  rmBis=Date.now()+3500;
-  try{const r=await fetch("/cmd",{method:"POST",headers:{"X-Waegezelle":"1"},body:new URLSearchParams({c})});
-    if(!r.ok)meldung(T("Befehl „{0}“ abgelehnt (HTTP {1})",c,r.status),"fehler");
+async function command(c){
+  replyUntil=Date.now()+3500;
+  try{const r=await fetch("/cmd",{method:"POST",headers:{"X-OpenSmartPress":"1"},body:new URLSearchParams({c})});
+    if(!r.ok)notify(T("Command “{0}” rejected (HTTP {1})",c,r.status),"error");
     return r.ok;}
-  catch(e){meldung(T("Befehl „{0}“ nicht gesendet – keine Verbindung",c),"fehler");return false;}
+  catch(e){notify(T("Command “{0}” not sent – no connection",c),"error");return false;}
 }
-document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>befehl(b.dataset.c));
-document.addEventListener("keydown",e=>{if(e.key==="Escape")befehl("x");});   // Esc = STOPP
+document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>command(b.dataset.c));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")command("x");});   // Esc = STOP
 
-// ---------- Abfrage ----------
-async function abfragen(){
-  let mehr=false;
+// ---------- Polling ----------
+async function poll(){
+  let more=false;
   try{
     const q=new URLSearchParams();
     if(pn!==null)q.set("p",pn);
     if(ln!==null)q.set("l",ln);
-    const ac=new AbortController(),zl=setTimeout(()=>ac.abort(),2500);
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),2500);
     try{
-      const d=await (await fetch("/daten?"+q,{cache:"no-store",signal:ac.signal})).json();
-      offlineSeit=0;pn=d.pn;logAufnehmen(d.log);ln=d.ln;logGeladen=true;
-      D=d;datenNr++;mehr=!!d.mehr;zeigen();
-    }finally{clearTimeout(zl);}
-  }catch(e){if(!offlineSeit)offlineSeit=Date.now();zeigen();}
-  setTimeout(abfragen,mehr?0:300);
+      const d=await (await fetch("/data?"+q,{cache:"no-store",signal:ac.signal})).json();
+      offlineSince=0;pn=d.pn;takeLog(d.log);ln=d.ln;logLoaded=true;
+      D=d;dataNr++;more=!!d.more;render();
+    }finally{clearTimeout(timer);}
+  }catch(e){if(!offlineSince)offlineSince=Date.now();render();}
+  setTimeout(poll,more?0:300);
 }
-async function wlanAbfragen(){
-  if(aktiv===1||!wl){try{wl=await (await fetch("/wlan/status",{cache:"no-store"})).json();zeigen();}catch(e){}}
-  setTimeout(wlanAbfragen,3000);
+async function pollWifi(){
+  if(active===1||!wl){try{wl=await (await fetch("/wifi/status",{cache:"no-store"})).json();render();}catch(e){}}
+  setTimeout(pollWifi,3000);
 }
-// nächste /daten-Antwort, bis bed(D) gilt
-async function warteBis(bed,ms,text){
+// next /data reply until cond(D) holds
+async function waitFor(cond,ms,text){
   const t0=Date.now();
   for(;;){
-    const n=datenNr;
-    while(datenNr===n){if(Date.now()-t0>ms)throw new Error(text);await schlaf(50);}
-    if(bed(D))return D;
+    const n=dataNr;
+    while(dataNr===n){if(Date.now()-t0>ms)throw new Error(text);await sleep(50);}
+    if(cond(D))return D;
   }
 }
-// Auftrag der Firmware (Tara, Kalibrieren): läuft er an und endet er? (/daten: auftrag)
-async function auftrag(c){
-  if(!await befehl(c))return false;
-  try{await warteBis(d=>!!d.auftrag,2500,"");}catch(e){return false;}   // Grund steht in der Rückmeldung
-  await warteBis(d=>!d.auftrag,60000,T("Auftrag dauert zu lange."));
+// Job of the firmware (tare, calibration): does it start and end? (/data: job)
+async function runJob(c){
+  if(!await command(c))return false;
+  try{await waitFor(d=>!!d.job,2500,"");}catch(e){return false;}        // the reason is in the notice
+  await waitFor(d=>!d.job,60000,T("Job takes too long."));
   return true;
 }
-// Fahrt: startet sie (Position ändert sich oder läuft) und endet sie? Liefert den Stoppgrund.
-async function fahren(c,ms){
+// Move: does it start (position changes or running) and end? Returns the stop reason.
+async function move(c,ms){
   const p0=D.mot.pos;
-  if(!await befehl(c))throw new Error(T("Befehl nicht gesendet."));
-  try{await warteBis(d=>d.mot.lauf||d.mot.pos!==p0,3000,"");}
-  catch(e){throw new Error(T("Fahrt nicht gestartet – Meldung unten rechts beachten."));}
-  await warteBis(d=>!d.mot.lauf,ms||60000,T("Fahrt dauert zu lange."));
-  return D.mot.stopp;
+  if(!await command(c))throw new Error(T("Command not sent."));
+  try{await waitFor(d=>d.mot.running||d.mot.pos!==p0,3000,"");}
+  catch(e){throw new Error(T("Move did not start – see the message at the bottom right."));}
+  await waitFor(d=>!d.mot.running,ms||60000,T("Move takes too long."));
+  return D.mot.stop;
 }
-// Ablauf mit gesperrten Knöpfen; Fehler als Meldung
-async function ablauf(fn){
-  if(beschaeftigt)return;
-  beschaeftigt=true;zeigen();
-  try{await fn();}catch(e){if(e&&e.message)meldung(e.message,"warn");}
-  finally{beschaeftigt=false;zeigen();}
+// sequence with locked buttons; errors as a notice
+async function runLocked(fn){
+  if(busy)return;
+  busy=true;render();
+  try{await fn();}catch(e){if(e&&e.message)notify(e.message,"warn");}
+  finally{busy=false;render();}
 }
 
-// ---------- Zustand der Schritte ----------
-const gramm=c=>D?(c-D.cfg.tara)/D.cfg.faktor:NaN;
+// ---------- State of the steps ----------
+const grams=c=>D?(c-D.cfg.tare)/D.cfg.factor:NaN;
 const rateOk=()=>D&&D.cfg.rate>=500;
-const offline=()=>!!offlineSeit&&Date.now()-offlineSeit>1200;
-function erledigt(i){
+const offline=()=>!!offlineSince&&Date.now()-offlineSince>1200;
+function isDone(i){
   if(!D)return false;
-  const m=D.mot,e=D.cfg.einr||0;
-  return [sicherOk,!!(wl&&wl.verb)||!offline(),!!D.cfg.kal&&rateOk(),!!m.ok,!!(e&EINR_GEPRUEFT),!!m.akt,!!(e&EINR_FERTIG)][i];
+  const m=D.mot,e=D.cfg.setup||0;
+  return [safetyOk,!!(wl&&wl.connected)||!offline(),!!D.cfg.cal&&rateOk(),!!m.ok,!!(e&SETUP_DRIVE_CHECKED),!!m.cur,!!(e&SETUP_DONE)][i];
 }
-function schrittZeigen(i){
-  aktiv=Math.max(0,Math.min(SCHRITTE.length-1,i));
-  document.querySelectorAll(".panel").forEach(p=>p.hidden=+p.dataset.schritt!==aktiv);
-  if(aktiv===3)antriebFormFuellen();
-  if(aktiv===5)$("hRueck").value=D?String(D.mot.kr):"";
-  if(aktiv===2&&D&&!rateOk()&&!beschaeftigt)ablauf(rateSetzen);   // Waage braucht 2000 SPS: gleich einstellen
-  try{history.replaceState(null,"","#s"+aktiv);}catch(e){}
-  window.scrollTo(0,0);zeigen();
+function showStep(i){
+  active=Math.max(0,Math.min(STEPS.length-1,i));
+  document.querySelectorAll(".panel").forEach(p=>p.hidden=+p.dataset.step!==active);
+  if(active===3)fillDriveForm();
+  if(active===5)$("hReturn").value=D?String(D.mot.cal_return):"";
+  if(active===2&&D&&!rateOk()&&!busy)runLocked(setRate);          // the scale needs 2000 SPS: set it right away
+  try{history.replaceState(null,"","#s"+active);}catch(e){}
+  window.scrollTo(0,0);render();
 }
-document.querySelectorAll("[data-weiter]").forEach(b=>b.onclick=()=>schrittZeigen(aktiv+1));
-document.querySelectorAll("[data-zurueck]").forEach(b=>b.onclick=()=>schrittZeigen(aktiv-1));
-$("sicherOk").onchange=e=>{sicherOk=e.target.checked;ssSchreiben("wz_einr_sicher",sicherOk?"1":"0");zeigen();};
-$("spaeter").onclick=()=>ssSchreiben("wz_einr_spaeter","1");   // Hauptseite leitet in diesem Tab nicht mehr um
+document.querySelectorAll("[data-next]").forEach(b=>b.onclick=()=>showStep(active+1));
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>showStep(active-1));
+$("safetyOk").onchange=e=>{safetyOk=e.target.checked;ssWrite("osp_setup_safe",safetyOk?"1":"0");render();};
+$("later").onclick=()=>ssWrite("osp_setup_later","1");         // the main page no longer redirects in this tab
 
-// ---------- 2 Waage ----------
-async function rateSetzen(){
-  if(!await befehl("r 2000"))return;
-  await warteBis(d=>d.cfg.stufe===2000||d.cfg.rate>=500,8000,T("Datenrate wurde nicht übernommen."));
+// ---------- 2 scale ----------
+async function setRate(){
+  if(!await command("r 2000"))return;
+  await waitFor(d=>d.cfg.rate_name===2000||d.cfg.rate>=500,8000,T("Data rate was not applied."));
 }
-$("gRate").onclick=()=>ablauf(rateSetzen);
-$("gTara").onclick=()=>ablauf(async()=>{lokal.taraOk=await auftrag("t");lokal.gespeichert=false;});
-$("gKal").onclick=()=>ablauf(async()=>{
-  const g=zahl("gGewicht");
-  if(!(g>=100&&g<=D.cfg.nennlast)){$("gGewicht").focus();throw new Error(T("Gewicht zwischen 100 g und {0} g eingeben.",f(D.cfg.nennlast,0)));}
-  if(!lokal.taraOk&&!confirm(T("Tara wurde in diesem Durchgang noch nicht gesetzt. Trotzdem mit dem bisherigen Nullpunkt kalibrieren?")))return;
-  const alt=D.cfg.faktor;
-  lokal.kalOk=await auftrag("k "+g)&&D.cfg.faktor!==alt;lokal.gespeichert=false;
+$("gRate").onclick=()=>runLocked(setRate);
+$("gTare").onclick=()=>runLocked(async()=>{local.tareOk=await runJob("t");local.saved=false;});
+$("gCal").onclick=()=>runLocked(async()=>{
+  const g=fieldNum("gWeight");
+  if(!(g>=100&&g<=D.cfg.rated)){$("gWeight").focus();throw new Error(T("Enter a weight between 100 g and {0} g.",f(D.cfg.rated,0)));}
+  if(!local.tareOk&&!confirm(T("Tare has not been set in this run yet. Calibrate with the previous zero point anyway?")))return;
+  const old=D.cfg.factor;
+  local.calOk=await runJob("k "+g)&&D.cfg.factor!==old;local.saved=false;
 });
-$("gSpeichern").onclick=()=>ablauf(async()=>{if(await befehl("s"))lokal.gespeichert=true;});
-function empfindlichkeit(){return Math.abs(D.cfg.faktor)*D.cfg.nennlast*D.cfg.uv/1000/ERREGUNG_V;}   // mV/V
-function waageZeigen(){
-  const c=D.cfg,g=gramm(D.w);
-  $("gWert").textContent=f(g,1);
-  $("gSub").textContent=c.kal?T("Faktor {0} Counts/g",f(c.faktor,4)):T("nicht kalibriert – Schätzwert");
+$("gSave").onclick=()=>runLocked(async()=>{if(await command("s"))local.saved=true;});
+function sensitivity(){return Math.abs(D.cfg.factor)*D.cfg.rated*D.cfg.uv/1000/EXCITATION_V;}        // mV/V
+function showScale(){
+  const c=D.cfg,g=grams(D.w);
+  $("gValue").textContent=f(g,1);
+  $("gSub").textContent=c.cal?T("Factor {0} counts/g",f(c.factor,4)):T("not calibrated – estimate");
   const r1=rateOk();
   $("g1").classList.toggle("ok",r1);
-  $("g1t").textContent=T("jetzt {0} SPS",f(c.rate,0))+(r1?"":" – "+T("für den Antrieb mindestens 500 SPS"));
-  $("g2").classList.toggle("ok",lokal.taraOk);
-  $("g3").classList.toggle("ok",lokal.kalOk||!!c.kal);
-  const mvv=empfindlichkeit(),plausibel=mvv>=0.5&&mvv<=4;
-  $("g3t").innerHTML=c.kal?T("Faktor <b>{0}</b> Counts/g, Empfindlichkeit <b>{1} mV/V</b>",f(c.faktor,4),f(mvv,3))+
-    (plausibel?"":' · <span class="warn">'+T("ungewöhnlich (üblich 1–2 mV/V) – Gewicht und Verdrahtung prüfen")+'</span>')+
-    (lokal.kalOk?"":' · '+T("schon kalibriert; neu kalibrieren nur nach Änderungen an Zelle oder Verdrahtung")):"";
-  const tol=Math.max(5,0.005*(zahl("gGewicht")||5000)),nullOk=Math.abs(g)<=tol;
-  $("g4").classList.toggle("ok",lokal.gespeichert);
-  $("g4t").innerHTML=!c.kal?"":nullOk?'<span class="ok">'+T("Nullpunkt stimmt ({0} g)",f(g,1))+'</span>':
-    '<span class="warn">'+T("Anzeige {0} g – Gewicht abgenommen? Sonst Tara und Kalibrierung wiederholen.",f(g,1))+'</span>';
-  const s=beschaeftigt||!!D.auftrag||!!D.mot.lauf||offline();
-  $("gRate").disabled=s||c.stufe===2000;$("gTara").disabled=s;$("gKal").disabled=s||!r1;$("gSpeichern").disabled=s||!c.kal;
+  $("g1t").textContent=T("now {0} SPS",f(c.rate,0))+(r1?"":" – "+T("the drive needs at least 500 SPS"));
+  $("g2").classList.toggle("ok",local.tareOk);
+  $("g3").classList.toggle("ok",local.calOk||!!c.cal);
+  const mvv=sensitivity(),plausible=mvv>=0.5&&mvv<=4;
+  $("g3t").innerHTML=c.cal?T("Factor <b>{0}</b> counts/g, sensitivity <b>{1} mV/V</b>",f(c.factor,4),f(mvv,3))+
+    (plausible?"":' · <span class="warn">'+T("unusual (typically 1–2 mV/V) – check weight and wiring")+'</span>')+
+    (local.calOk?"":' · '+T("already calibrated; recalibrate only after changes to the cell or wiring")):"";
+  const tol=Math.max(5,0.005*(fieldNum("gWeight")||5000)),zeroOk=Math.abs(g)<=tol;
+  $("g4").classList.toggle("ok",local.saved);
+  $("g4t").innerHTML=!c.cal?"":zeroOk?'<span class="ok">'+T("Zero point correct ({0} g)",f(g,1))+'</span>':
+    '<span class="warn">'+T("Reading {0} g – weight removed? Otherwise repeat tare and calibration.",f(g,1))+'</span>';
+  const s=busy||!!D.job||!!D.mot.running||offline();
+  $("gRate").disabled=s||c.rate_name===2000;$("gTare").disabled=s;$("gCal").disabled=s||!r1;$("gSave").disabled=s||!c.cal;
 }
 
-// ---------- 3 Antrieb einstellen ----------
-const AFORM="wz_einr_antrieb";
-function antriebFormFuellen(){
+// ---------- 3 set up the drive ----------
+const AFORM="osp_setup_drive";
+function fillDriveForm(){
   if(!D)return;
   const m=D.mot;
-  let w=null;try{w=JSON.parse(localStorage.getItem(AFORM)||"null");}catch(e){}
-  if(!w||!m.ok||Math.abs(w.ppr*w.ueb/w.steig-m.spmm)>0.01)w={ppr:m.ok?Math.round(m.spmm*5):4000,steig:5,ueb:1};
-  $("aPpr").value=w.ppr;$("aSteig").value=w.steig;$("aUeb").value=w.ueb;
-  $("aHub").value=m.hub;$("aFmax").value=Math.round(Math.min(m.fmax,D.cfg.nennlast)/100)/10;
-  $("aEna").value=String(m.enam);$("aAlm").value=String(m.alm_m);
-  antriebRechnen();
+  let w=null;try{w=JSON.parse(localStorage.getItem(AFORM)||"zero");}catch(e){}
+  if(!w||!m.ok||Math.abs(w.ppr*w.ratio/w.lead-m.spmm)>0.01)w={ppr:m.ok?Math.round(m.spmm*5):4000,lead:5,ratio:1};
+  $("aPpr").value=w.ppr;$("aLead").value=w.lead;$("aRatio").value=w.ratio;
+  $("aStroke").value=m.stroke;$("aFmax").value=Math.round(Math.min(m.fmax,D.cfg.rated)/100)/10;
+  $("aEna").value=String(m.ena_mode);$("aAlm").value=String(m.alm_mode);
+  computeDrive();
 }
-function antriebWerte(){
-  const ppr=zahl("aPpr"),steig=zahl("aSteig"),ueb=zahl("aUeb");
-  return {ppr,steig,ueb,spmm:ppr*ueb/steig,hub:zahl("aHub"),fmax:zahl("aFmax"),ena:+$("aEna").value,alm:+$("aAlm").value};
+function driveValues(){
+  const ppr=fieldNum("aPpr"),lead=fieldNum("aLead"),ratio=fieldNum("aRatio");
+  return {ppr,lead,ratio,spmm:ppr*ratio/lead,stroke:fieldNum("aStroke"),fmax:fieldNum("aFmax"),ena:+$("aEna").value,alm:+$("aAlm").value};
 }
-function antriebRechnen(){
-  const w=antriebWerte(),ok=w.spmm>0&&isFinite(w.spmm);
+function computeDrive(){
+  const w=driveValues(),ok=w.spmm>0&&isFinite(w.spmm);
   $("aSpmm").textContent=ok?f(w.spmm,3):"–";
-  $("aInfo").textContent=ok?T("Höchste Geschwindigkeit {0} mm/s (20 kHz Schrittfrequenz), 1 Schritt = {1} µm",f(20000/w.spmm,1),f(1000/w.spmm,2)):"";
+  $("aInfo").textContent=ok?T("Highest speed {0} mm/s (20 kHz step frequency), 1 step = {1} µm",f(20000/w.spmm,1),f(1000/w.spmm,2)):"";
 }
-["aPpr","aSteig","aUeb"].forEach(id=>$(id).oninput=antriebRechnen);
-$("aSetzen").onclick=()=>ablauf(async()=>{
-  const w=antriebWerte(),nl=D.cfg.nennlast/1000;
-  const fehler=!(w.ppr>=200&&w.ppr<=25600)?"aPpr":!(w.steig>=0.5&&w.steig<=40)?"aSteig":!(w.ueb>=0.1&&w.ueb<=100)?"aUeb":
-    !(w.spmm>0&&w.spmm<=100000)?"aPpr":!(w.hub>=1&&w.hub<=45)?"aHub":!(w.fmax>=1&&w.fmax<=nl)?"aFmax":null;
-  if(fehler){$(fehler).focus();throw new Error(T("Wert prüfen: {0}",$(fehler).labels[0].textContent));}
-  if(w.ena===0&&!confirm(T("Ohne ENA hängt der Not-Aus allein an der Treiberversorgung. Trotzdem ohne ENA fortfahren?")))return;
+["aPpr","aLead","aRatio"].forEach(id=>$(id).oninput=computeDrive);
+$("aApply").onclick=()=>runLocked(async()=>{
+  const w=driveValues(),nl=D.cfg.rated/1000;
+  const badField=!(w.ppr>=200&&w.ppr<=25600)?"aPpr":!(w.lead>=0.5&&w.lead<=40)?"aLead":!(w.ratio>=0.1&&w.ratio<=100)?"aRatio":
+    !(w.spmm>0&&w.spmm<=100000)?"aPpr":!(w.stroke>=1&&w.stroke<=45)?"aStroke":!(w.fmax>=1&&w.fmax<=nl)?"aFmax":null;
+  if(badField){$(badField).focus();throw new Error(T("Check value: {0}",$(badField).labels[0].textContent));}
+  if(w.ena===0&&!confirm(T("Without ENA the emergency stop relies on the driver supply alone. Continue without ENA anyway?")))return;
   const spmm=Math.round(w.spmm*1000)/1000;
-  for(const c of ["mp spmm "+spmm,"mp stroke "+w.hub,"mp fmax "+Math.round(w.fmax*1000),"mp ena "+w.ena,"mp alm "+w.alm])
-    if(!await befehl(c))return;
-  await warteBis(d=>Math.abs(d.mot.spmm-spmm)<0.01&&Math.abs(d.mot.hub-w.hub)<0.01&&d.mot.enam===w.ena&&d.mot.alm_m===w.alm,
-    3000,T("Werte wurden nicht übernommen – Meldung prüfen."));
-  try{localStorage.setItem(AFORM,JSON.stringify({ppr:w.ppr,steig:w.steig,ueb:w.ueb}));}catch(e){}
-  await befehl("s");
-  meldung(T("Antrieb eingestellt und gespeichert."),"");
+  for(const c of ["mp spmm "+spmm,"mp stroke "+w.stroke,"mp fmax "+Math.round(w.fmax*1000),"mp ena "+w.ena,"mp alm "+w.alm])
+    if(!await command(c))return;
+  await waitFor(d=>Math.abs(d.mot.spmm-spmm)<0.01&&Math.abs(d.mot.stroke-w.stroke)<0.01&&d.mot.ena_mode===w.ena&&d.mot.alm_mode===w.alm,
+    3000,T("Values were not applied – check the message."));
+  try{localStorage.setItem(AFORM,JSON.stringify({ppr:w.ppr,lead:w.lead,ratio:w.ratio}));}catch(e){}
+  await command("s");
+  notify(T("Drive set up and saved."),"");
 });
 
-// ---------- 4 Antrieb prüfen ----------
-function fahrSperre(){                                        // Grund, warum hier keine Fahrt möglich ist (oder "")
-  if(!D)return T("keine Verbindung");
-  if(!sicherOk)return T("Zuerst die Sicherheitshinweise bestätigen (Schritt 1).");
-  if(!D.cfg.kal)return T("Zuerst die Waage kalibrieren (Schritt 3) – ohne Kraftüberwachung fährt der Antrieb nicht.");
-  if(!rateOk())return T("Datenrate unter 500 SPS – in Schritt 3 einstellen.");
-  if(!D.mot.ok)return T("Zuerst den Antrieb einstellen (Schritt 4).");
-  if(D.mot.alm)return T("Der Treiber meldet Alarm – Ursache beheben (Verdrahtung, Einstellung ALM).");
+// ---------- 4 check the drive ----------
+function moveBlocked(){                                       // reason why no move is possible here (or "")
+  if(!D)return T("no connection");
+  if(!safetyOk)return T("First confirm the safety notes (step 1).");
+  if(!D.cfg.cal)return T("First calibrate the scale (step 3) – the drive does not move without force monitoring.");
+  if(!rateOk())return T("Data rate below 500 SPS – set it in step 3.");
+  if(!D.mot.ok)return T("First set up the drive (step 4).");
+  if(D.mot.alm)return T("The driver reports an alarm – fix the cause (wiring, ALM setting).");
   return "";
 }
-$("pRichtung").onclick=()=>ablauf(async()=>{
-  lokal.richtungOk=false;lokal.frage=false;lokal.wegGefahren=false;lokal.wegOk=false;$("p1t").textContent="";
-  await fahren("mot up 2");
-  lokal.frage=true;
+$("pDirection").onclick=()=>runLocked(async()=>{
+  local.directionOk=false;local.question=false;local.travelled=false;local.travelOk=false;$("p1t").textContent="";
+  await move("mot up 2");
+  local.question=true;
 });
-$("pOben").onclick=()=>{lokal.frage=false;lokal.richtungOk=true;$("p1t").innerHTML='<span class="ok">'+T("Richtung stimmt.")+'</span>';zeigen();};
-$("pUnten").onclick=()=>ablauf(async()=>{
-  lokal.frage=false;
-  const neu=D.mot.dir?0:1;
-  if(!await befehl("mp dir "+neu))return;
-  await warteBis(d=>d.mot.dir===neu,3000,T("Richtung wurde nicht umgestellt."));
-  $("p1t").innerHTML='<span class="warn">'+T("Richtung umgestellt – den Test bitte wiederholen.")+'</span>';
+$("pUp").onclick=()=>{local.question=false;local.directionOk=true;$("p1t").innerHTML='<span class="ok">'+T("Direction is correct.")+'</span>';render();};
+$("pDown").onclick=()=>runLocked(async()=>{
+  local.question=false;
+  const next=D.mot.dir?0:1;
+  if(!await command("mp dir "+next))return;
+  await waitFor(d=>d.mot.dir===next,3000,T("Direction was not changed."));
+  $("p1t").innerHTML='<span class="warn">'+T("Direction reversed – please repeat the test.")+'</span>';
 });
-$("pNicht").onclick=()=>{lokal.frage=false;
-  $("p1t").innerHTML='<span class="warn">'+T("Keine Bewegung: Treiberversorgung und Not-Aus prüfen, Motorstecker, Verdrahtung PUL/DIR und die Einstellung ENA (Schritt 4).")+'</span>';zeigen();};
-$("pWeg").onclick=()=>ablauf(async()=>{lokal.wegOk=false;await fahren("mot up 10");lokal.wegGefahren=true;$("pGemessen").value="10";$("pGemessen").focus();});
-$("pWegOk").onclick=()=>ablauf(async()=>{
-  const g=zahl("pGemessen");
-  if(!(g>=1&&g<=50)){$("pGemessen").focus();return;}
-  if(Math.abs(g-10)<=0.2){lokal.wegOk=true;$("p2t").innerHTML='<span class="ok">'+T("Weg stimmt ({0} mm).",f(g,2))+'</span>';return;}
-  const alt=D.mot.spmm,neu=Math.round(alt*10/g*1000)/1000;
-  if(!confirm(T("Gemessen {0} mm statt 10 mm. Schritte pro mm von {1} auf {2} korrigieren und den Test wiederholen?",f(g,2),f(alt,3),f(neu,3))))return;
-  if(!await befehl("mp spmm "+neu))return;
-  await warteBis(d=>Math.abs(d.mot.spmm-neu)<0.01,3000,T("Schritte pro mm wurden nicht übernommen."));
+$("pNone").onclick=()=>{local.question=false;
+  $("p1t").innerHTML='<span class="warn">'+T("No movement: check the driver supply and emergency stop, motor connector, PUL/DIR wiring and the ENA setting (step 4).")+'</span>';render();};
+$("pTravel").onclick=()=>runLocked(async()=>{local.travelOk=false;await move("mot up 10");local.travelled=true;$("pMeasured").value="10";$("pMeasured").focus();});
+$("pTravelOk").onclick=()=>runLocked(async()=>{
+  const g=fieldNum("pMeasured");
+  if(!(g>=1&&g<=50)){$("pMeasured").focus();return;}
+  if(Math.abs(g-10)<=0.2){local.travelOk=true;$("p2t").innerHTML='<span class="ok">'+T("Travel is correct ({0} mm).",f(g,2))+'</span>';return;}
+  const old=D.mot.spmm,next=Math.round(old*10/g*1000)/1000;
+  if(!confirm(T("Measured {0} mm instead of 10 mm. Correct steps per mm from {1} to {2} and repeat the test?",f(g,2),f(old,3),f(next,3))))return;
+  if(!await command("mp spmm "+next))return;
+  await waitFor(d=>Math.abs(d.mot.spmm-next)<0.01,3000,T("Steps per mm were not applied."));
   try{localStorage.removeItem(AFORM);}catch(e){}
-  lokal.wegGefahren=false;
-  $("p2t").innerHTML='<span class="warn">'+T("Schritte pro mm korrigiert – bitte erneut 10 mm fahren und messen.")+'</span>';
+  local.travelled=false;
+  $("p2t").innerHTML='<span class="warn">'+T("Steps per mm corrected – please move 10 mm again and measure.")+'</span>';
 });
-$("pBestaetigen").onclick=()=>ablauf(async()=>{
-  if(!await befehl("setup drive ok"))return;
-  await warteBis(d=>!!(d.cfg.einr&EINR_GEPRUEFT),3000,T("Bestätigung wurde nicht übernommen."));
-  await befehl("s");
+$("pConfirm").onclick=()=>runLocked(async()=>{
+  if(!await command("setup drive ok"))return;
+  await waitFor(d=>!!(d.cfg.setup&SETUP_DRIVE_CHECKED),3000,T("Confirmation was not applied."));
+  await command("s");
 });
-document.querySelectorAll("[data-tipp]").forEach(b=>b.onclick=()=>ablauf(async()=>{await fahren(b.dataset.tipp);}));
-function pruefenZeigen(){
-  const m=D.mot,sperre=fahrSperre(),geprueft=!!(D.cfg.einr&EINR_GEPRUEFT);
-  $("pSperre").hidden=!sperre;$("pSperre").textContent=sperre;
-  const frei=!sperre&&$("pSicher").checked&&!beschaeftigt&&!m.lauf&&!D.auftrag&&!offline();
-  $("p1").classList.toggle("ok",lokal.richtungOk||geprueft&&!lokal.frage);
-  $("p2").classList.toggle("ok",lokal.wegOk||geprueft&&!lokal.wegGefahren);
-  $("p3").classList.toggle("ok",geprueft);
-  $("pFrage").hidden=!lokal.frage;
-  $("pRichtung").disabled=!frei||lokal.frage;
-  $("pWeg").disabled=!frei||!lokal.richtungOk;
-  $("pWegOk").disabled=!frei||!lokal.wegGefahren;$("pGemessen").disabled=!lokal.wegGefahren;
-  $("pBestaetigen").disabled=!frei||!(lokal.richtungOk&&lokal.wegOk)||geprueft;
-  $("p3t").innerHTML=geprueft?'<span class="ok">'+T("Antrieb ist geprüft.")+'</span>':"";
-  // Tippen erst, wenn die Richtung feststeht (vorher wäre ▼ womöglich ▲)
-  $("pTipp").querySelectorAll("[data-tipp]").forEach(b=>b.disabled=!frei||!(lokal.richtungOk||geprueft));
-  [$("pOben"),$("pUnten"),$("pNicht")].forEach(b=>b.disabled=beschaeftigt);
+document.querySelectorAll("[data-jog]").forEach(b=>b.onclick=()=>runLocked(async()=>{await move(b.dataset.jog);}));
+function showDriveCheck(){
+  const m=D.mot,blocked=moveBlocked(),checked=!!(D.cfg.setup&SETUP_DRIVE_CHECKED);
+  $("pBlocked").hidden=!blocked;$("pBlocked").textContent=blocked;
+  const allowed=!blocked&&$("pSafe").checked&&!busy&&!m.running&&!D.job&&!offline();
+  $("p1").classList.toggle("ok",local.directionOk||checked&&!local.question);
+  $("p2").classList.toggle("ok",local.travelOk||checked&&!local.travelled);
+  $("p3").classList.toggle("ok",checked);
+  $("pQuestion").hidden=!local.question;
+  $("pDirection").disabled=!allowed||local.question;
+  $("pTravel").disabled=!allowed||!local.directionOk;
+  $("pTravelOk").disabled=!allowed||!local.travelled;$("pMeasured").disabled=!local.travelled;
+  $("pConfirm").disabled=!allowed||!(local.directionOk&&local.travelOk)||checked;
+  $("p3t").innerHTML=checked?'<span class="ok">'+T("Drive is checked.")+'</span>':"";
+  // jogging only once the direction is known (before that ▼ might be ▲)
+  $("pJog").querySelectorAll("[data-jog]").forEach(b=>b.disabled=!allowed||!(local.directionOk||checked));
+  [$("pUp"),$("pDown"),$("pNone")].forEach(b=>b.disabled=busy);
 }
 
-// ---------- 5 Hub kalibrieren ----------
-$("hStart").onclick=()=>ablauf(async()=>{
-  const r=zahl("hRueck");
-  if(!(r>=0&&r<=45)){$("hRueck").focus();return;}
-  if(Math.abs(r-D.mot.kr)>0.004){
-    if(!await befehl("mp calreturn "+r))return;
-    await warteBis(d=>Math.abs(d.mot.kr-r)<0.01,3000,T("Rückstellweg wurde nicht übernommen."));
+// ---------- 5 calibrate the stroke ----------
+$("hStart").onclick=()=>runLocked(async()=>{
+  const r=fieldNum("hReturn");
+  if(!(r>=0&&r<=45)){$("hReturn").focus();return;}
+  if(Math.abs(r-D.mot.cal_return)>0.004){
+    if(!await command("mp calreturn "+r))return;
+    await waitFor(d=>Math.abs(d.mot.cal_return-r)<0.01,3000,T("Return distance was not applied."));
   }
-  lokal.hubVersucht=true;
-  const g=await fahren("mot cal",240000);
-  try{await warteBis(d=>!!d.mot.akt,1500,"");}catch(e){}     // Ergebnis meldet Kern 0 erst nach dem Stillstand
-  if(D.mot.akt)await befehl("s");                              // Rückstellweg und Ergebnis speichern
-  else meldung(T("Hub-Kalibrierung abgebrochen: {0}",TF(g)),"warn");
+  local.strokeTried=true;
+  const g=await move("mot cal",240000);
+  try{await waitFor(d=>!!d.mot.cur,1500,"");}catch(e){}      // core 0 reports the result only after the standstill
+  if(D.mot.cur)await command("s");                             // save return distance and result
+  else notify(T("Stroke calibration cancelled: {0}",TF(g)),"warn");
 });
-function hubZeigen(){
-  const m=D.mot,sperre=fahrSperre()||(D.cfg.einr&EINR_GEPRUEFT?"":T("Zuerst den Antrieb prüfen (Schritt 5)."));
-  $("hText").textContent=T("Der Antrieb fährt langsam ({0} mm/s, höchstens {1} mm) nach unten, bis die Zelle Kraft spürt (Kontakt ab {2} g), drückt {3} Schritte nach (höchstens {4} kg) und fährt zurück. Der Kontaktpunkt wird Weg 0 aller Setzkurven.",
-    f(m.vs,2),f(m.hub,1),f(m.kg,0),m.ue,f(m.fmax/1000,1));
-  $("hSperre").hidden=!sperre;$("hSperre").textContent=sperre;
+function showStroke(){
+  const m=D.mot,blocked=moveBlocked()||(D.cfg.setup&SETUP_DRIVE_CHECKED?"":T("First check the drive (step 5)."));
+  $("hText").textContent=T("The drive moves down slowly ({0} mm/s, at most {1} mm) until the cell senses force (contact from {2} g), pushes {3} steps further (at most {4} kg) and moves back. The contact point becomes path 0 of all seating curves.",
+    f(m.v_search,2),f(m.stroke,1),f(m.contact_g,0),m.over,f(m.fmax/1000,1));
+  $("hBlocked").hidden=!blocked;$("hBlocked").textContent=blocked;
   $("hPos").textContent=m.ok?f(m.pos/m.spmm,2):"–";
-  $("hKraft").textContent=f(m.last/1000,2);
-  $("hZust").textContent=TF(m.z)+(m.stopp&&m.stopp!=="-"?" · "+T("letzter Stopp:")+" "+TF(m.stopp):"");
-  const frei=!sperre&&$("hSicher").checked&&!beschaeftigt&&!m.lauf&&!D.auftrag&&!offline();
-  $("hStart").disabled=!frei;$("hRueck").disabled=beschaeftigt||!!m.lauf;
-  document.querySelectorAll('[data-schritt="5"] [data-tipp]').forEach(b=>b.disabled=!frei);
+  $("hForce").textContent=f(m.load/1000,2);
+  $("hState").textContent=TF(m.state)+(m.stop&&m.stop!=="-"?" · "+T("last stop:")+" "+TF(m.stop):"");
+  const allowed=!blocked&&$("hSafe").checked&&!busy&&!m.running&&!D.job&&!offline();
+  $("hStart").disabled=!allowed;$("hReturn").disabled=busy||!!m.running;
+  document.querySelectorAll('[data-step="5"] [data-jog]').forEach(b=>b.disabled=!allowed);
   let e="";
-  if(m.akt)e='<span class="ok">'+T("Kalibriert: Kontakt {0} mm unter dem Start, Endpunkt +{1} Schritte bei {2} kg.",f(m.kt/m.spmm,3),m.ke,f(m.kk/1000,2))+'</span>';
-  else if(!lokal.hubVersucht)e="";
-  else if(m.stopp==="no contact found within the stroke")e='<span class="warn">'+T("Kein Kontakt innerhalb von {0} mm: Presskopf mit ▼ näher an die Matrize fahren oder den Hub in Schritt 4 vergrößern.",f(m.hub,1))+'</span>';
-  else if(m.stopp==="maximum force reached")e='<span class="warn">'+T("Maximalkraft vor dem Kontakt: Tara prüfen (Schritt 3), Antrieb mit ▲ entlasten.")+'</span>';
-  $("hErg").innerHTML=e;
+  if(m.cur)e='<span class="ok">'+T("Calibrated: contact {0} mm below the start, end point +{1} steps at {2} kg.",f(m.cal_depth/m.spmm,3),m.cal_end,f(m.cal_force/1000,2))+'</span>';
+  else if(!local.strokeTried)e="";
+  else if(m.stop==="no contact found within the stroke")e='<span class="warn">'+T("No contact within {0} mm: move the ram closer to the die with ▼ or increase the stroke in step 4.",f(m.stroke,1))+'</span>';
+  else if(m.stop==="maximum force reached")e='<span class="warn">'+T("Maximum force before contact: check the tare (step 3), relieve the drive with ▲.")+'</span>';
+  $("hResult").innerHTML=e;
 }
 
-// ---------- 6 Fertig ----------
-$("fAbschliessen").onclick=()=>ablauf(async()=>{
-  if(!await befehl("setup done"))return;
-  await warteBis(d=>!!(d.cfg.einr&EINR_FERTIG),3000,T("Noch nicht vollständig – siehe Meldung."));
-  await befehl("s");
-  ssSchreiben("wz_einr_spaeter","");
+// ---------- 6 done ----------
+$("fFinish").onclick=()=>runLocked(async()=>{
+  if(!await command("setup done"))return;
+  await waitFor(d=>!!(d.cfg.setup&SETUP_DONE),3000,T("Not complete yet – see the message."));
+  await command("s");
+  ssWrite("osp_setup_later","");
 });
-function fertigZeigen(){
+function showDone(){
   const z=[];
-  for(let i=1;i<6;i++)z.push('<div class="schritt'+(erledigt(i)?" ok":"")+'"><div class="nr">'+(i+1)+'</div><div><b>'+T(SCHRITTE[i])+'</b></div></div>');
-  $("fListe").innerHTML=z.join("");
-  const fertig=erledigt(6),alle=[2,3,4].every(erledigt)&&D.mot.kal;
-  $("fAbschliessen").disabled=beschaeftigt||fertig||!alle||offline();
-  $("fErg").innerHTML=fertig?'<span class="ok">'+T("Einrichtung abgeschlossen und gespeichert.")+'</span>':
-    alle?"":'<span class="warn">'+T("Es fehlen noch Schritte (oben ohne Haken).")+'</span>';
+  for(let i=1;i<6;i++)z.push('<div class="step'+(isDone(i)?" ok":"")+'"><div class="nr">'+(i+1)+'</div><div><b>'+T(STEPS[i])+'</b></div></div>');
+  $("fList").innerHTML=z.join("");
+  const finished=isDone(6),all=[2,3,4].every(isDone)&&D.mot.cal;
+  $("fFinish").disabled=busy||finished||!all||offline();
+  $("fResult").innerHTML=finished?'<span class="ok">'+T("Setup completed and saved.")+'</span>':
+    all?"":'<span class="warn">'+T("Some steps are still missing (no tick above).")+'</span>';
 }
 
-// ---------- Anzeige ----------
-function fortschrittZeigen(){
-  const el=$("fortschritt");
-  if(!el.children.length)SCHRITTE.forEach((n,i)=>{
-    const b=document.createElement("button");b.type="button";b.onclick=()=>schrittZeigen(i);
+// ---------- Display ----------
+function showProgress(){
+  const el=$("progress");
+  if(!el.children.length)STEPS.forEach((n,i)=>{
+    const b=document.createElement("button");b.type="button";b.onclick=()=>showStep(i);
     b.innerHTML='<span class="nr">'+(i+1)+'</span><span></span>';el.appendChild(b);});
-  [...el.children].forEach((b,i)=>{b.classList.toggle("aktiv",i===aktiv);b.classList.toggle("ok",erledigt(i));
-    b.lastChild.textContent=T(SCHRITTE[i]);b.firstChild.textContent=erledigt(i)?"✓":String(i+1);});
+  [...el.children].forEach((b,i)=>{b.classList.toggle("active",i===active);b.classList.toggle("ok",isDone(i));
+    b.lastChild.textContent=T(STEPS[i]);b.firstChild.textContent=isDone(i)?"✓":String(i+1);});
 }
-function zeigen(){
+function render(){
   const off=offline();
   $("offlineBanner").hidden=!off;document.body.classList.toggle("offline",off);
-  $("status").innerHTML=!D||off?'<span class="chip fehler"><span class="punkt aus"></span>'+T("keine Verbindung")+'</span>':
-    '<span class="chip gut"><span class="punkt"></span>'+f(D.cfg.rate,0)+' SPS</span>'+(D.mot.alm?'<span class="chip fehler">ALARM</span>':'');
-  fortschrittZeigen();
-  document.querySelectorAll("[data-weiter]").forEach(b=>b.disabled=!erledigt(aktiv)&&aktiv!==1);
+  $("status").innerHTML=!D||off?'<span class="chip error"><span class="dot aus"></span>'+T("no connection")+'</span>':
+    '<span class="chip good"><span class="dot"></span>'+f(D.cfg.rate,0)+' SPS</span>'+(D.mot.alm?'<span class="chip error">ALARM</span>':'');
+  showProgress();
+  document.querySelectorAll("[data-next]").forEach(b=>b.disabled=!isDone(active)&&active!==1);
   if(wl){
-    $("wNetz").textContent=wl.zug?wl.ssid:T("keins eingestellt");
-    $("wZustand").textContent=wl.verb?T("verbunden ({0} dBm)",wl.rssi):T("nicht verbunden");
-    $("wAdresse").textContent="http://"+wl.name+".local"+(wl.ip?" · http://"+wl.ip:"");
+    $("wNetwork").textContent=wl.has_credentials?wl.ssid:T("none set");
+    $("wState").textContent=wl.connected?T("connected ({0} dBm)",wl.rssi):T("not connected");
+    $("wAddress").textContent="http://"+wl.name+".local"+(wl.ip?" · http://"+wl.ip:"");
   }
   if(!D)return;
-  const m=D.mot,faehrt=!off&&!!m.lauf;
-  $("stoppleiste").hidden=!faehrt;document.body.classList.toggle("faehrt",faehrt);
-  if(faehrt)$("stoppText").textContent=TF(m.z)+(m.ok?" · "+f(m.pos/m.spmm,2)+" mm":"")+" · "+f(m.last/1000,2)+" kg";
-  if(aktiv===2)waageZeigen();
-  if(aktiv===4)pruefenZeigen();
-  if(aktiv===5)hubZeigen();
-  if(aktiv===6)fertigZeigen();
+  const m=D.mot,moving=!off&&!!m.running;
+  $("stopBar").hidden=!moving;document.body.classList.toggle("moving",moving);
+  if(moving)$("stopText").textContent=TF(m.state)+(m.ok?" · "+f(m.pos/m.spmm,2)+" mm":"")+" · "+f(m.load/1000,2)+" kg";
+  if(active===2)showScale();
+  if(active===4)showDriveCheck();
+  if(active===5)showStroke();
+  if(active===6)showDone();
 }
-$("pSicher").onchange=zeigen;$("hSicher").onchange=zeigen;
+$("pSafe").onchange=render;$("hSafe").onchange=render;
 
-// Start: Schritt aus dem Hash (#s3), sonst der erste nicht erledigte (Sicherheit gilt je Browser-Tab)
+// Start: step from the hash (#s3), else the first one not done (safety applies per browser tab)
 (async()=>{
-  spracheStart(zeigen);
-  abfragen();wlanAbfragen();
-  try{await warteBis(()=>true,8000,"");}catch(e){}
+  startLanguage(render);
+  poll();pollWifi();
+  try{await waitFor(()=>true,8000,"");}catch(e){}
   const h=/^#s(\d)$/.exec(location.hash);
   let i=h?+h[1]:0;
-  if(!h){i=0;while(i<SCHRITTE.length-1&&erledigt(i))i++;if(i===1)i=2;}
-  schrittZeigen(i);
+  if(!h){i=0;while(i<STEPS.length-1&&isDone(i))i++;if(i===1)i=2;}
+  showStep(i);
 })();
 </script>
-</body></html>)EINRICHTUNG";
+</body></html>)SETUP";

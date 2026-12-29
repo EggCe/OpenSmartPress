@@ -12,8 +12,8 @@
 
 // Credentials for development (git-ignored, optional). Without the file a new device starts
 // in the setup hotspot.
-#if __has_include("../../wlan_zugang.h")
-#include "../../wlan_zugang.h"
+#if __has_include("../../wifi_credentials.h")
+#include "../../wifi_credentials.h"
 #define WIFI_PRESET 1
 #else
 #define WIFI_PRESET 0
@@ -150,9 +150,9 @@ static void hotspotStop() {
 static void credentialsDefault() {
   memset(&credentials, 0, sizeof(credentials));
 #if WIFI_PRESET
-  strncpy(credentials.ssid, WLAN_SSID, WIFI_SSID_MAX);
-  strncpy(credentials.password, WLAN_PASSWORT, WIFI_PASSWORD_MAX);
-  strncpy(credentials.name, WLAN_HOSTNAME, WIFI_NAME_MAX);
+  strncpy(credentials.ssid, DEFAULT_WIFI_SSID, WIFI_SSID_MAX);
+  strncpy(credentials.password, DEFAULT_WIFI_PASSWORD, WIFI_PASSWORD_MAX);
+  strncpy(credentials.name, DEFAULT_WIFI_HOSTNAME, WIFI_NAME_MAX);
 #endif
 }
 

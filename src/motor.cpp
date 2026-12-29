@@ -213,7 +213,7 @@ static void driveCalibrate() {
   // The contact search moves down by up to 'mp stroke': with the wrong direction or wrong steps/mm the move would
   // go up without force monitoring, or much further than intended. Hence only after the check.
   if (!(cfg.setupFlags & SETUP_DRIVE_CHECKED) && !simulation) {
-    msg.println(F("# Drive not checked yet: confirm direction and travel in the setup assistant (/einrichtung)"));
+    msg.println(F("# Drive not checked yet: confirm direction and travel in the setup assistant (/setup)"));
     msg.println(F("#   or, after your own check, with 'setup drive ok' and 's'."));
     return;
   }

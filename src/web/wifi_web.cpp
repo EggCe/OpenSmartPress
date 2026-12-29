@@ -1,22 +1,22 @@
 /*
- * wifi_web.cpp - Routes of the WLAN setup (page /wlan)
+ * wifi_web.cpp - Routes of the WLAN setup (page /wifi)
  *
- *   GET  /wlan          page (pages/wifi.h)
- *   GET  /wlan/status   JSON: hs (hotspot open), hsssid, hsip, aus (s until the hotspot closes),
- *                       verb, zug (credentials present), ssid, name, ip, rssi, vers (attempts),
- *                       fehler (0 -, 1 network not found, 2 wrong password, 3 failed),
- *                       hier (the request came through the hotspot). The password is never sent.
- *   GET  /wlan/netze    JSON: {"such":1} during the scan, otherwise {"such":0,"n":[[ssid,rssi,open],...]}
- *   POST /wlan          a=suchen | speichern (ssid, pw optional = keep the existing one, name) |
- *                       hotspot_an | hotspot_aus | vergessen. Error: 4xx with text (ASCII, German).
+ *   GET  /wifi           page (pages/wifi.h)
+ *   GET  /wifi/status    JSON: hotspot (open), hs_ssid, hs_ip, closes_in (s until the hotspot closes),
+ *                        connected, has_credentials, ssid, name, ip, rssi, attempts,
+ *                        error (0 -, 1 network not found, 2 wrong password, 3 failed),
+ *                        via_hotspot (the request came through the hotspot). The password is never sent.
+ *   GET  /wifi/networks  JSON: {"scanning":1} during the scan, otherwise {"scanning":0,"n":[[ssid,rssi,open],...]}
+ *   POST /wifi           a=scan | save (ssid, pw optional = keep the existing one, name) |
+ *                        hotspot_on | hotspot_off | forget. Error: 4xx with text (ASCII, English).
  */
 #include <WiFi.h>
 #include "webserver.h"
 #include "wifi_manager.h"
-#include "pages/gz/wifi_gz.h"   // gzip version of pages/wifi.h (tools/seiten_packen.py)
+#include "pages/gz/wifi_gz.h"   // gzip version of pages/wifi.h (tools/pack_pages.py)
 
 static void webWifiPage() {
-  webSendPage("text/html; charset=utf-8", WLAN_HTML_GZ, WLAN_HTML_GZ_LAENGE, "no-store");
+  webSendPage("text/html; charset=utf-8", WIFI_HTML_GZ, WIFI_HTML_GZ_LENGTH, "no-store");
 }
 
 // JSON string with escape; UTF-8 (e.g. umlauts in SSIDs) is kept, control characters are dropped
@@ -38,12 +38,12 @@ static void webWifiStatus() {
   WebServer &server = webServer();
   const WifiState s = wifiStatus();
   jsonStart();
-  jsonf("{\"hs\":%u,\"hsssid\":", s.hotspot ? 1 : 0);
+  jsonf("{\"hotspot\":%u,\"hs_ssid\":", s.hotspot ? 1 : 0);
   jsonText(s.hotspotSsid);
-  jsonf(",\"hsip\":\"%s\",\"aus\":%u,\"verb\":%u,\"zug\":%u,\"ssid\":", s.hotspot ? s.hotspotIp.toString().c_str() : "",
+  jsonf(",\"hs_ip\":\"%s\",\"closes_in\":%u,\"connected\":%u,\"has_credentials\":%u,\"ssid\":", s.hotspot ? s.hotspotIp.toString().c_str() : "",
         s.hotspotOffS, s.connected ? 1 : 0, s.credentials ? 1 : 0);
   jsonText(s.ssid);
-  jsonf(",\"name\":\"%s\",\"ip\":\"%s\",\"rssi\":%ld,\"vers\":%u,\"fehler\":%u,\"hier\":%u}", s.name,
+  jsonf(",\"name\":\"%s\",\"ip\":\"%s\",\"rssi\":%ld,\"attempts\":%u,\"error\":%u,\"via_hotspot\":%u}", s.name,
         s.connected ? s.ip.toString().c_str() : "", s.rssi, s.attempts, s.error,
         wifiHotspotRequest(server.client().localIP()) ? 1 : 0);
   jsonEnd();
@@ -52,8 +52,8 @@ static void webWifiStatus() {
 static void webWifiNetworks() {
   const int n = wifiScanResult();
   jsonStart();
-  if (n < 0) { jsonf("{\"such\":1}"); jsonEnd(); return; }
-  jsonf("{\"such\":0,\"n\":[");
+  if (n < 0) { jsonf("{\"scanning\":1}"); jsonEnd(); return; }
+  jsonf("{\"scanning\":0,\"n\":[");
   // The scan returns every access point (BSSID) separately: only the strongest per SSID
   bool first = true;
   uint8_t sent = 0;
@@ -85,18 +85,18 @@ static void webWifiAction() {
   if (!webWriteAllowed()) return;
   WebServer &server = webServer();
   const String a = server.arg("a");
-  if (a == "suchen") {
+  if (a == "scan") {
     if (!wifiScanStart()) { server.send(409, "text/plain", "Drive moving"); return; }
-  } else if (a == "speichern") {
+  } else if (a == "save") {
     const String ssid = server.arg("ssid"), pw = server.arg("pw"), name = server.arg("name");
     const char *f = setWifiCredentials(ssid.c_str(), server.hasArg("pw") ? pw.c_str() : nullptr,
                                      server.hasArg("name") ? name.c_str() : nullptr);
     if (f) { server.send(400, "text/plain", f); return; }
-  } else if (a == "hotspot_an") {
+  } else if (a == "hotspot_on") {
     wifiHotspotOpen();
-  } else if (a == "hotspot_aus") {
+  } else if (a == "hotspot_off") {
     wifiHotspotClose();
-  } else if (a == "vergessen") {
+  } else if (a == "forget") {
     if (!wifiForget()) { server.send(409, "text/plain", "Drive moving"); return; }
   } else {
     server.send(400, "text/plain", "Unknown action");
@@ -106,27 +106,28 @@ static void webWifiAction() {
 }
 
 // Only the WLAN page through the setup hotspot: every other request (including the test addresses
-// phones use to detect a captive portal) is redirected to http://<hotspot IP>/wlan.
+// phones use to detect a captive portal) is redirected to http://<hotspot IP>/wifi.
 // The hook runs after the first line of the request, before the headers are read.
 static HTTPServer::ClientFuture hotspotFilter(const String &methodName, const String &url, WiFiClient *client,
                                               HTTPServer::ContentTypeFunction) {
   (void)methodName;
   if (!client || !wifiHotspotRequest(client->localIP())) return HTTPServer::CLIENT_REQUEST_CAN_CONTINUE;
-  if (url == "/wlan" || url.startsWith("/wlan/") || url == "/stil.css" || url == "/sprache.js")
+  if (url == "/wifi" || url.startsWith("/wifi/") || url == "/style.css" || url == "/language.js")
     return HTTPServer::CLIENT_REQUEST_CAN_CONTINUE;
   while (client->available()) client->read();      // discard the rest of the request (otherwise TCP reset)
   client->print("HTTP/1.1 302 Found\r\nLocation: http://");
   client->print(wifiStatus().hotspotIp.toString());
-  client->print("/wlan\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+  client->print("/wifi\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
   client->flush();
   return HTTPServer::CLIENT_MUST_STOP;
 }
 
 void wifiWebRoutes() {
   WebServer &server = webServer();
-  server.on("/wlan", HTTP_GET, webWifiPage);
-  server.on("/wlan", HTTP_POST, webWifiAction);
-  server.on("/wlan/status", HTTP_GET, webWifiStatus);
-  server.on("/wlan/netze", HTTP_GET, webWifiNetworks);
+  server.on("/wifi", HTTP_GET, webWifiPage);
+  server.on("/wifi", HTTP_POST, webWifiAction);
+  server.on("/wifi/status", HTTP_GET, webWifiStatus);
+  server.on("/wifi/networks", HTTP_GET, webWifiNetworks);
+  webRedirect("/wlan", "/wifi");                   // former address, for bookmarks
   server.addHook(hotspotFilter);
 }

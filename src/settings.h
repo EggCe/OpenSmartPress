@@ -40,7 +40,7 @@ struct Settings {
 };
 static_assert(sizeof(Settings) == 32, "Settings must be 32 bytes");
 
-// Bits in Settings::setupFlags (command 'setup', setup assistant /einrichtung)
+// Bits in Settings::setupFlags (command 'setup', setup assistant /setup)
 constexpr uint8_t SETUP_DRIVE_CHECKED = 0x01;   // direction and travel per mm confirmed on the drive ('setup drive ok');
                                                   // without it: no 'mot cal', no pressing (except simulation).
                                                   // 'mp spmm/dir/inv' with a new value clears the bit.

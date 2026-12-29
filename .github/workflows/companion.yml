@@ -1,9 +1,9 @@
-# Begleiter (Smartphone-Web-App, companion/README.md):
-#  - baut die App bei jedem Push und Pull Request aus der Pressseite (tools/begleiter_bauen.py)
-#  - veröffentlicht sie bei einem Push auf main über GitHub Pages
-# Einmalig nötig: Repository → Settings → Pages → Source "GitHub Actions".
-# Adresse danach: https://<besitzer>.github.io/<repository>/
-name: Begleiter
+# Companion (smartphone web app, companion/README.md):
+#  - builds the app from the press page on every push and pull request (tools/build_companion.py)
+#  - publishes it via GitHub Pages on a push to main
+# Needed once: repository → Settings → Pages → Source "GitHub Actions".
+# Address afterwards: https://<owner>.github.io/<repository>/
+name: Companion
 
 on:
   push:
@@ -11,21 +11,21 @@ on:
   workflow_dispatch:
 
 jobs:
-  bauen:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Begleiter bauen
-        run: python3 tools/begleiter_bauen.py
-      - name: Fuer GitHub Pages bereitstellen
+      - name: Build the companion
+        run: python3 tools/build_companion.py
+      - name: Prepare for GitHub Pages
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: companion/dist
 
-  veroeffentlichen:
+  publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: bauen
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write

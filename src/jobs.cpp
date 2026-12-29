@@ -242,13 +242,13 @@ static void printNoise(const NoiseResult &e) {
   msg.println(F("# ================================================="));
 }
 
-// Machine-readable line (#CFG, for evaluation on the serial port)
+// Machine-readable line (#NOISE, for evaluation on the serial port)
 static void printNoiseLine(const NoiseResult &e) {
   const double uv = ads.microvoltsPerCount();
   const double absFactor = fabs((double)cfg.factor);
   double enob = e.sigma > 0.0 ? log2(16777216.0 / e.sigma) : 24.0;
   double nfb  = e.sigma > 0.0 ? log2(16777216.0 / (6.6 * e.sigma)) : 24.0;
-  msg.printf("#RAUSCH rate=%g rate_ist=%.3f stufe=%g n=%lu verloren=%lu mittel=%.3f sigma=%.5f "
+  msg.printf("#NOISE rate=%g rate_actual=%.3f rate_name=%g n=%lu lost=%lu mean=%.3f sigma=%.5f "
               "sigma_uv=%.6f sigma_g=%.6f enob=%.3f nfbit=%.3f sigma10=%.5f sigma10_g=%.6f pp=%ld clip=%u\n",
               e.sps, e.rateActual, roundf(e.sps / ads.clockFactor() * 10.0f) / 10.0f, (unsigned long)e.n, (unsigned long)e.lost, e.mean, e.sigma,
               e.sigma * uv, e.sigma / absFactor, enob, nfb, e.sigma10, e.sigma10 / absFactor,

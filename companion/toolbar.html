@@ -1,14 +1,14 @@
-<!-- Leiste des Begleiters: setzt tools/begleiter_bauen.py hinter <main id="oben"> der Pressseite ein -->
-<div class="karte begleiste" id="begLeiste">
-  <div class="begkopf">
-    <div><div class="etikett">Begleiter</div><b id="begLos">kein Los geöffnet</b></div>
-    <div class="knoepfe">
-      <button class="primaer" id="begOeffnen" title="Los-Archiv (.wza) laden, das auf der Pressseite mit „Archiv“ gesichert wurde">Los öffnen …</button>
-      <button id="begExport" disabled title="Notizen, v0 und Bemerkungen als Datei sichern – zu Hause auf der Pressseite mit „Zusatzdaten importieren …“ übernehmen">Zusatzdaten exportieren</button>
-      <button id="begInstall" hidden>App installieren</button>
+<!-- Companion bar: tools/build_companion.py inserts it after <main id="top"> of the press page -->
+<div class="card cmpbar" id="cmpBar">
+  <div class="cmphead">
+    <div><div class="caption">Companion</div><b id="cmpBatch">no batch open</b></div>
+    <div class="buttons">
+      <button class="primary" id="cmpOpen" title="Load a batch archive (.wza) saved with “Archive” on the press page">Open batch …</button>
+      <button id="cmpExport" disabled title="Save notes, MV and remarks as a file – take them over at home on the press page with “Import additional data …”">Export additional data</button>
+      <button id="cmpInstall" hidden>Install app</button>
     </div>
   </div>
-  <input type="file" id="begDatei" hidden>
-  <div class="sub" id="begLeer" hidden>Noch kein Los auf diesem Gerät. Auf der Pressseite in der Los-Liste „Archiv“ antippen und die .wza-Datei hier mit „Los öffnen …“ laden.</div>
-  <div class="sub" id="begHinweis" hidden>iPhone: Teilen → „Zum Home-Bildschirm“ – dann läuft der Begleiter offline und die Lose bleiben gespeichert.</div>
+  <input type="file" id="cmpFile" hidden>
+  <div class="sub" id="cmpEmpty" hidden>No batch on this device yet. Tap “Archive” in the batch list of the press page and load the .wza file here with “Open batch …”.</div>
+  <div class="sub" id="cmpHint" hidden>iPhone: Share → “Add to Home Screen” – then the companion runs offline and the batches stay stored.</div>
 </div>

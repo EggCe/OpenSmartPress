@@ -26,14 +26,14 @@ void pressStep();                            // from loop()
 void pressEvent(const drive::Event &e); // PRESS_DONE / PRESS_ERROR
 bool pressRunning();
 
-// Live data of the running or last press (for /presse/status)
+// Live data of the running or last press (for /press/status)
 uint16_t          pressLiveCount();
 const PressPoint *pressLivePoints();
 float             pressLiveStartMm();
 float             pressLivePointMm();
 uint32_t          pressLiveId();                // changes with every new press
 
-// ----- Raw data for the browser (GET /presse/roh) -----
+// ----- Raw data for the browser (GET /press/raw) -----
 // One sample, little-endian: t4 = time in 4 µs (wraps every 262 ms), load = counts above
 // tare (int24), pos = bits 0..22 steps from startStep (signed), bit 23 = hold time.
 struct RawSample {

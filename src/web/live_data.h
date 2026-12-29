@@ -20,7 +20,7 @@ struct GraphPoint {
 
 constexpr uint32_t POINTS_SIZE = 1024;      // power of two, approx. 20 s of history
 
-// Read access for /daten
+// Read access for /data
 extern GraphPoint          points[POINTS_SIZE];
 extern uint32_t       pointCounter;            // total points created
 extern uint32_t       graphLength;             // raw values per point

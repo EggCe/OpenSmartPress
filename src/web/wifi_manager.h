@@ -1,15 +1,15 @@
 /*
  * wifi_manager.h - WLAN connection, mDNS and setup hotspot (core 0 only; arduino-pico without FreeRTOS)
  *
- * Credentials: /wlan.bin in LittleFS (settings.h, WifiCredentials), set through the page /wlan,
+ * Credentials: /wlan.bin in LittleFS (settings.h, WifiCredentials), set through the page /wifi,
  * the setup hotspot or the commands 'wifi ssid/pw/name/ok'. If /wlan.bin is missing, the values from
- * wlan_zugang.h apply, provided that file exists in the sketch folder (development).
+ * wifi_credentials.h apply, provided that file exists in the sketch folder (development).
  *
  * Setup hotspot (open WLAN "OpenSmartPress-XXXX", XXXX = end of the MAC address):
  *   - on if there are no credentials, if the network could not be reached for 2 minutes since power-on
  *     or since the credentials were changed, if START and STOP are held while switching on, or by
- *     'wifi hotspot' or the button on the page /wlan,
- *   - a DNS server answers every name with its own address; through the hotspot only the page /wlan
+ *     'wifi hotspot' or the button on the page /wifi,
+ *   - a DNS server answers every name with its own address; through the hotspot only the page /wifi
  *     can be reached (everything else is redirected there, so phones open it by themselves),
  *   - off 60 s after the connection to the configured network is up, or by button/command.
  *     If opened manually (buttons, command, on-screen button) it stays open until new credentials are
@@ -35,7 +35,7 @@ void wifiInfo();
 long wifiRssi();               // 0 if not connected
 void wifiCommand(char *remaining);   // command 'wifi ...' without the word "wlan", case preserved
 
-// ----- Setup (page /wlan, wifi_web.cpp) -----
+// ----- Setup (page /wifi, wifi_web.cpp) -----
 struct WifiState {
   bool        hotspot;         // setup hotspot open
   bool        connected;       // connected to the configured network (IP present)

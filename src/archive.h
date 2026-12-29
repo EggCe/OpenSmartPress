@@ -1,7 +1,7 @@
 /*
  * archive.h - Batch archive (.wza): all files of a batch folder, lossless in one file
  *
- * Export (GET /sitzung/archiv) writes it, import (POST /sitzung/import) reads it piece by piece,
+ * Export (GET /batch/archive) writes it, import (POST /batch/import) reads it piece by piece,
  * just as the data arrives over WLAN - the file never has to fit into RAM.
  *
  * Layout (little-endian):

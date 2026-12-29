@@ -1,17 +1,19 @@
 /*
  * webserver.h - HTTP server of the web UI (core 0 only)
  *
- *   GET  /geraet    scale & drive, diagnosis and log (pages/device.h; in the browser only in developer mode)
- *   GET  /einrichtung  setup assistant: safety, WLAN, scale, drive, stroke (pages/setup.h)
- *   GET  /stil.css  shared stylesheet (pages/style.h)
- *   GET  /daten     JSON: configuration, graph points, statistics, drive, new log lines
- *                   parameters p/l = from point/log position
- *   POST /cmd       parameter c = command (as in the serial monitor)
- *   Main page / (seating, evaluation, settings) and batches: see press_web.cpp
- *   POST /mcp       MCP interface (JSON-RPC) for AI agents, read-only: see mcp_web.cpp
- *   WLAN setup (/wlan ...): see wifi_web.cpp
+ *   GET  /device       scale & drive, diagnosis and log (pages/device.h; in the browser only in developer mode)
+ *   GET  /setup        setup assistant: safety, WLAN, scale, drive, stroke (pages/setup.h)
+ *   GET  /style.css    shared stylesheet (pages/style.h)
+ *   GET  /language.js  language selection and German texts (pages/language.h)
+ *   GET  /data         JSON: configuration, graph points, statistics, drive, new log lines
+ *                      parameters p/l = from point/log position
+ *   POST /cmd          parameter c = command (as in the serial monitor)
+ *   Main page / (seating, analysis, settings) and batches: see press_web.cpp
+ *   POST /mcp          MCP interface (JSON-RPC) for AI agents, read-only: see mcp_web.cpp
+ *   WLAN setup (/wifi ...): see wifi_web.cpp
+ *   The former page addresses /presse, /geraet, /einrichtung and /wlan redirect.
  *
- * Writing requests (POST /cmd, /sitzung, /zeit, /wlan) need the header "X-Waegezelle: 1"
+ * Writing requests (POST /cmd, /batch, /time, /wifi) need the header "X-OpenSmartPress: 1"
  * (webWriteAllowed). A foreign website cannot set it in the browser without a CORS
  * preflight, which the Pico never answers - so no link and no form of another page can
  * trigger a move (CSRF). This is NOT password protection: every program on the same
@@ -38,6 +40,7 @@ void jsonEnd();
 void pressWebRoutes();                                  // press_web.cpp
 void wifiWebRoutes();                                    // wifi_web.cpp
 void mcpWebRoutes();                                     // mcp_web.cpp
+void webRedirect(const char *from, const char *to);      // former address of a page
 bool webWriteAllowed();                              // false: 403 already sent
 // Send a page as gzip in pieces (even during a press); cache = Cache-Control or nullptr
 void webSendPage(const char *type, const uint8_t *gz, size_t length, const char *cache = nullptr);

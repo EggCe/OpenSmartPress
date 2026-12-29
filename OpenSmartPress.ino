@@ -37,8 +37,8 @@
  *   - Serial monitor, line ending "Newline". Command "h" shows the help.
  *   - Web UI: http://opensmartpress.local or the IP from the serial monitor.
  *     WLAN setup: without credentials the device opens the hotspot "OpenSmartPress-XXXX" with the
- *     page /wlan (also: hold START + STOP while switching on). For development, defaults can be
- *     put into wlan_zugang.h (template: wlan_zugang.beispiel.h).
+ *     page /wifi (also: hold START + STOP while switching on). For development, defaults can be
+ *     put into wifi_credentials.h (template: wifi_credentials.example.h).
  *   Data formats (USB and HTTP): see README.md.
  */
 #include <Arduino.h>
@@ -103,7 +103,7 @@ void setup() {
   watchdogStart();               // from here on: restart if a core hangs
 
   msg.println(F("# Command 'h' shows the help."));
-  if (cfg.mode == MODE_CSV) Serial.println(F("seq,t_us,roh"));
+  if (cfg.mode == MODE_CSV) Serial.println(F("seq,t_us,raw"));
 }
 
 void loop() {

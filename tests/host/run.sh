@@ -1,6 +1,6 @@
 #!/bin/sh
-# Tests der hardwareunabhängigen Logik auf dem PC übersetzen und ausführen.
-# Aufruf aus dem Sketch-Verzeichnis: sh tests/host/run.sh   (braucht g++, z. B. in WSL)
+# Compile and run the tests of the hardware-independent logic on the PC.
+# Call from the sketch folder: sh tests/host/run.sh   (needs g++, e.g. in WSL)
 set -e
 cd "$(dirname "$0")/../.."
 mkdir -p build

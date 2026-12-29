@@ -6,24 +6,24 @@
  *   GET  /mcp   405 (no event stream from the Pico)
  *
  * Methods: initialize, ping, tools/list, tools/call. Tools (all READ-ONLY):
- *   geraet_status         readiness, drive, force, active batch, storage, WLAN
- *   geraet_konfiguration  technical parameters: ADC, scale, drive, stroke calibration, press process, simulation,
+ *   device_status         readiness, drive, force, active batch, storage, WLAN
+ *   device_config         technical parameters: ADC, scale, drive, stroke calibration, press process, simulation,
  *                         datasheet values of the load cell
- *   messkette_diagnose    noise (live, last noise analysis, noise comparison), zero-point history/drift at rest
+ *   measurement_diagnosis noise (live, last noise analysis, noise comparison), zero-point history/drift at rest
  *                         (zero_point.h), stiffness from the stroke calibration, lost samples, sensor guard
- *   lose_auflisten        all batches
- *   los_uebersicht        statistics per press from index.bin (paged) + zusatz.json of the press page
- *   pressung_kurve        force over path of one press, condensed to max_punkte
+ *   list_batches          all batches
+ *   batch_overview        statistics per press from index.bin (paged) + zusatz.json of the press page
+ *   press_curve           force over path of one press, condensed to max_points
  *
  * Result of a tool: a text content that is itself JSON (jsonEscaping() escapes it while sending).
  *
  * Security: there is no tool that changes, moves or saves anything - so /mcp does not need the header
- * X-Waegezelle (CSRF protection of the writing routes). Against DNS rebinding (a foreign website whose name is
+ * X-OpenSmartPress (CSRF protection of the writing routes). Against DNS rebinding (a foreign website whose name is
  * redirected to the IP of the Pico) the MCP specification requires an Origin check: browsers send Origin with
  * every POST; only origins with an IP address, "localhost" or *.local are allowed. Agents outside a browser send
  * no Origin and are always allowed. Like the whole web UI: no password, only meant for your own network.
  *
- * Datasheet values in geraet_konfiguration come from docs/hardware.md - follow up changes there.
+ * Datasheet values in device_config come from docs/hardware.md - follow up changes there.
  */
 #include <WebServer.h>
 #include <LittleFS.h>
@@ -60,44 +60,44 @@ static constexpr double   STIFF_FORCE_MIN_N  = 20.0;
 // Texts for the agent (UTF-8; escaped while sending)
 // ===========================================================================
 static const char INSTRUCTIONS[] =
-    "Wägezelle mit Presse (Raspberry Pi Pico 2 W, ADS1256, 50-kg-Wägezelle, Schrittmotor). Jede Pressung "
-    "(Wiederladen: Geschoss in die Hülse setzen) wird als Kraft-über-Weg-Kurve mit Kennwerten gespeichert. "
-    "Begriffe: Los = Sitzung (Serie von Pressungen), Patrone = Pressung (nr ab 1; gelöschte Nummern fehlen), "
-    "Matrize = Werkzeug, Halsdruck = mittlere Plateaukraft (fmittelN), Losbrechkraft = Einführspitze am Anfang. "
-    "Einheiten: Kraft N, Weg mm relativ zum kalibrierten Werkzeug-Endpunkt (0, positiv = tiefer), Zeiten Unix-Sekunden "
-    "bzw. ms. Alle Werkzeuge lesen nur; Pressen, Fahren und Einstellen geht ausschließlich über die Weboberfläche. "
-    "Vorgehen: geraet_status, dann lose_auflisten, los_uebersicht (Kennwerte je Pressung, zusatz = Ladedaten, Hülse, "
-    "v0/MV, CBTO aus der Pressseite) und pressung_kurve für einzelne Kurven. Messkette beurteilen: "
-    "geraet_konfiguration (Parameter, Datenblatt) und messkette_diagnose (Rauschen, Nullpunktdrift, Steifigkeit). "
-    "Während der Antrieb fährt, antworten los_uebersicht und pressung_kurve mit einem Fehler: einige Sekunden warten "
-    "und erneut fragen. Absolute Kräfte sind laut Datenblatt nur auf etwa ±0,5 % der Nennlast (±2,5 N) genau, "
-    "Unterschiede zwischen Pressungen deutlich feiner.";
+    "Load cell with a press (Raspberry Pi Pico 2 W, ADS1256, 50 kg load cell, stepper motor). Every press (reloading: "
+    "seating a bullet in the case) is stored as a force-over-path curve with statistics. "
+    "Terms: batch = series of presses, cartridge = press (nr from 1; deleted numbers are missing), "
+    "die = tool, neck tension = mean plateau force (fmeanN), break-loose force = insertion peak at the start. "
+    "Units: force N, path mm relative to the calibrated tool end point (0, positive = deeper), times Unix seconds "
+    "or ms. All tools only read; pressing, moving and settings are only possible in the web UI. "
+    "Procedure: device_status, then list_batches, batch_overview (statistics per press, extra = load data, case, "
+    "v0/MV, CBTO from the press page) and press_curve for single curves. To judge the measurement chain: "
+    "device_config (parameters, datasheet) and measurement_diagnosis (noise, zero drift, stiffness). "
+    "While the drive moves, batch_overview and press_curve answer with an error: wait a few seconds "
+    "and ask again. According to the datasheet absolute forces are only accurate to about ±0.5 % of the rated load "
+    "(±2.5 N), differences between presses are much finer.";
 
 // Tool list (tools/list), must be valid JSON
 static const char TOOLS[] = R"J({"tools":[
-{"name":"geraet_status","title":"Gerätestatus",
-"description":"Momentaufnahme: pressbereit (sonst Grund), Zustand des Antriebs, Position, aktuelle Kraft, Sensorwächter, Simulation, Einrichtung, Hub seit dem Einschalten kalibriert, aktives Los, Flash-Speicher, WLAN.",
+{"name":"device_status","title":"Device status",
+"description":"Snapshot: ready to press (otherwise the reason), state of the drive, position, current force, sensor guard, simulation, setup, stroke calibrated since power-on, active batch, flash storage, WLAN.",
 "inputSchema":{"type":"object","properties":{},"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}},
-{"name":"geraet_konfiguration","title":"Technische Konfiguration",
-"description":"Alle technischen Parameter: ADC (Takt, Datenrate, PGA, µV/Count), Waage (Tara, Kalibrierfaktor, Empfindlichkeit in mV/V, Auflösung N/Count, Glättung, Warn-/Alarmgrenze), Antrieb (Schritte/mm, Geschwindigkeiten, Kontaktschwelle, Maximalkraft), Hub-Kalibrierung, Pressvorgang (Anfahrt, Pressgeschwindigkeit, Haltezeit), Simulationsparameter und die Datenblattwerte der Wägezelle (Nichtlinearität, Hysterese, Kriechen, Temperaturkoeffizienten) zur Einordnung von Messwerten.",
+{"name":"device_config","title":"Technical configuration",
+"description":"All technical parameters: ADC (clock, data rate, PGA, µV/count), scale (tare, calibration factor, sensitivity in mV/V, resolution N/count, smoothing, warning/alarm limit), drive (steps/mm, speeds, contact threshold, maximum force), stroke calibration, press process (approach, press speed, hold time), simulation parameters and the datasheet values of the load cell (non-linearity, hysteresis, creep, temperature coefficients) to put measured values into context.",
 "inputSchema":{"type":"object","properties":{},"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}},
-{"name":"messkette_diagnose","title":"Diagnose der Messkette",
-"description":"Kennwerte zur Beurteilung der Messkette. rauschen_live: Statistik der letzten Sekunden bei voller Datenrate (nur aussagekräftig, wenn antrieb_ruhig_jetzt true und die Zelle unbelastet ist). rauschanalyse / rauschvergleich: Ergebnis der letzten Rauschanalyse bzw. des Vergleichs mehrerer Datenraten (seit dem Einschalten, sonst null). nullpunkt: Messwert in Ruhe zwischen den Pressungen, je 2 min ein Eintrag über bis zu 8 h (Mittel, Streuung, ausgewertete Ruhezeit) mit linearer Drift in N/h - zeigt Temperaturdrift und Kriechen nach Last (Gewichtsverschiebung). steifigkeit von Rahmen + Werkzeug ohne Patrone (N/mm, Nachgiebigkeit µm/N; ermittelt false mit grund, solange keine Messung vorliegt): Quelle ist bevorzugt die gespeicherte Steifigkeitsprüfung (pruefung: Gerade ab 20 % der Spitzenkraft, R², Linearität und Hysterese in % der Spitzenkraft, Nullpunktrückkehr, Kalibrierfaktor damals und jetzt, mit verlauf auch alle Messpunkte), sonst die Hub-Kalibrierung, wenn sie mindestens 0,05 mm und 20 N über den Kontakt fährt. datenfluss: verlorene Messwerte, Ringpuffer, Sensorwächter.",
-"inputSchema":{"type":"object","properties":{"verlauf":{"type":"boolean","description":"Nullpunktverlauf (bis 240 Einträge) und Messpunkte der Steifigkeitsprüfung mitsenden. Standard true."}},"additionalProperties":false},
+{"name":"measurement_diagnosis","title":"Diagnosis of the measurement chain",
+"description":"Figures to judge the measurement chain. noise_live: statistics of the last seconds at full data rate (only meaningful if drive_quiet_now is true and the cell is unloaded). noise_analysis / noise_comparison: result of the last noise analysis or of the comparison of several data rates (since power-on, otherwise null). zero_point: reading at rest between presses, one entry per 2 min over up to 8 h (mean, spread, evaluated rest time) with linear drift in N/h - shows temperature drift and creep after load (shift of the weight). stiffness of frame + tool without a cartridge (N/mm, compliance µm/N; determined false with a reason as long as there is no measurement): preferred source is the stored stiffness check (check: line from 20 % of the peak force, R², linearity and hysteresis in % of the peak force, zero return, calibration factor then and now, with history also all points), otherwise the stroke calibration if it goes at least 0.05 mm and 20 N beyond the contact. data_flow: lost samples, ring buffer, sensor guard.",
+"inputSchema":{"type":"object","properties":{"history":{"type":"boolean","description":"Also send the zero-point history (up to 240 entries) and the points of the stiffness check. Default true."}},"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}},
-{"name":"lose_auflisten","title":"Lose auflisten",
-"description":"Alle Lose (Sitzungen) mit id, Name, Notiz, Anzahl gültiger Pressungen und Erstellzeit, dazu das aktive Los und die Speicherbelegung.",
+{"name":"list_batches","title":"List batches",
+"description":"All batches with id, name, note, number of valid presses and creation time, plus the active batch and the storage usage.",
 "inputSchema":{"type":"object","properties":{},"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}},
-{"name":"los_uebersicht","title":"Kennwerte eines Loses",
-"description":"Kennwerte je Pressung eines Loses, seitenweise (ab, max; naechste_nr für die nächste Seite, null = Ende). Felder je Pressung: nr, zeit_unix, status (OK / aborted / force during approach), endgrund, kontakt, simuliert, kontaktMm, endMm, tiefeMm (Presstiefe), fmaxN und fmaxMm (Höchstkraft und Weg dort), fendN (Kraft am Endpunkt), fhaltN (nach der Haltezeit), fmittelN / fsigmaN / fminN / fspanneN (ab Kontakt bis Endpunkt; fmittelN = Halsdruck), arbeitJ, presszeitS, zykluszeitS, proben, verloren, punkte, tara, faktor, sps, vPressMmS, anfahrtMm, haltMs. zusatz = Daten der Pressseite: lad (Ladedaten), sort (Sortierung: kw Kennwert, modus, soll, a/b Grenzen), nh (nächste Hülse), ve (Geschwindigkeitseinheit), p = je Pressnummer {h Hülse, v v0/MV, c CBTO, f Flyer, b Bemerkung}.",
-"inputSchema":{"type":"object","properties":{"los":{"type":"integer","minimum":1,"description":"Los-id aus lose_auflisten; fehlt = aktives Los"},"ab":{"type":"integer","minimum":1,"description":"erste Pressnummer, Standard 1"},"max":{"type":"integer","minimum":1,"maximum":500,"description":"höchstens so viele Pressungen, Standard 100"},"zusatz":{"type":"boolean","description":"zusatz.json mitsenden, Standard true"}},"additionalProperties":false},
+{"name":"batch_overview","title":"Statistics of a batch",
+"description":"Statistics per press of a batch, in pages (from, max; next_nr for the next page, null = end). Fields per press: nr, time_unix, status (OK / aborted / force during approach), end_reason, contact, simulated, contactMm, endMm, depthMm (press depth), fmaxN and fmaxMm (highest force and the path there), fendN (force at the end point), fholdN (after the hold time), fmeanN / fsigmaN / fminN / frangeN (from contact to end point; fmeanN = neck tension), workJ, pressTimeS, cycleTimeS, samples, lost, points, tare, factor, sps, vPressMmS, approachMm, holdMs. extra = data of the press page, stored with German keys: lad (load data: kaliber cartridge, geschoss bullet, huelse case, pulver powder, ladung charge, zuender primer, ...), sort (sorting: kw metric, modus mode, soll target, a/b limits), nh (next case), ve (velocity unit), p = per press number {h case, v v0/MV, c CBTO, f flyer, b remark}, stand (range data).",
+"inputSchema":{"type":"object","properties":{"batch":{"type":"integer","minimum":1,"description":"batch id from list_batches; missing = active batch"},"from":{"type":"integer","minimum":1,"description":"first press number, default 1"},"max":{"type":"integer","minimum":1,"maximum":500,"description":"at most this many presses, default 100"},"extra":{"type":"boolean","description":"also send the extra data of the press page, default true"}},"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}},
-{"name":"pressung_kurve","title":"Kraft-Weg-Kurve einer Pressung",
-"description":"Kurve einer Pressung: Kennwerte (wie los_uebersicht) und Punkte [weg_mm, kraft_N, t_ms] (t ab Beginn des Pressens). Gespeichert sind bis 1984 Wegabschnitte; je gruppe aufeinanderfolgende werden gemittelt, damit höchstens max_punkte herauskommen. Höchstkraft exakt: fmaxN in den Kennwerten.",
-"inputSchema":{"type":"object","properties":{"los":{"type":"integer","minimum":1,"description":"Los-id; fehlt = aktives Los"},"nr":{"type":"integer","minimum":1,"description":"Pressnummer"},"max_punkte":{"type":"integer","minimum":10,"maximum":1984,"description":"höchstens so viele Punkte, Standard 400"}},"required":["nr"],"additionalProperties":false},
+{"name":"press_curve","title":"Force-path curve of a press",
+"description":"Curve of a press: statistics (as in batch_overview) and points [path_mm, force_N, t_ms] (t from the start of pressing). Up to 1984 path segments are stored; every group of consecutive ones is averaged so that at most max_points result. Exact highest force: fmaxN in the statistics.",
+"inputSchema":{"type":"object","properties":{"batch":{"type":"integer","minimum":1,"description":"batch id; missing = active batch"},"nr":{"type":"integer","minimum":1,"description":"press number"},"max_points":{"type":"integer","minimum":10,"maximum":1984,"description":"at most this many points, default 400"}},"required":["nr"],"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}}
 ]})J";
 
@@ -142,7 +142,7 @@ static double newtonsPerCount() {
 }
 
 static const char *sensorText(uint8_t s) {
-  return s == 0 ? "ok" : s == 1 ? "uebersteuert" : "eingefroren";
+  return s == 0 ? "ok" : s == 1 ? "clipped" : "frozen";
 }
 
 static const char *statusText(uint8_t s) {
@@ -213,13 +213,13 @@ static bool argBool(const char *name, bool defaultVal, bool &value) {
   return jsonread::asBool(v, value);
 }
 
-// Batch from the argument "los" or the active one; 0 = error already sent
+// Batch from the argument "batch" or the active one; 0 = error already sent
 static uint16_t argBatch(BatchMeta &m, uint32_t &count) {
   long batch;
-  if (!argNumber("los", 0, 1, 65535, batch)) { toolError("Argument los ungueltig"); return 0; }
+  if (!argNumber("batch", 0, 1, 65535, batch)) { toolError("Argument batch invalid"); return 0; }
   if (batch == 0) batch = batchActive();
-  if (batch == 0) { toolError("Kein Los angegeben und keines aktiv - Los-id aus lose_auflisten angeben"); return 0; }
-  if (!batchReadMeta((uint16_t)batch, m, count)) { toolError("Los nicht gefunden"); return 0; }
+  if (batch == 0) { toolError("No batch given and none active - give a batch id from list_batches"); return 0; }
+  if (!batchReadMeta((uint16_t)batch, m, count)) { toolError("Batch not found"); return 0; }
   return (uint16_t)batch;
 }
 
@@ -233,33 +233,33 @@ static void toolStatus() {
   const double spmm = mot.stepsPerMm > 0.0f ? mot.stepsPerMm : NAN;
 
   toolStart();
-  jsonf("{\"zeit_unix\":%lu,\"laufzeit_s\":%lu,\"firmware\":\"%s\",\"firmware_datum\":\"%s\",\"bereit\":%s,",
+  jsonf("{\"time_unix\":%lu,\"uptime_s\":%lu,\"firmware\":\"%s\",\"firmware_date\":\"%s\",\"ready\":%s,",
         (unsigned long)timeNow(), (unsigned long)(millis() / 1000), FW_VERSION, fwDate(), yesNo(ready));
-  textField("grund", reason);
-  jsonf("\"antrieb\":{\"zustand\":\"%s\",\"beschaeftigt\":%s,\"alarm\":%s,\"referenziert\":%s,\"letzter_stopp\":\"%s\",",
+  textField("reason", reason);
+  jsonf("\"drive\":{\"state\":\"%s\",\"busy\":%s,\"alarm\":%s,\"referenced\":%s,\"last_stop\":\"%s\",",
         drive::stateText(s.state), yesNo(drive::busy()), yesNo(s.alarm), yesNo(s.referenced),
         drive::stopText(s.lastStop));
   number("position_mm", s.position / spmm, 3, false);
   jsonf("},");
-  number("kraft_N", adsOk ? toGrams(filterMean()) * N_PER_GRAM : NAN, 2);
-  jsonf("\"sensor\":\"%s\",\"adc_ok\":%s,\"simulation\":%s,\"auftrag_laeuft\":%s,\"presse_laeuft\":%s,",
+  number("force_N", adsOk ? toGrams(filterMean()) * N_PER_GRAM : NAN, 2);
+  jsonf("\"sensor\":\"%s\",\"adc_ok\":%s,\"simulation\":%s,\"job_running\":%s,\"press_running\":%s,",
         sensorText(s.sensor), yesNo(adsOk), yesNo(motorSimulation()), yesNo(jobRunning()), yesNo(pressRunning()));
-  jsonf("\"hub_kalibriert_seit_einschalten\":%s,\"einrichtung\":{\"antrieb_geprueft\":%s,\"fertig\":%s},",
+  jsonf("\"stroke_calibrated_since_power_on\":%s,\"setup\":{\"drive_checked\":%s,\"done\":%s},",
         yesNo(motorEndpointCurrent()), yesNo(cfg.setupFlags & SETUP_DRIVE_CHECKED),
         yesNo(cfg.setupFlags & SETUP_DONE));
   if (batchActive()) {
     const BatchMeta &m = batchActiveMeta();
-    jsonf("\"los_aktiv\":{\"id\":%u,", m.id);
+    jsonf("\"active_batch\":{\"id\":%u,", m.id);
     textField("name", m.name);
-    jsonf("\"pressen\":%lu},", (unsigned long)batchValidCount(m.id));
+    jsonf("\"presses\":%lu},", (unsigned long)batchValidCount(m.id));
   } else {
-    jsonf("\"los_aktiv\":null,");
+    jsonf("\"active_batch\":null,");
   }
   uint32_t b, g;
   storageUsage(b, g);
-  jsonf("\"speicher\":{\"belegt_byte\":%lu,\"gesamt_byte\":%lu},", (unsigned long)b, (unsigned long)g);
+  jsonf("\"storage\":{\"used_bytes\":%lu,\"total_bytes\":%lu},", (unsigned long)b, (unsigned long)g);
   const WifiState ws = wifiStatus();
-  jsonf("\"wlan\":{\"name\":\"%s\",\"ip\":\"%s\",\"rssi_dbm\":%ld,\"hotspot\":%s}}", ws.name ? ws.name : "",
+  jsonf("\"wifi\":{\"name\":\"%s\",\"ip\":\"%s\",\"rssi_dbm\":%ld,\"hotspot\":%s}}", ws.name ? ws.name : "",
         ws.ip.toString().c_str(), ws.rssi, yesNo(ws.hotspot));
   toolEnd();
 }
@@ -271,67 +271,67 @@ static void toolConfiguration() {
   const double N = N_PER_GRAM;
 
   toolStart();
-  jsonf("{\"adc\":{\"takt_hz\":%.0f,\"stufe_sps\":%g,\"rate_sps\":%g,\"pga\":%u,\"uv_pro_count\":%.6g,", (double)ADS_CLOCK_HZ,
+  jsonf("{\"adc\":{\"clock_hz\":%.0f,\"rate_name_sps\":%g,\"rate_sps\":%g,\"pga\":%u,\"uv_per_count\":%.6g,", (double)ADS_CLOCK_HZ,
         (double)ads.rateName(), (double)ads.sampleRate(), ads.gain(), uv);
-  jsonf("\"vref_v\":%.3f,\"erregung_v\":%.2f,\"dauerbetrieb\":%s},", (double)VREF_V, (double)EXCITATION_V,
+  jsonf("\"vref_v\":%.3f,\"excitation_v\":%.2f,\"continuous\":%s},", (double)VREF_V, (double)EXCITATION_V,
         yesNo(ads.isContinuous()));
 
-  jsonf("\"waage\":{\"nennlast_N\":%.1f,\"tara_counts\":%.1f,\"faktor_counts_pro_g\":%.5f,\"kalibriert\":%s,",
+  jsonf("\"scale\":{\"rated_load_N\":%.1f,\"tare_counts\":%.1f,\"factor_counts_per_g\":%.5f,\"calibrated\":%s,",
         RATED_LOAD_G * N, cfg.tare, (double)cfg.factor, yesNo(cfg.calibrated));
-  number("empfindlichkeit_mv_v", absFactor * RATED_LOAD_G * uv / 1000.0 / EXCITATION_V, 4);
-  number("aufloesung_N_pro_count", newtonsPerCount(), 7);
-  jsonf("\"glaettung_ms\":%u,\"glaettung_ist_s\":%.4f,\"warngrenze_N\":%.1f,\"alarmgrenze_N\":%.1f},",
+  number("sensitivity_mv_v", absFactor * RATED_LOAD_G * uv / 1000.0 / EXCITATION_V, 4);
+  number("resolution_N_per_count", newtonsPerCount(), 7);
+  jsonf("\"smoothing_ms\":%u,\"smoothing_actual_s\":%.4f,\"warning_limit_N\":%.1f,\"alarm_limit_N\":%.1f},",
         cfg.filterMs, cfg.filterMs ? filterSeconds() : 0.0, WARN_LIMIT_G * N, ALARM_LIMIT_G * N);
 
-  jsonf("\"antrieb\":{\"schritte_pro_mm\":%.4f,\"v_suche_mm_s\":%.3f,\"v_fahrt_mm_s\":%.3f,\"beschl_mm_s2\":%.1f,",
+  jsonf("\"drive\":{\"steps_per_mm\":%.4f,\"v_search_mm_s\":%.3f,\"v_jog_mm_s\":%.3f,\"accel_mm_s2\":%.1f,",
         (double)mot.stepsPerMm, (double)mot.vSearchMmS, (double)mot.vJogMmS, (double)mot.accMmS2);
-  jsonf("\"hub_mm\":%.2f,\"kontakt_N\":%.3f,\"max_kraft_eingestellt_N\":%.1f,\"max_kraft_wirksam_N\":%.1f,",
+  jsonf("\"stroke_mm\":%.2f,\"contact_N\":%.3f,\"max_force_set_N\":%.1f,\"max_force_effective_N\":%.1f,",
         (double)mot.strokeMm, mot.contactG * N, mot.maxForceG * N, motorMaxForceG() * N);
-  jsonf("\"ueberlauf_schritte\":%ld,\"dir_ab\":%u,\"invertiert\":%u,\"ena_modus\":%u,\"alm_modus\":%u,\"kal_rueck_mm\":%.2f,",
+  jsonf("\"overtravel_steps\":%ld,\"dir_down\":%u,\"inverted\":%u,\"ena_mode\":%u,\"alm_mode\":%u,\"cal_return_mm\":%.2f,",
         (long)mot.overSteps, mot.dirDown, mot.inverted, mot.enaMode, mot.almMode, mot.calReturn100 * 0.01);
-  number("nachgiebigkeitsausgleich_um_pro_N", motorCompliance(), 3, false);
+  number("compliance_compensation_um_per_N", motorCompliance(), 3, false);
   jsonf("},");
 
-  jsonf("\"hub_kalibrierung\":{\"gueltig\":%s,\"seit_einschalten\":%s,\"beendet_durch\":\"%s\",", yesNo(mot.calValid),
-        yesNo(motorEndpointCurrent()), mot.calReason == 2 ? "Maximalkraft" : mot.calReason == 1 ? "Ueberlauf" : "-");
-  number("kontakt_unter_start_mm", mot.calValid ? mot.calDepth / spmm : NAN, 3);
-  number("endpunkt_nach_kontakt_mm", mot.calValid ? mot.calEnd / spmm : NAN, 4);
-  number("kraft_endpunkt_N", mot.calValid ? mot.calForceG * N : NAN, 1, false);
+  jsonf("\"stroke_calibration\":{\"valid\":%s,\"since_power_on\":%s,\"ended_by\":\"%s\",", yesNo(mot.calValid),
+        yesNo(motorEndpointCurrent()), mot.calReason == 2 ? "maximum force" : mot.calReason == 1 ? "overtravel" : "-");
+  number("contact_below_start_mm", mot.calValid ? mot.calDepth / spmm : NAN, 3);
+  number("end_point_after_contact_mm", mot.calValid ? mot.calEnd / spmm : NAN, 4);
+  number("end_point_force_N", mot.calValid ? mot.calForceG * N : NAN, 1, false);
   jsonf("},");
 
-  jsonf("\"presse\":{\"anfahrt_mm\":%.2f,\"v_press_mm_s\":%.3f,\"halt_ms\":%lu,\"v_anfahrt_mm_s\":%.2f,\"v_rueck_mm_s\":%.2f,",
+  jsonf("\"press\":{\"approach_mm\":%.2f,\"v_press_mm_s\":%.3f,\"hold_ms\":%lu,\"v_approach_mm_s\":%.2f,\"v_return_mm_s\":%.2f,",
         (double)pres.approachMm, (double)pres.vPressMmS, (unsigned long)pres.holdMs, (double)pres.vApproachMmS,
         (double)pres.vReturnMmS);
-  jsonf("\"pressweg_max_mm\":%.1f,\"kurvenpunkte_max\":%u,\"kraft_aufloesung_kurve_N\":%.3f},", (double)PRESS_PATH_MAX_MM,
+  jsonf("\"press_path_max_mm\":%.1f,\"curve_points_max\":%u,\"curve_force_resolution_N\":%.3f},", (double)PRESS_PATH_MAX_MM,
         PRESS_POINTS_MAX, (double)FORCE_N_PER_STEP);
 
   const SimSettings &se = motorSimSettings();
-  jsonf("\"simulation\":{\"aktiv\":%s,\"werkzeug_mm\":%.2f,\"weg_mm\":%.2f,\"fmin_N\":%.1f,\"fmax_N\":%.1f,",
+  jsonf("\"simulation\":{\"active\":%s,\"tool_mm\":%.2f,\"path_mm\":%.2f,\"fmin_N\":%.1f,\"fmax_N\":%.1f,",
         yesNo(motorSimulation()), (double)se.toolMm, (double)se.pathMm, se.fminG * N, se.fmaxG * N);
-  jsonf("\"rauschen_N\":%.2f,\"riss_prozent\":%.1f,\"spitze_prozent\":%.1f},", se.noiseG * N,
+  jsonf("\"noise_N\":%.2f,\"crack_percent\":%.1f,\"peak_percent\":%.1f},", se.noiseG * N,
         (double)se.crackPercent, (double)se.peakPercent);
 
   // docs/hardware.md, section on the load cell
-  jsonf("\"datenblatt_waegezelle\":{\"nennlast_kg\":50,\"empfindlichkeit_mv_v\":\"1.0-2.0\",\"nichtlinearitaet_prozent_fs\":0.5,"
-        "\"hysterese_prozent_fs\":0.3,\"wiederholbarkeit_prozent_fs\":0.3,");
-  jsonf("\"kriechen_30min_prozent_fs\":0.1,\"tk_nullpunkt_prozent_fs_je_10K\":0.1,\"tk_spanne_prozent_fs_je_10K\":0.1,"
-        "\"sichere_ueberlast_prozent_fs\":120,\"bruchlast_prozent_fs\":150}}");
+  jsonf("\"load_cell_datasheet\":{\"rated_load_kg\":50,\"sensitivity_mv_v\":\"1.0-2.0\",\"nonlinearity_percent_fs\":0.5,"
+        "\"hysteresis_percent_fs\":0.3,\"repeatability_percent_fs\":0.3,");
+  jsonf("\"creep_30min_percent_fs\":0.1,\"tc_zero_percent_fs_per_10K\":0.1,\"tc_span_percent_fs_per_10K\":0.1,"
+        "\"safe_overload_percent_fs\":120,\"ultimate_load_percent_fs\":150}}");
   toolEnd();
 }
 
 // Fields of a noise measurement (without brackets, without a trailing comma)
 static void noiseFields(const NoiseResult &e, double nc) {
-  jsonf("\"sps\":%g,\"rate_ist_sps\":%.2f,\"n\":%lu,\"verloren\":%lu,\"uebersteuert\":%s,", (double)e.sps, e.rateActual,
+  jsonf("\"sps\":%g,\"rate_actual_sps\":%.2f,\"n\":%lu,\"lost\":%lu,\"clipped\":%s,", (double)e.sps, e.rateActual,
         (unsigned long)e.n, (unsigned long)e.lost, yesNo(e.clip));
   number("sigma_counts", e.sigma, 3);
   number("sigma_N", e.sigma * nc, 5);
   number("sigma_10sps_N", e.sigma10 > 0.0 ? e.sigma10 * nc : NAN, 5);
-  number("spitze_spitze_N", (double)(e.maximum - e.minimum) * nc, 4);
+  number("peak_to_peak_N", (double)(e.maximum - e.minimum) * nc, 4);
   number("enob_bit", e.sigma > 0.0 ? log2(16777216.0 / e.sigma) : NAN, 2);
-  number("rauschfrei_bit", e.sigma > 0.0 ? log2(16777216.0 / (6.6 * e.sigma)) : NAN, 2, false);
+  number("noise_free_bit", e.sigma > 0.0 ? log2(16777216.0 / (6.6 * e.sigma)) : NAN, 2, false);
 }
 
-// Stiffness (field "steifigkeit", followed by a comma). Source 1: the stored stiffness check of the page
+// Stiffness (field "stiffness", followed by a comma). Source 1: the stored stiffness check of the page
 // Scale & drive (/steif.json, layout in the README). Source 2: the stroke calibration, but only with enough travel
 // and force beyond the contact - it usually goes only a few steps further (mp over), and then the secant
 // contact threshold -> endpoint is pure measurement uncertainty and is not reported as stiffness.
@@ -349,12 +349,16 @@ static void sendStiffness(bool checkPoints) {
   }
   const JsonSpan root{text, textN};
   JsonSpan result{}, stored{}, v;
-  const bool hasCheck = text && jsonread::field(root, "erg", result) && jsonread::kind(result) == '{';
-  if (hasCheck) jsonread::field(root, "einst", stored);
-  auto value = [](const JsonSpan &obj, const char *name) {
+  // Field names of version 2; files of older firmware (version 1) have German names
+  auto field = [](const JsonSpan &obj, const char *name, const char *nameV1, JsonSpan &out) {
+    return jsonread::field(obj, name, out) || jsonread::field(obj, nameV1, out);
+  };
+  const bool hasCheck = text && field(root, "result", "erg", result) && jsonread::kind(result) == '{';
+  if (hasCheck) field(root, "settings", "einst", stored);
+  auto value = [&field](const JsonSpan &obj, const char *name, const char *nameV1 = "") {
     JsonSpan w;
     double d;
-    return (jsonread::field(obj, name, w) && jsonread::asNumber(w, d) && isfinite(d)) ? d : NAN;
+    return (field(obj, name, nameV1, w) && jsonread::asNumber(w, d) && isfinite(d)) ? d : NAN;
   };
   const double kGmm = hasCheck ? value(result, "k_g_mm") : NAN;          // g per mm
   const bool checkOk = isfinite(kGmm) && kGmm > 0.0;
@@ -367,99 +371,99 @@ static void sendStiffness(bool checkPoints) {
   const double forceN = calPresent ? mot.calForceG * N_PER_GRAM : NAN;
   const double thresholdN = mot.contactG * N_PER_GRAM;
   const char *calReason = "";
-  if (!calPresent)                                                       calReason = "keine Hub-Kalibrierung gespeichert";
-  else if (pathMm < STIFF_PATH_MIN_MM)                                calReason = "faehrt zu wenig ueber den Kontakt (mp ueber erhoehen)";
-  else if (forceN < STIFF_FORCE_MIN_N || forceN < 10.0 * thresholdN) calReason = "Kraft am Endpunkt zu klein";
+  if (!calPresent)                                                       calReason = "no stroke calibration stored";
+  else if (pathMm < STIFF_PATH_MIN_MM)                                calReason = "moves too little beyond the contact (increase mp over)";
+  else if (forceN < STIFF_FORCE_MIN_N || forceN < 10.0 * thresholdN) calReason = "force at the end point too small";
   const bool calOk = calReason[0] == '\0';
   const double calNmm = calOk ? forceN / pathMm : NAN;
 
   const double nmm = checkOk ? checkNmm : calNmm;
-  jsonf("\"steifigkeit\":{\"ermittelt\":%s,\"quelle\":%s,\"grund\":\"%s\",", yesNo(checkOk || calOk),
-        checkOk ? "\"Steifigkeitspruefung\"" : calOk ? "\"Hub-Kalibrierung\"" : "null",
-        (checkOk || calOk) ? "" : "Noch nicht ermittelt: Steifigkeitspruefung auf der Seite Waage & Antrieb ausfuehren");
-  number("steifigkeit_N_pro_mm", nmm, 1);
-  number("nachgiebigkeit_um_pro_N", 1000.0 / nmm, 4);
+  jsonf("\"stiffness\":{\"determined\":%s,\"source\":%s,\"reason\":\"%s\",", yesNo(checkOk || calOk),
+        checkOk ? "\"stiffness check\"" : calOk ? "\"stroke calibration\"" : "null",
+        (checkOk || calOk) ? "" : "Not determined yet: run the stiffness check on the page Scale & drive");
+  number("stiffness_N_per_mm", nmm, 1);
+  number("compliance_um_per_N", 1000.0 / nmm, 4);
 
   // Check: statistics in N, points unchanged (g)
   if (hasCheck) {
-    jsonf("\"pruefung\":{\"gueltig\":%s,", yesNo(checkOk));
-    const double timestamp = value(root, "zeit");
-    if (isfinite(timestamp) && timestamp > 0) jsonf("\"zeit_unix\":%.0f,", timestamp);
-    else                            jsonf("\"zeit_unix\":null,");
-    number("zielkraft_N", value(stored, "ziel_g") * N_PER_GRAM, 1);
-    number("spitzenkraft_N", value(result, "spitze_g") * N_PER_GRAM, 2);
-    number("weg_bei_spitze_mm", value(result, "x_spitze_mm"), 4);
-    number("steifigkeit_N_pro_mm", checkNmm, 1);
-    number("nachgiebigkeit_um_pro_N", 1000.0 / checkNmm, 4);
+    jsonf("\"check\":{\"valid\":%s,", yesNo(checkOk));
+    const double timestamp = value(root, "time", "zeit");
+    if (isfinite(timestamp) && timestamp > 0) jsonf("\"time_unix\":%.0f,", timestamp);
+    else                            jsonf("\"time_unix\":null,");
+    number("target_force_N", value(stored, "target_g", "ziel_g") * N_PER_GRAM, 1);
+    number("peak_force_N", value(result, "peak_g", "spitze_g") * N_PER_GRAM, 2);
+    number("path_at_peak_mm", value(result, "x_peak_mm", "x_spitze_mm"), 4);
+    number("stiffness_N_per_mm", checkNmm, 1);
+    number("compliance_um_per_N", 1000.0 / checkNmm, 4);
     number("r2", value(result, "r2"), 6);
-    number("linearitaet_prozent", value(result, "lin_prozent"), 3);
-    number("hysterese_prozent", value(result, "hyst_prozent"), 3);
-    number("nullpunktrueckkehr_N", value(result, "null_g") * N_PER_GRAM, 4);
-    number("geraden_nullpunkt_mm", value(result, "x0_mm"), 4);
-    number("geradenpunkte", value(result, "n"), 0);
-    number("gerade_von_mm", value(result, "xa_mm"), 4);
-    number("gerade_bis_mm", value(result, "xb_mm"), 4);
-    number("faktor_bei_pruefung", value(stored, "faktor"), 5);
-    number("faktor_aktuell", cfg.factor, 5, false);
-    if (checkPoints && jsonread::field(root, "punkte", v) && jsonread::kind(v) == '[') {
-      jsonf(",\"messpunkte_hinweis\":\"phase null/belasten/entlasten, Weg ab Matrizen-Endpunkt, Kraft und Streuung in g\","
-            "\"messpunkte_spalten\":[\"phase\",\"weg_mm\",\"kraft_g\",\"streuung_g\"],\"messpunkte\":");
+    number("linearity_percent", value(result, "lin_percent", "lin_prozent"), 3);
+    number("hysteresis_percent", value(result, "hyst_percent", "hyst_prozent"), 3);
+    number("zero_return_N", value(result, "zero_g", "null_g") * N_PER_GRAM, 4);
+    number("line_zero_mm", value(result, "x0_mm"), 4);
+    number("line_points", value(result, "n"), 0);
+    number("line_from_mm", value(result, "xa_mm"), 4);
+    number("line_to_mm", value(result, "xb_mm"), 4);
+    number("factor_at_check", value(stored, "factor", "faktor"), 5);
+    number("factor_now", cfg.factor, 5, false);
+    if (checkPoints && field(root, "points", "punkte", v) && jsonread::kind(v) == '[') {
+      jsonf(",\"points_note\":\"phase zero/loading/unloading (older files: null/belasten/entlasten), path from the tool end point, force and spread in g\","
+            "\"points_columns\":[\"phase\",\"path_mm\",\"force_g\",\"spread_g\"],\"points\":");
       jsonText(v.p, v.n);
     }
     jsonf("},");
   } else {
-    jsonf("\"pruefung\":null,");
+    jsonf("\"check\":null,");
   }
   free(text);
 
-  jsonf("\"hub_kalibrierung\":{\"aussagekraeftig\":%s,\"grund\":\"%s\",\"seit_einschalten\":%s,", yesNo(calOk), calReason,
+  jsonf("\"stroke_calibration\":{\"meaningful\":%s,\"reason\":\"%s\",\"since_power_on\":%s,", yesNo(calOk), calReason,
         yesNo(motorEndpointCurrent()));
-  jsonf("\"mindestens\":{\"weg_mm\":%.2f,\"kraft_N\":%.0f},", STIFF_PATH_MIN_MM, STIFF_FORCE_MIN_N);
-  number("kontaktschwelle_N", thresholdN, 3);
-  number("weg_mm", pathMm, 4);
-  number("kraft_N", forceN, 1);
-  number("steifigkeit_N_pro_mm", calNmm, 1, false);
+  jsonf("\"minimum\":{\"path_mm\":%.2f,\"force_N\":%.0f},", STIFF_PATH_MIN_MM, STIFF_FORCE_MIN_N);
+  number("contact_threshold_N", thresholdN, 3);
+  number("path_mm", pathMm, 4);
+  number("force_N", forceN, 1);
+  number("stiffness_N_per_mm", calNmm, 1, false);
   jsonf("}},");
 }
 
 static void toolDiagnosis() {
   bool history;
-  if (!argBool("verlauf", true, history)) { toolError("Argument verlauf muss true oder false sein"); return; }
+  if (!argBool("history", true, history)) { toolError("Argument history must be true or false"); return; }
   const double nc = newtonsPerCount();
   const drive::Status s = drive::status();
   const bool quiet = !driveMoving() && !jobRunning();
   const uint32_t now = millis();
 
   toolStart();
-  jsonf("{\"antrieb_ruhig_jetzt\":%s,", yesNo(quiet));
+  jsonf("{\"drive_quiet_now\":%s,", yesNo(quiet));
 
   // --- Live statistics (live_data.cpp) ---
   if (webResultId > 0) {
     const NoiseResult &e = webResult;
-    jsonf("\"rauschen_live\":{\"fenster_s\":%.2f,", (double)webStatSec);
+    jsonf("\"noise_live\":{\"window_s\":%.2f,", (double)webStatSec);
     noiseFields(e, nc);
     jsonf(",");
-    number("sigma_geglaettet_N", webResultSmooth > 0.0 ? webResultSmooth * nc : NAN, 5);
-    number("mittel_ueber_tara_N", (e.mean - cfg.tare) * nc, 3, false);
+    number("sigma_smoothed_N", webResultSmooth > 0.0 ? webResultSmooth * nc : NAN, 5);
+    number("mean_above_tare_N", (e.mean - cfg.tare) * nc, 3, false);
     jsonf("},");
   } else {
-    jsonf("\"rauschen_live\":null,");
+    jsonf("\"noise_live\":null,");
   }
 
   // --- last noise analysis / last noise comparison ---
   NoiseResult r;
   uint32_t tz;
   if (lastNoiseAnalysis(r, tz)) {
-    jsonf("\"rauschanalyse\":{\"vor_s\":%lu,", (unsigned long)((now - tz) / 1000));
+    jsonf("\"noise_analysis\":{\"age_s\":%lu,", (unsigned long)((now - tz) / 1000));
     noiseFields(r, nc);
     jsonf("},");
   } else {
-    jsonf("\"rauschanalyse\":null,");
+    jsonf("\"noise_analysis\":null,");
   }
   const NoiseResult *rv;
   const uint8_t nv = lastNoiseCompare(rv, tz);
   if (nv > 0) {
-    jsonf("\"rauschvergleich\":{\"vor_s\":%lu,\"raten\":[", (unsigned long)((now - tz) / 1000));
+    jsonf("\"noise_comparison\":{\"age_s\":%lu,\"rates\":[", (unsigned long)((now - tz) / 1000));
     for (uint8_t i = 0; i < nv; i++) {
       jsonf("%s{", i ? "," : "");
       noiseFields(rv[i], nc);
@@ -467,7 +471,7 @@ static void toolDiagnosis() {
     }
     jsonf("]},");
   } else {
-    jsonf("\"rauschvergleich\":null,");
+    jsonf("\"noise_comparison\":null,");
   }
 
   // --- Zero point at rest (zero_point.h) ---
@@ -483,13 +487,13 @@ static void toolDiagnosis() {
     if (y > ymax) ymax = y;
   }
   const double denominator = n * sxx - sx * sx;
-  jsonf("\"nullpunkt\":{\"tara_counts\":%.1f,\"intervall_s\":%lu,\"eintraege\":%u,", cfg.tare,
+  jsonf("\"zero_point\":{\"tare_counts\":%.1f,\"interval_s\":%lu,\"entries\":%u,", cfg.tare,
         (unsigned long)(ZeroHistory::SECTION_MS / 1000), n);
-  number("aktuell_N", adsOk && quiet ? (filterMean() - cfg.tare) * nc : NAN, 3);
-  number("drift_N_pro_h", n >= 3 && denominator > 0.0 ? (n * sxy - sx * sy) / denominator : NAN, 4);
-  number("spanne_N", n > 0 ? ymax - ymin : NAN, 4, false);
+  number("current_N", adsOk && quiet ? (filterMean() - cfg.tare) * nc : NAN, 3);
+  number("drift_N_per_h", n >= 3 && denominator > 0.0 ? (n * sxy - sx * sy) / denominator : NAN, 4);
+  number("range_N", n > 0 ? ymax - ymin : NAN, 4, false);
   if (history) {
-    jsonf(",\"verlauf_spalten\":[\"vor_s\",\"mittel_N\",\"sigma_N\",\"ruhe_s\"],\"verlauf\":[");
+    jsonf(",\"history_columns\":[\"age_s\",\"mean_N\",\"sigma_N\",\"rest_s\"],\"history\":[");
     for (uint16_t i = 0; i < n; i++) {
       const ZeroEntry &e = np.entry(i);
       jsonf("%s[%lu,%.4f,%.5f,%.1f]", i ? "," : "", (unsigned long)((now - e.tMs) / 1000),
@@ -503,7 +507,7 @@ static void toolDiagnosis() {
   sendStiffness(history);
 
   // --- Data flow ---
-  jsonf("\"datenfluss\":{\"verlorene_messwerte_gesamt\":%lu,\"ringpuffer_max\":%lu,\"ringpuffer_groesse\":%lu,"
+  jsonf("\"data_flow\":{\"lost_samples_total\":%lu,\"ring_buffer_max\":%lu,\"ring_buffer_size\":%lu,"
         "\"sensor\":\"%s\"}}",
         (unsigned long)ads.overruns(), (unsigned long)ads.ringMaximum(), (unsigned long)ADS1256::RING_SIZE,
         sensorText(s.sensor));
@@ -515,8 +519,8 @@ static bool listFirst = true;
 static void batchEntry(const BatchMeta &m, uint32_t count, void *) {
   jsonf("%s{\"id\":%u,", listFirst ? "" : ",", m.id);
   textField("name", m.name);
-  textField("notiz", m.comment);
-  jsonf("\"pressen\":%lu,\"erstellt_unix\":%lu,\"aktiv\":%s}", (unsigned long)count, (unsigned long)m.created,
+  textField("note", m.comment);
+  jsonf("\"presses\":%lu,\"created_unix\":%lu,\"active\":%s}", (unsigned long)count, (unsigned long)m.created,
         yesNo(m.id == batchActive()));
   listFirst = false;
 }
@@ -525,7 +529,7 @@ static void toolBatches() {
   uint32_t b, g;
   storageUsage(b, g);
   toolStart();
-  jsonf("{\"aktiv\":%u,\"speicher\":{\"belegt_byte\":%lu,\"gesamt_byte\":%lu},\"lose\":[", batchActive(),
+  jsonf("{\"active\":%u,\"storage\":{\"used_bytes\":%lu,\"total_bytes\":%lu},\"batches\":[", batchActive(),
         (unsigned long)b, (unsigned long)g);
   listFirst = true;
   listBatches(batchEntry, nullptr);
@@ -533,19 +537,19 @@ static void toolBatches() {
   toolEnd();
 }
 
-// Statistics of a press as a JSON object (keys as in the JSON export /sitzung/export, settings flat)
+// Statistics of a press as a JSON object (keys as in the JSON export /batch/export, settings flat)
 static void pressObject(const PressHeader &k) {
-  jsonf("{\"nr\":%lu,\"zeit_unix\":%lu,\"status\":\"%s\",\"endgrund\":\"%s\",\"kontakt\":%u,\"simuliert\":%u,",
+  jsonf("{\"nr\":%lu,\"time_unix\":%lu,\"status\":\"%s\",\"end_reason\":\"%s\",\"contact\":%u,\"simulated\":%u,",
         (unsigned long)k.nr, (unsigned long)k.timestamp, statusText(k.status), drive::stopText((drive::StopReason)k.endReason),
         k.contact, k.simulated);
-  number("kontaktMm", k.contactMm, 4); number("endMm", k.endMm, 4); number("tiefeMm", k.depthMm, 4);
-  number("fmaxN", k.fmaxN, 2); number("fmaxMm", k.fmaxMm, 4); number("fendN", k.fendN, 2); number("fhaltN", k.fholdN, 2);
-  number("fmittelN", k.fmeanN, 2); number("fsigmaN", k.fsigmaN, 3); number("fminN", k.fminN, 2);
-  number("fspanneN", k.frangeN, 2); number("arbeitJ", k.workJ, 4); number("presszeitS", k.pressTimeS, 3);
-  number("zykluszeitS", k.cycleTimeS, 2);
-  jsonf("\"proben\":%lu,\"verloren\":%lu,\"punkte\":%u,\"tara\":%.1f,\"faktor\":%.5f,\"sps\":%g,",
+  number("contactMm", k.contactMm, 4); number("endMm", k.endMm, 4); number("depthMm", k.depthMm, 4);
+  number("fmaxN", k.fmaxN, 2); number("fmaxMm", k.fmaxMm, 4); number("fendN", k.fendN, 2); number("fholdN", k.fholdN, 2);
+  number("fmeanN", k.fmeanN, 2); number("fsigmaN", k.fsigmaN, 3); number("fminN", k.fminN, 2);
+  number("frangeN", k.frangeN, 2); number("workJ", k.workJ, 4); number("pressTimeS", k.pressTimeS, 3);
+  number("cycleTimeS", k.cycleTimeS, 2);
+  jsonf("\"samples\":%lu,\"lost\":%lu,\"points\":%u,\"tare\":%.1f,\"factor\":%.5f,\"sps\":%g,",
         (unsigned long)k.samples, (unsigned long)k.lost, k.points, (double)k.tare, (double)k.factor, (double)k.sps);
-  jsonf("\"vPressMmS\":%.3f,\"anfahrtMm\":%.2f,\"haltMs\":%lu}", (double)k.vPressMmS, (double)k.approachMm,
+  jsonf("\"vPressMmS\":%.3f,\"approachMm\":%.2f,\"holdMs\":%lu}", (double)k.vPressMmS, (double)k.approachMm,
         (unsigned long)k.holdMs);
 }
 
@@ -572,24 +576,24 @@ static void toolBatch() {
   if (!id) return;
   long from, max;
   bool extraData;
-  if (!argNumber("ab", 1, 1, 0x7FFFFFFFL, from)) { toolError("Argument ab ungueltig (ab 1)"); return; }
-  if (!argNumber("max", BATCH_MAX_DEFAULT, 1, BATCH_MAX_LIMIT, max)) { toolError("Argument max ungueltig (1..500)"); return; }
-  if (!argBool("zusatz", true, extraData)) { toolError("Argument zusatz muss true oder false sein"); return; }
-  if (driveMoving()) { toolError("Antrieb faehrt - nach der Pressung erneut versuchen"); return; }
+  if (!argNumber("from", 1, 1, 0x7FFFFFFFL, from)) { toolError("Argument from invalid (from 1)"); return; }
+  if (!argNumber("max", BATCH_MAX_DEFAULT, 1, BATCH_MAX_LIMIT, max)) { toolError("Argument max invalid (1..500)"); return; }
+  if (!argBool("extra", true, extraData)) { toolError("Argument extra must be true or false"); return; }
+  if (driveMoving()) { toolError("Drive moving - try again after the press"); return; }
 
   toolStart();
-  jsonf("{\"los\":{\"id\":%u,", m.id);
+  jsonf("{\"batch\":{\"id\":%u,", m.id);
   textField("name", m.name);
-  textField("notiz", m.comment);
-  jsonf("\"erstellt_unix\":%lu,\"aktiv\":%s},\"pressen_gueltig\":%lu,\"nummern_vergeben\":%lu,",
+  textField("note", m.comment);
+  jsonf("\"created_unix\":%lu,\"active\":%s},\"valid_presses\":%lu,\"numbers_assigned\":%lu,",
         (unsigned long)m.created, yesNo(id == batchActive()), (unsigned long)batchValidCount(id),
         (unsigned long)count);
   if (extraData) {
-    jsonf("\"zusatz\":");
+    jsonf("\"extra\":");
     sendExtra(id);
     jsonf(",");
   }
-  jsonf("\"ab\":%ld,\"pressen\":[", from);
+  jsonf("\"from\":%ld,\"presses\":[", from);
 
   char ix[40];
   batchPath(ix, sizeof(ix), id, "index.bin");
@@ -607,8 +611,8 @@ static void toolBatch() {
     }
   }
   if (f) f.close();
-  if (nextNr) jsonf("],\"naechste_nr\":%lu}", (unsigned long)nextNr);
-  else          jsonf("],\"naechste_nr\":null}");
+  if (nextNr) jsonf("],\"next_nr\":%lu}", (unsigned long)nextNr);
+  else          jsonf("],\"next_nr\":null}");
   toolEnd();
 }
 
@@ -618,28 +622,28 @@ static void toolCurve() {
   const uint16_t id = argBatch(m, count);
   if (!id) return;
   long nr, maxp;
-  if (!argNumber("nr", 0, 1, 0x7FFFFFFFL, nr) || nr == 0) { toolError("Argument nr fehlt oder ungueltig (ab 1)"); return; }
-  if (!argNumber("max_punkte", CURVE_DEFAULT, 10, PRESS_POINTS_MAX, maxp)) {
-    toolError("Argument max_punkte ungueltig (10..1984)");
+  if (!argNumber("nr", 0, 1, 0x7FFFFFFFL, nr) || nr == 0) { toolError("Argument nr missing or invalid (from 1)"); return; }
+  if (!argNumber("max_points", CURVE_DEFAULT, 10, PRESS_POINTS_MAX, maxp)) {
+    toolError("Argument max_points invalid (10..1984)");
     return;
   }
-  if (driveMoving()) { toolError("Antrieb faehrt - nach der Pressung erneut versuchen"); return; }
+  if (driveMoving()) { toolError("Drive moving - try again after the press"); return; }
   char pf[40];
   pressPath(pf, sizeof(pf), id, (uint32_t)nr);
   File f = LittleFS.open(pf, "r");
   PressHeader k;
   if (!f || f.read((uint8_t *)&k, sizeof(k)) != sizeof(k) || k.magic != PRESS_MAGIC) {
     if (f) f.close();
-    toolError("Pressung nicht gefunden (Nummer zu gross oder geloescht)");
+    toolError("Press not found (number too large or deleted)");
     return;
   }
   uint16_t group = (uint16_t)((k.points + maxp - 1) / maxp);   // this many stored points are combined into one
   if (group == 0) group = 1;
 
   toolStart();
-  jsonf("{\"los\":%u,\"pressung\":", id);
+  jsonf("{\"batch\":%u,\"press\":", id);
   pressObject(k);
-  jsonf(",\"gruppe\":%u,\"punkt_mm\":%.5f,\"spalten\":[\"weg_mm\",\"kraft_N\",\"t_ms\"],\"kurve\":[", group,
+  jsonf(",\"group\":%u,\"point_mm\":%.5f,\"columns\":[\"path_mm\",\"force_N\",\"t_ms\"],\"curve\":[", group,
         (double)k.pointMm * group);
   PressPoint buf[64];
   uint16_t i = 0, inGroup = 0, valid = 0;
@@ -678,8 +682,8 @@ struct Tool {
   void (*fn)();
 };
 static const Tool TOOL_LIST[] = {
-    {"geraet_status", toolStatus},   {"geraet_konfiguration", toolConfiguration}, {"messkette_diagnose", toolDiagnosis},
-    {"lose_auflisten", toolBatches},    {"los_uebersicht", toolBatch},                 {"pressung_kurve", toolCurve},
+    {"device_status", toolStatus}, {"device_config", toolConfiguration}, {"measurement_diagnosis", toolDiagnosis},
+    {"list_batches", toolBatches}, {"batch_overview", toolBatch},        {"press_curve", toolCurve},
 };
 
 // ===========================================================================
@@ -711,19 +715,19 @@ static void callTool(const JsonSpan &request) {
   JsonSpan v;
   char name[32];
   if (!jsonread::path(request, PATH_NAME, 2, v) || !jsonread::asText(v, name, sizeof(name))) {
-    sendError(-32602, "params.name fehlt");
+    sendError(-32602, "params.name is missing");
     return;
   }
   arguments = JsonSpan{};
   if (jsonread::path(request, PATH_ARG, 2, v)) {
     const char a = jsonread::kind(v);
     if (a == '{') arguments = v;
-    else if (a != 'n') { sendError(-32602, "params.arguments muss ein Objekt sein"); return; }
+    else if (a != 'n') { sendError(-32602, "params.arguments must be an object"); return; }
   }
   for (const Tool &w : TOOL_LIST) {
     if (strcmp(name, w.name) == 0) { w.fn(); return; }
   }
-  sendError(-32602, "Werkzeug unbekannt (siehe tools/list)");
+  sendError(-32602, "Unknown tool (see tools/list)");
 }
 
 // Origin check against DNS rebinding: allowed without Origin (agent, not a browser), otherwise only IP, localhost, *.local
@@ -750,12 +754,12 @@ static bool originAllowed() {
 
 static void mcpPost() {
   strcpy(idText, "null");
-  if (!originAllowed()) { srv->send(403, "text/plain", "Origin nicht erlaubt"); return; }
+  if (!originAllowed()) { srv->send(403, "text/plain", "Origin not allowed"); return; }
   const String &body = srv->arg("plain");
   const JsonSpan request{body.c_str(), body.length()};
   const char kind = jsonread::kind(request);
-  if (kind == '[') { sendError(-32600, "Batch-Anfragen werden nicht unterstuetzt"); return; }
-  if (kind != '{') { sendError(-32700, "Kein JSON-Objekt", 400); return; }
+  if (kind == '[') { sendError(-32600, "Batch requests are not supported"); return; }
+  if (kind != '{') { sendError(-32700, "Not a JSON object", 400); return; }
 
   JsonSpan v;
   const bool hasId = jsonread::field(request, "id", v) && jsonread::kind(v) != 'n';
@@ -765,7 +769,7 @@ static void mcpPost() {
   }
   const char ia = jsonread::kind(v);
   if (v.n >= sizeof(idText) || !(ia == '"' || ia == '-' || (ia >= '0' && ia <= '9'))) {
-    sendError(-32600, "id muss Zahl oder Text sein");
+    sendError(-32600, "id must be a number or text");
     return;
   }
   memcpy(idText, v.p, v.n);
@@ -773,7 +777,7 @@ static void mcpPost() {
 
   char methodName[40];
   if (!jsonread::field(request, "method", v) || !jsonread::asText(v, methodName, sizeof(methodName))) {
-    sendError(-32600, "method fehlt");
+    sendError(-32600, "method is missing");
     return;
   }
   if (strcmp(methodName, "initialize") == 0) {
@@ -789,13 +793,13 @@ static void mcpPost() {
   } else if (strcmp(methodName, "tools/call") == 0) {
     callTool(request);
   } else {
-    sendError(-32601, "Methode nicht unterstuetzt");
+    sendError(-32601, "Method not supported");
   }
 }
 
 static void mcpNotAllowed() {
   srv->sendHeader("Allow", "POST");
-  srv->send(405, "text/plain", "MCP: nur POST (kein Ereignisstrom)");
+  srv->send(405, "text/plain", "MCP: POST only (no event stream)");
 }
 
 void mcpWebRoutes() {

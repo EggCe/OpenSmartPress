@@ -2,7 +2,7 @@
  * usb_output.h - Sample output over USB
  *
  *   Mode 1 readable, 3 plotter: weight from the filter (throttled)
- *   Mode 2 CSV:    "seq,t_us,roh" per sample
+ *   Mode 2 CSV:    "seq,t_us,raw" per sample
  *   Mode 4 binary: 8-byte frames  A5 5A | seq u16 LE | counts i24 LE | CRC-8 over bytes 2..6
  *
  * Change the format of CSV, binary frame and #CFG only together with the README (data formats).

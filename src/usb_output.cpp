@@ -26,11 +26,11 @@ static void bufferOutput(const void *data, uint16_t n) {
 }
 
 // Machine-readable configuration line: everything a PC needs for the conversion.
-// grams = (roh - tara) / faktor,  uV = roh * uv_count
+// grams = (raw - tare) / factor,  uV = raw * uv_count
 void sendCfg() {
   flushOutput();                  // keep the order
-  msg.printf("#CFG rate=%g pga=%u vref=%.4f uv_count=%.9g tara=%.3f faktor=%.6f kalibriert=%u "
-              "modus=%u filter_s=%.3f nennlast_g=%.0f spi_hz=%lu stufe=%g takt_hz=%.0f fw=%s fw_datum=%s\n",
+  msg.printf("#CFG rate=%g pga=%u vref=%.4f uv_count=%.9g tare=%.3f factor=%.6f calibrated=%u "
+              "mode=%u filter_s=%.3f rated_load_g=%.0f spi_hz=%lu rate_name=%g clock_hz=%.0f fw=%s fw_date=%s\n",
               ads.sampleRate(), ads.gain(), VREF_V, ads.microvoltsPerCount(), cfg.tare, cfg.factor,
               cfg.calibrated, cfg.mode, cfg.filterMs / 1000.0, RATED_LOAD_G, (unsigned long)ads.spiClock(),
               ads.rateName(), ads.clockHz(), FW_VERSION, fwDate());
@@ -87,7 +87,7 @@ void setMode(uint8_t m) {
     case MODE_READABLE:  msg.println(F("# Output: readable (4x per second).")); break;
     case MODE_CSV:     msg.println(F("# Output: CSV, every sample as raw value (conversion: see #CFG)."));
                         msg.println(F("# seq = sequence number, t_us = timestamp (overflows after approx. 71 min)"));
-                        Serial.println(F("seq,t_us,roh")); break;
+                        Serial.println(F("seq,t_us,raw")); break;
     case MODE_PLOTTER: msg.println(F("# Output: serial plotter (max. 100 points/s).")); break;
     case MODE_BINARY:  msg.println(F("# Output: binary (8-byte frames).")); break;
   }

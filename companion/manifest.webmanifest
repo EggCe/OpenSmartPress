@@ -1,8 +1,8 @@
 {
-  "name": "OpenSmartPress – Begleiter",
-  "short_name": "Begleiter",
-  "description": "Lose der OpenSmartPress offline ansehen und am Schießstand ergänzen",
-  "lang": "de",
+  "name": "OpenSmartPress – companion",
+  "short_name": "Companion",
+  "description": "View OpenSmartPress batches offline and add range data",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
