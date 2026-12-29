@@ -86,7 +86,7 @@ static bool adcExecute(uint8_t op, uint8_t param, uint32_t timeoutMs = 8000) {
   while (adcOp != OP_NONE) {
     watchdogHold();              // core 1 is busy on purpose; separate timeout here
     if (millis() - start > timeoutMs) {
-      msg.println(F("# FEHLER: Kern 1 hat den ADC-Auftrag nicht erledigt (Timeout)."));
+      msg.println(F("# ERROR: core 1 did not finish the ADC job (timeout)."));
       return false;
     }
   }
@@ -122,18 +122,18 @@ bool initADS() {
   const ADS1256::Status s = adcStatus;
 
   if (s == ADS1256::Status::TIMEOUT_RESET) {
-    msg.println(F("# FEHLER: ADS1256 antwortet nicht."));
+    msg.println(F("# ERROR: ADS1256 does not respond."));
   } else {
-    msg.printf("# Chip-ID: %u (Soll: %u) %s\n", ads.chipId(), ADS1256::EXPECTED_ID,
-                ads.chipId() == ADS1256::EXPECTED_ID ? "-> OK" : "-> FALSCH");
+    msg.printf("# Chip ID: %u (expected: %u) %s\n", ads.chipId(), ADS1256::EXPECTED_ID,
+                ads.chipId() == ADS1256::EXPECTED_ID ? "-> OK" : "-> WRONG");
   }
   if (s != ADS1256::Status::SUCCESS) {
-    msg.printf("# FEHLER bei der Initialisierung: %s\n", ADS1256::statusText(s));
-    msg.println(F("# Verdrahtung pruefen, danach Befehl 'init' eingeben."));
+    msg.printf("# ERROR during initialisation: %s\n", ADS1256::statusText(s));
+    msg.println(F("# Check the wiring, then enter the command 'init'."));
     return false;
   }
   if (!adcResult) {
-    msg.println(F("# FEHLER: Dauerbetrieb (RDATAC) konnte nicht gestartet werden (DRDY-Timeout)."));
+    msg.println(F("# ERROR: continuous mode (RDATAC) could not be started (DRDY timeout)."));
     return false;
   }
 
@@ -144,11 +144,11 @@ bool initADS() {
   liveTimeRestart();
   sampleTimeoutRestart(true);
 
-  msg.printf("# ADS1256 bereit: PGA %u, %.1f SPS (Stufe %g, Quarz %.3f MHz), Messbereich +-%.3f mV, "
-              "1 Count = %.4f nV\n",
+  msg.printf("# ADS1256 ready: PGA %u, %.1f SPS (rate name %g, crystal %.3f MHz), range +-%.3f mV, "
+              "1 count = %.4f nV\n",
               ads.gain(), ads.sampleRate(), ads.rateName(), ads.clockHz() / 1e6, ads.fullScaleMicrovolts() / 1000.0,
               ads.microvoltsPerCount() * 1000.0);
-  msg.printf("# Register geprueft: OK. Dauerbetrieb (RDATAC + DRDY-Interrupt auf Kern 1), SPI %.2f MHz\n",
+  msg.printf("# Registers checked: OK. Continuous mode (RDATAC + DRDY interrupt on core 1), SPI %.2f MHz\n",
               ads.spiClock() / 1e6);
   sendCfg();
   return true;
@@ -163,12 +163,12 @@ bool setRate(uint8_t code, bool announce) {
   webStatReset();
   sampleTimeoutRestart();
   if (!ads.isContinuous()) {
-    msg.println(F("# FEHLER: Dauerbetrieb laeuft nicht ('init' versuchen)."));
+    msg.println(F("# ERROR: continuous mode is not running (try 'init')."));
     ok = false;
   }
   if (announce) {
-    if (ok) msg.printf("# Datenrate: %.1f SPS (Stufe %g, ADC neu kalibriert)\n", ads.sampleRate(), ads.rateName());
-    else    msg.println(F("# FEHLER: Datenrate konnte nicht gesetzt werden (Timeout oder Ruecklesefehler)."));
+    if (ok) msg.printf("# Data rate: %.1f SPS (rate name %g, ADC recalibrated)\n", ads.sampleRate(), ads.rateName());
+    else    msg.println(F("# ERROR: data rate could not be set (timeout or readback error)."));
   }
   sendCfg();
   return ok;

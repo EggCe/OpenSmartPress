@@ -893,8 +893,8 @@ function meldung(text,art){
   while(box.children.length>4)box.firstChild.remove();
   setTimeout(()=>el.remove(),art==="fehler"?9000:art==="warn"?6000:4000);
 }
-const RM_FEHLER=/FEHLER|ALARM|Sensorfehler|Ungueltig|Unbekannt/i;
-const RM_WARN=/abgebrochen|abgelehnt|verweigert|nicht |erst |kein|zuerst|Hinweis|Warn|faehrt/i;
+const RM_FEHLER=/ERROR|ALARM|sensor fault|invalid|unknown/i;
+const RM_WARN=/aborted|refused|\b(not|no|first)\b|Note:|warn|Drive (still )?moving/i;
 let logGeladen=false;                                         // erste Antwort = alter Verlauf: keine Meldungen
 function rueckmeldung(zeilen){
   if(!logGeladen)return;
@@ -925,9 +925,9 @@ async function aktion(o){
   catch(e){meldung(T("Los: keine Verbindung zum Pico"),"fehler");return false;}
 }
 document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>befehl(b.dataset.c));
-$("start").onclick=()=>befehl("pr");
+$("start").onclick=()=>befehl("press");
 $("hubKal").onclick=()=>{
-  if(confirm(T("Hub kalibrieren: Der Antrieb fährt nach unten bis auf die Matrize. Matrize eingesetzt, keine Patrone, Hände aus dem Pressbereich?")))befehl("mot kal");
+  if(confirm(T("Hub kalibrieren: Der Antrieb fährt nach unten bis auf die Matrize. Matrize eingesetzt, keine Patrone, Hände aus dem Pressbereich?")))befehl("mot cal");
 };
 document.addEventListener("keydown",e=>{if(e.key==="Escape")befehl("x");});
 // Während der Antrieb fährt vor dem Neuladen/Wegnavigieren nachfragen: die Rohdaten der Pressung im Browser blieben unvollständig
@@ -2691,16 +2691,16 @@ $("neu").onclick=async()=>{
 $("schliessen").onclick=()=>aktion({a:"zu"});
 
 // ---------- Simulationsfenster: Parameter des Kraftmodells (Pico: nur RAM, Browser merkt sie sich) ----------
-// [Feld, Parameter, Pico-Einheit je Anzeigeeinheit, Stellen]
-const SIMFELD=[["sWerkzeug","werkzeug",1,1],["sWeg","weg",1,2],["sFmin","fmin",1000,1],["sFmax","fmax",1000,1],
-  ["sRauschen","rauschen",1,0],["sRiss","riss",1,1],["sSpitze","spitze",1,0]];
+// [Feld, Name in S.simp und localStorage, Pico-Einheit je Anzeigeeinheit, Stellen, Parameter des Befehls sim]
+const SIMFELD=[["sWerkzeug","werkzeug",1,1,"tool"],["sWeg","weg",1,2,"path"],["sFmin","fmin",1000,1,"fmin"],["sFmax","fmax",1000,1,"fmax"],
+  ["sRauschen","rauschen",1,0,"noise"],["sRiss","riss",1,1,"crack"],["sSpitze","spitze",1,0,"peak"]];
 const SIM_STANDARD={werkzeug:15,weg:3,fmin:25000,fmax:35000,rauschen:30,riss:8.3,spitze:12};
 async function simSenden(w){                                  // nur geänderte Werte schicken (Pico-Einheiten)
   const ist=S&&S.simp?S.simp:{};
-  for(const [,k] of SIMFELD){
+  for(const [,k,,,cmd] of SIMFELD){
     if(!isFinite(w[k]))continue;
     if(isFinite(ist[k])&&Math.abs(ist[k]-w[k])<1e-3)continue;
-    await befehl("sim "+k+" "+w[k]);
+    await befehl("sim "+cmd+" "+w[k]);
   }
 }
 function simWerte(){                                          // Werte aus dem Fenster (Pico-Einheiten)
@@ -2819,21 +2819,21 @@ $("simSetzen").onclick=async()=>{
   if(isFinite(v)&&S&&Math.abs(v-S.par.vpress)>1e-4)await befehl("mp vpress "+v);
   $("simDlg").close();
 };
-$("simAus").onclick=()=>befehl("sim aus");
+$("simAus").onclick=()=>befehl("sim off");
 $("sim").onchange=async e=>{
-  if(e.target.checked){const ls=lsLesen("wz_sim",null);if(ls)await simSenden(ls);befehl("sim an");}
-  else befehl("sim aus");
+  if(e.target.checked){const ls=lsLesen("wz_sim",null);if(ls)await simSenden(ls);befehl("sim on");}
+  else befehl("sim off");
 };
 
 // ---------- Parameter ----------
 // [Feld, mp-Name, Wert aus S.par, Anzeige -> Pico-Einheit]; Kräfte: Anzeige in der gewählten Einheit, Pico in Gramm
 const G_PRO_N=1/0.00980665;
-const PFELD=[["pAnfahrt","anfahrt",p=>p.anfahrt,v=>v],["pKalRueck","kalrueck",p=>p.kalrueck,v=>v],
-  ["pNachg","nachg",p=>p.nachg,v=>v],
-  ["pVanfahrt","vanfahrt",p=>p.vanfahrt,v=>v],["pVpress","vpress",p=>p.vpress,v=>v],["pVrueck","vrueck",p=>p.vrueck,v=>v],
-  ["pKontakt","kontakt",p=>+kr(p.kontakt).toFixed(E.d+1),v=>Math.round(v/E.f*G_PRO_N)],
+const PFELD=[["pAnfahrt","approach",p=>p.anfahrt,v=>v],["pKalRueck","calreturn",p=>p.kalrueck,v=>v],
+  ["pNachg","compl",p=>p.nachg,v=>v],
+  ["pVanfahrt","vapproach",p=>p.vanfahrt,v=>v],["pVpress","vpress",p=>p.vpress,v=>v],["pVrueck","vreturn",p=>p.vrueck,v=>v],
+  ["pKontakt","contact",p=>+kr(p.kontakt).toFixed(E.d+1),v=>Math.round(v/E.f*G_PRO_N)],
   ["pFmax","fmax",p=>+kr(p.fmax).toFixed(E.d),v=>Math.round(v/E.f*G_PRO_N)],
-  ["pHalt","halt",p=>p.halt,v=>v]];
+  ["pHalt","hold",p=>p.halt,v=>v]];
 // Eingabe lesen: Zahl oder NaN (leer, außerhalb min/max)
 function pWert(el){
   const v=parseFloat(String(el.value).replace(",","."));

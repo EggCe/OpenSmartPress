@@ -30,7 +30,7 @@ static constexpr uint32_t MANUAL_IDLE_MS  = 600000;  // opened manually, connect
 
 bool               wifiOn = true;
 static WifiCredentials  credentials;                     // active credentials (empty name = NAME_DEFAULT)
-static WifiCredentials  draft;                    // commands 'wlan netz/pw/name', applied with 'wlan ok'
+static WifiCredentials  draft;                    // commands 'wifi ssid/pw/name', applied with 'wifi ok'
 static bool        draftActive = false;
 static bool        wifiConnected = false;
 static bool        mdnsActive = false;
@@ -89,7 +89,7 @@ static void staConnect() {
   WiFi.setHostname(name());
   WiFi.setTimeout(ATTEMPT_MS);
   attempts++;
-  msg.printf("# WLAN: verbinde mit '%s' ...\n", credentials.ssid);
+  msg.printf("# Wi-Fi: connecting to '%s' ...\n", credentials.ssid);
   watchdogHold();                              // full watchdog time for the blocking call
   WiFi.beginNoBlock(credentials.ssid, credentials.password[0] ? credentials.password : nullptr);
   staActive = true;
@@ -99,8 +99,8 @@ static void staConnect() {
     case CYW43_LINK_FAIL:    error = 3; break;
     default:                 error = 0; break;
   }
-  if (error) msg.printf("# WLAN: '%s' %s.\n", credentials.ssid,
-                          error == 1 ? "nicht gefunden" : error == 2 ? "- Passwort falsch" : "- Verbindung fehlgeschlagen");
+  if (error) msg.printf("# Wi-Fi: '%s' %s.\n", credentials.ssid,
+                          error == 1 ? "not found" : error == 2 ? "- wrong password" : "- connection failed");
   watchdogHold();
   sampleTimeoutRestart();                         // samples were not fetched during this time
   lastAttemptMs = millis();
@@ -123,15 +123,15 @@ static void hotspotStart(bool manual) {
   snprintf(hotspotSsid, sizeof(hotspotSsid), "OpenSmartPress-%02X%02X", mac[4], mac[5]);
   if (staActive) WiFi.mode(WIFI_AP_STA);
   if (WiFi.beginAP(hotspotSsid) != WL_CONNECTED) {   // without a password: open
-    msg.println(F("# WLAN: Einrichtungs-Hotspot konnte nicht gestartet werden."));
+    msg.println(F("# Wi-Fi: setup hotspot could not be started."));
     return;
   }
   hotspotOn = true;
   hotspotOffMs = 0;
   dns = new DNSServer();
   dns->start(53, "*", WiFi.softAPIP());          // every name -> own address (captive portal)
-  msg.printf("# WLAN-Einrichtung: offenes WLAN '%s' - verbinden, dann oeffnet sich die Seite\n"
-              "#   (sonst http://%s/wlan aufrufen). Nur die WLAN-Seite ist darueber erreichbar.\n",
+  msg.printf("# Wi-Fi setup: open network '%s' - connect to it, then the page opens\n"
+              "#   (otherwise open http://%s/wlan). Only the Wi-Fi page can be reached through it.\n",
               hotspotSsid, WiFi.softAPIP().toString().c_str());
 }
 
@@ -141,7 +141,7 @@ static void hotspotStop() {
   WiFi.disconnectAP();
   hotspotOn = false;
   hotspotOffMs = 0;
-  msg.println(F("# WLAN-Einrichtung: Hotspot geschlossen."));
+  msg.println(F("# Wi-Fi setup: hotspot closed."));
 }
 
 // ===========================================================================
@@ -163,9 +163,9 @@ void wifiStart(bool configure) {
     WiFi.setHostname(name());
     staConnect();
   } else {
-    msg.println(F("# WLAN: keine Zugangsdaten gespeichert."));
+    msg.println(F("# Wi-Fi: no credentials saved."));
   }
-  if (configure) msg.println(F("# START und STOPP beim Einschalten gedrueckt -> WLAN-Einrichtung."));
+  if (configure) msg.println(F("# START and STOP held at power-on -> Wi-Fi setup."));
   if (configure || !credentials.ssid[0]) hotspotStart(configure);
 }
 
@@ -177,17 +177,17 @@ static void verify() {
     connectedSinceSetup = true;
     error = 0;
     mdnsStart();
-    msg.printf("# WLAN verbunden: http://%s  bzw. http://%s.local  (RSSI %ld dBm)\n",
+    msg.printf("# Wi-Fi connected: http://%s  or http://%s.local  (RSSI %ld dBm)\n",
                 WiFi.localIP().toString().c_str(), name(), (long)WiFi.RSSI());
     if (hotspotOn && !hotspotKeep) {
       hotspotOffMs = now + LINGER_MS;
       if (hotspotOffMs == 0) hotspotOffMs = 1;
-      msg.printf("# WLAN-Einrichtung: Hotspot schliesst in %lu s.\n", (unsigned long)(LINGER_MS / 1000));
+      msg.printf("# Wi-Fi setup: hotspot closes in %lu s.\n", (unsigned long)(LINGER_MS / 1000));
     }
   } else if (!connected && wifiConnected) {
     wifiConnected = false;
     hotspotOffMs = 0;                            // the hotspot stays open until the connection is back
-    msg.println(F("# WLAN getrennt - verbinde neu ..."));
+    msg.println(F("# Wi-Fi disconnected - reconnecting ..."));
     lastAttemptMs = now;
   }
 
@@ -203,7 +203,7 @@ static void verify() {
   // Network never reached since power-on (or since new credentials) -> hotspot, once
   if (!hotspotOn && !fallbackDone && !connectedSinceSetup && now - credentialsSinceMs > FALLBACK_MS) {
     fallbackDone = true;
-    msg.printf("# WLAN: '%s' seit %lu s nicht erreichbar -> Einrichtungs-Hotspot.\n",
+    msg.printf("# Wi-Fi: '%s' not reachable for %lu s -> setup hotspot.\n",
                 credentials.ssid, (unsigned long)(FALLBACK_MS / 1000));
     hotspotStart(false);
   }
@@ -223,7 +223,7 @@ void wifiStep() {
     hotspotStop();
     staDisconnect();
     WiFi.end();
-    msg.println(F("# WLAN aus. Wieder einschalten mit 'wlan an' (nur ueber USB moeglich)."));
+    msg.println(F("# Wi-Fi off. Switch it on again with 'wifi on' (only possible over USB)."));
   }
   if (!wifiOn) return;
   if (dns) dns->processNextRequest();
@@ -273,8 +273,8 @@ static bool stripControlChars(const char *s) {      // SSID: any bytes except co
 }
 
 const char *setWifiCredentials(const char *ssid, const char *password, const char *newName) {
-  if (!ssid || !ssid[0] || strlen(ssid) > WIFI_SSID_MAX) return "SSID fehlt oder ist laenger als 32 Zeichen";
-  if (!stripControlChars(ssid)) return "SSID mit Steuerzeichen wird nicht unterstuetzt";
+  if (!ssid || !ssid[0] || strlen(ssid) > WIFI_SSID_MAX) return "SSID missing or longer than 32 characters";
+  if (!stripControlChars(ssid)) return "SSID with control characters is not supported";
   WifiCredentials z = credentials;
   const bool sameNetwork = strcmp(ssid, credentials.ssid) == 0;
   memset(z.ssid, 0, sizeof(z.ssid));
@@ -282,7 +282,7 @@ const char *setWifiCredentials(const char *ssid, const char *password, const cha
   if (password) {
     const size_t n = strlen(password);
     if ((n != 0 && n < 8) || n > WIFI_PASSWORD_MAX || !printable(password))
-      return "Passwort: 8 bis 63 Zeichen (leer = offenes Netz)";
+      return "Password: 8 to 63 characters (empty = open network)";
     memset(z.password, 0, sizeof(z.password));
     strncpy(z.password, password, WIFI_PASSWORD_MAX);
   } else if (!sameNetwork) {
@@ -291,19 +291,19 @@ const char *setWifiCredentials(const char *ssid, const char *password, const cha
   if (newName) {
     char n[WIFI_NAME_MAX + 1] = "";
     size_t l = strlen(newName);
-    if (l > WIFI_NAME_MAX) return "Geraetename: hoechstens 22 Zeichen";
+    if (l > WIFI_NAME_MAX) return "Device name: at most 22 characters";
     for (size_t i = 0; i < l; i++) {
       const char c = (char)tolower((unsigned char)newName[i]);
-      if (!isalnum((unsigned char)c) && c != '-') return "Geraetename: nur a-z, 0-9 und '-'";
+      if (!isalnum((unsigned char)c) && c != '-') return "Device name: only a-z, 0-9 and '-'";
       n[i] = c;
     }
     n[l] = '\0';
-    if (l && (n[0] == '-' || n[l - 1] == '-')) return "Geraetename: nicht mit '-' beginnen oder enden";
+    if (l && (n[0] == '-' || n[l - 1] == '-')) return "Device name: must not start or end with '-'";
     memset(z.name, 0, sizeof(z.name));
     strncpy(z.name, n, WIFI_NAME_MAX);
   }
-  if (drive::busy()) return "Antrieb faehrt - erst im Stillstand speichern";
-  if (!saveWifiCredentials(z)) return "Speichern fehlgeschlagen (Dateisystem)";
+  if (drive::busy()) return "Drive moving - save only at standstill";
+  if (!saveWifiCredentials(z)) return "Saving failed (file system)";
   credentials = z;
   draftActive = false;
   credentialsSinceMs = millis();
@@ -313,7 +313,7 @@ const char *setWifiCredentials(const char *ssid, const char *password, const cha
   error = 0;
   hotspotKeep = false;                         // if the new connection works, the hotspot closes after 60 s
   retryDue = true;
-  msg.printf("# WLAN: Zugangsdaten fuer '%s' gespeichert, Geraetename '%s'.\n", credentials.ssid, name());
+  msg.printf("# Wi-Fi: credentials for '%s' saved, device name '%s'.\n", credentials.ssid, name());
   return nullptr;
 }
 
@@ -325,7 +325,7 @@ bool wifiForget() {
   error = 0;
   retryDue = true;                             // drops the connection
   hotspotDue = true;
-  msg.println(F("# WLAN: Zugangsdaten geloescht."));
+  msg.println(F("# Wi-Fi: credentials deleted."));
   return true;
 }
 
@@ -364,20 +364,20 @@ WifiState wifiStatus() {
 }
 
 void wifiInfo() {
-  msg.printf("# WLAN: %s, Netz '%s', Name %s", wifiOn ? "an" : "AUS", credentials.ssid[0] ? credentials.ssid : "-", name());
+  msg.printf("# Wi-Fi: %s, network '%s', name %s", wifiOn ? "on" : "OFF", credentials.ssid[0] ? credentials.ssid : "-", name());
   if (wifiOn && staConnected()) {
-    msg.printf(", verbunden: http://%s (http://%s.local), RSSI %ld dBm\n",
+    msg.printf(", connected: http://%s (http://%s.local), RSSI %ld dBm\n",
                 WiFi.localIP().toString().c_str(), name(), (long)WiFi.RSSI());
   } else {
-    msg.println(wifiOn ? F(", nicht verbunden") : F(""));
+    msg.println(wifiOn ? F(", not connected") : F(""));
   }
   if (hotspotOn) {
-    msg.printf("#       Einrichtungs-Hotspot '%s' offen: http://%s/wlan\n", hotspotSsid,
+    msg.printf("#       Setup hotspot '%s' open: http://%s/wlan\n", hotspotSsid,
                 WiFi.softAPIP().toString().c_str());
   }
   if (draftActive) {
-    msg.printf("#       Entwurf (mit 'wlan ok' uebernehmen): Netz '%s', Passwort %s, Name '%s'\n",
-                draft.ssid, draft.password[0] ? "gesetzt" : "leer (offenes Netz)",
+    msg.printf("#       Draft (apply with 'wifi ok'): network '%s', password %s, name '%s'\n",
+                draft.ssid, draft.password[0] ? "set" : "empty (open network)",
                 draft.name[0] ? draft.name : NAME_DEFAULT);
   }
 }
@@ -400,38 +400,38 @@ static char *nextWord(char *s, char **remaining) {
 void wifiCommand(char *text) {
   char *remaining;
   const char *w = nextWord(text, &remaining);
-  if (strcasecmp(w, "aus") == 0) {
+  if (strcasecmp(w, "off") == 0) {
     wifiTurnOff();               // not immediately: the command can come from a running HTTP call
-  } else if (strcasecmp(w, "an") == 0) {
+  } else if (strcasecmp(w, "on") == 0) {
     wifiTurnOn();
   } else if (strcasecmp(w, "hotspot") == 0) {
-    if (!wifiOn) { msg.println(F("# WLAN ist aus ('wlan an').")); return; }
-    if (strcasecmp(remaining, "aus") == 0) wifiHotspotClose(); else wifiHotspotOpen();
-  } else if (strcasecmp(w, "netz") == 0 || strcasecmp(w, "pw") == 0 || strcasecmp(w, "name") == 0) {
+    if (!wifiOn) { msg.println(F("# Wi-Fi is off ('wifi on').")); return; }
+    if (strcasecmp(remaining, "off") == 0) wifiHotspotClose(); else wifiHotspotOpen();
+  } else if (strcasecmp(w, "ssid") == 0 || strcasecmp(w, "pw") == 0 || strcasecmp(w, "name") == 0) {
     if (!draftActive) { draft = credentials; draftActive = true; }
-    if (strcasecmp(w, "netz") == 0) {
-      if (!remaining[0] || strlen(remaining) > WIFI_SSID_MAX) { msg.println(F("# Aufruf: wlan netz <SSID> (1..32 Zeichen)")); return; }
+    if (strcasecmp(w, "ssid") == 0) {
+      if (!remaining[0] || strlen(remaining) > WIFI_SSID_MAX) { msg.println(F("# Usage: wifi ssid <SSID> (1..32 characters)")); return; }
       memset(draft.ssid, 0, sizeof(draft.ssid));
       strncpy(draft.ssid, remaining, WIFI_SSID_MAX);
       memset(draft.password, 0, sizeof(draft.password));   // new network: enter the password again
     } else if (strcasecmp(w, "pw") == 0) {
-      if (strlen(remaining) > WIFI_PASSWORD_MAX) { msg.println(F("# Passwort: hoechstens 63 Zeichen")); return; }
+      if (strlen(remaining) > WIFI_PASSWORD_MAX) { msg.println(F("# Password: at most 63 characters")); return; }
       memset(draft.password, 0, sizeof(draft.password));
       strncpy(draft.password, remaining, WIFI_PASSWORD_MAX);
     } else {
       memset(draft.name, 0, sizeof(draft.name));
       strncpy(draft.name, remaining, WIFI_NAME_MAX);
     }
-    msg.printf("# WLAN-Entwurf: Netz '%s', Passwort %s, Name '%s' - mit 'wlan ok' speichern und verbinden.\n",
-                draft.ssid, draft.password[0] ? "gesetzt" : "leer (offenes Netz)",
+    msg.printf("# Wi-Fi draft: network '%s', password %s, name '%s' - save and connect with 'wifi ok'.\n",
+                draft.ssid, draft.password[0] ? "set" : "empty (open network)",
                 draft.name[0] ? draft.name : NAME_DEFAULT);
   } else if (strcasecmp(w, "ok") == 0) {
-    if (!draftActive) { msg.println(F("# Kein Entwurf - erst 'wlan netz <SSID>' und 'wlan pw <Passwort>'.")); return; }
+    if (!draftActive) { msg.println(F("# No draft - first 'wifi ssid <SSID>' and 'wifi pw <password>'.")); return; }
     const char *f = setWifiCredentials(draft.ssid, draft.password, draft.name);
-    if (f) msg.printf("# WLAN: %s.\n", f);
-  } else if (strcasecmp(w, "vergessen") == 0) {
-    if (strcasecmp(remaining, "ja") != 0) { msg.println(F("# Zugangsdaten wirklich loeschen? 'wlan vergessen ja'")); return; }
-    if (!wifiForget()) msg.println(F("# Antrieb faehrt - erst im Stillstand."));
+    if (f) msg.printf("# Wi-Fi: %s.\n", f);
+  } else if (strcasecmp(w, "forget") == 0) {
+    if (strcasecmp(remaining, "yes") != 0) { msg.println(F("# Really delete the credentials? 'wifi forget yes'")); return; }
+    if (!wifiForget()) msg.println(F("# Drive moving - only at standstill."));
   } else {
     wifiInfo();
   }

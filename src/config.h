@@ -53,18 +53,18 @@ constexpr float    ALARM_LIMIT_G  = 60000.0f;   // 120 % (safe overload)
 constexpr float    WARN_HYSTERESIS = 0.98f;      // falls back only below 98 % of the limit
 
 // Press path: pressing (and recording) starts at most this far above the calibrated tool endpoint
-// ('mp anfahrt', up to the largest stroke of 45 mm), above that is the approach. The 1984 points of the Pico curve
+// ('mp approach', up to the largest stroke of 45 mm), above that is the approach. The 1984 points of the Pico curve
 // spread over this path, so set it as tight as possible. The default is PRESS_PATH_DEFAULT_MM.
 constexpr float    PRESS_PATH_MAX_MM      = 45.0f;
 constexpr float    PRESS_PATH_DEFAULT_MM = 5.0f;
-// Press process: speed of the approach to the approach point and of the return ('mp vanfahrt' / 'mp vrueck')
+// Press process: speed of the approach to the approach point and of the return ('mp vapproach' / 'mp vreturn')
 constexpr float    PRESS_V_DEFAULT_MMS = 3.0f;
 constexpr float    PRESS_V_MIN_MMS      = 0.1f;
 constexpr float    PRESS_V_MAX_MMS      = 50.0f;
-// Stroke calibration: after the endpoint, return to this far above the tool endpoint ('mp kalrueck', 0 = back to
-// the start position). At most the usable stroke ('mp hub'), even if that is above the start position.
+// Stroke calibration: after the endpoint, return to this far above the tool endpoint ('mp calreturn', 0 = back to
+// the start position). At most the usable stroke ('mp stroke'), even if that is above the start position.
 constexpr float    CAL_RETURN_MAX_MM      = 45.0f;
-// Compliance compensation when seating ('mp nachg' in µm/N, 0 = off): upper limit (stored in 0.001 µm/N, uint16)
+// Compliance compensation when seating ('mp compl' in µm/N, 0 = off): upper limit (stored in 0.001 µm/N, uint16)
 constexpr float    COMPLIANCE_MAX_UM_N        = 50.0f;
 
 // Initial calibration factor as long as nothing has been calibrated:

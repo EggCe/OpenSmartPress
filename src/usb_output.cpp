@@ -45,9 +45,9 @@ void outputSample(const ADS1256::Sample &m) {
       if (now - lastOutputMs < 250) return;       // 4 lines per second
       lastOutputMs = now;
       double filtered = filterMean();
-      Serial.printf("Roh: %9ld | %11.3f uV | %9.4f kg%s\n", (long)m.counts,
+      Serial.printf("Raw: %9ld | %11.3f uV | %9.4f kg%s\n", (long)m.counts,
                     ads.countsToMicrovolts(filtered), toGrams(filtered) / 1000.0,
-                    cfg.calibrated ? "" : "  (unkalibriert)");
+                    cfg.calibrated ? "" : "  (not calibrated)");
       break;
     }
 
@@ -63,7 +63,7 @@ void outputSample(const ADS1256::Sample &m) {
       uint32_t now = millis();
       if (now - lastOutputMs < 10) return;        // at most 100 points per second
       lastOutputMs = now;
-      Serial.printf("Gramm_roh:%.2f,Gramm_gefiltert:%.2f\n", toGrams((double)m.counts), toGrams(filterMean()));
+      Serial.printf("gram_raw:%.2f,gram_filtered:%.2f\n", toGrams((double)m.counts), toGrams(filterMean()));
       break;
     }
 
@@ -83,13 +83,13 @@ void setMode(uint8_t m) {
   flushOutput();
   cfg.mode = m;
   switch (m) {
-    case MODE_OFF:     msg.println(F("# Ausgabe aus.")); break;
-    case MODE_READABLE:  msg.println(F("# Ausgabe: lesbar (4x pro Sekunde).")); break;
-    case MODE_CSV:     msg.println(F("# Ausgabe: CSV, jeder Messwert als Rohwert (Umrechnung siehe #CFG)."));
-                        msg.println(F("# seq = laufende Nummer, t_us = Zeitstempel (laeuft nach ca. 71 min ueber)"));
+    case MODE_OFF:     msg.println(F("# Output off.")); break;
+    case MODE_READABLE:  msg.println(F("# Output: readable (4x per second).")); break;
+    case MODE_CSV:     msg.println(F("# Output: CSV, every sample as raw value (conversion: see #CFG)."));
+                        msg.println(F("# seq = sequence number, t_us = timestamp (overflows after approx. 71 min)"));
                         Serial.println(F("seq,t_us,roh")); break;
-    case MODE_PLOTTER: msg.println(F("# Ausgabe: Serieller Plotter (max. 100 Punkte/s).")); break;
-    case MODE_BINARY:  msg.println(F("# Ausgabe: binaer (8-Byte-Rahmen).")); break;
+    case MODE_PLOTTER: msg.println(F("# Output: serial plotter (max. 100 points/s).")); break;
+    case MODE_BINARY:  msg.println(F("# Output: binary (8-byte frames).")); break;
   }
   sendCfg();
 }

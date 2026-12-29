@@ -37,8 +37,8 @@ void pressPath(char *buf, size_t n, uint16_t id, uint32_t nr) {
 
 // Writing flash stops core 1: only while idle
 static bool writeAllowed() {
-  if (!fsOk) { msg.println(F("# FEHLER: Dateisystem nicht verfuegbar (Flash-Aufteilung 'FS: 2MB' gewaehlt?).")); return false; }
-  if (drive::busy()) { msg.println(F("# Antrieb faehrt - Speichern erst im Stillstand.")); return false; }
+  if (!fsOk) { msg.println(F("# ERROR: file system not available (flash layout 'FS: 2MB' selected?).")); return false; }
+  if (drive::busy()) { msg.println(F("# Drive moving - save only at standstill.")); return false; }
   return true;
 }
 
@@ -165,7 +165,7 @@ static void removeImportLeftovers() {
   }
   for (uint8_t i = 0; i < n; i++) {
     removeFolder(leftovers[i]);
-    msg.printf("# Unterbrochenen Import (Sitzung %u) entfernt.\n", leftovers[i]);
+    msg.printf("# Removed an interrupted import (batch %u).\n", leftovers[i]);
   }
 }
 
@@ -176,7 +176,7 @@ bool batchesStart() {
   fsOk = LittleFS.begin();         // formats itself on the first start
   afterWrite();
   if (!fsOk) {
-    msg.println(F("# FEHLER: Dateisystem (LittleFS) nicht verfuegbar - Flash-Aufteilung '4MB (Sketch: 2MB, FS: 2MB)' waehlen."));
+    msg.println(F("# ERROR: file system (LittleFS) not available - select the flash layout '4MB (Sketch: 2MB, FS: 2MB)'."));
     return false;
   }
   if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
@@ -193,10 +193,10 @@ bool batchesStart() {
   uint32_t used = 0, total = 0;
   storageUsage(used, total);
   if (activeId) {
-    msg.printf("# Sitzung %u '%s' aktiv (%lu Pressungen). Speicher: %lu von %lu KB belegt.\n", activeId, activeMeta.name,
+    msg.printf("# Batch %u '%s' active (%lu presses). Storage: %lu of %lu KB used.\n", activeId, activeMeta.name,
                 (unsigned long)activeCount, (unsigned long)(used / 1024), (unsigned long)(total / 1024));
   } else {
-    msg.printf("# Keine aktive Sitzung. Speicher: %lu von %lu KB belegt.\n",
+    msg.printf("# No active batch. Storage: %lu of %lu KB used.\n",
                 (unsigned long)(used / 1024), (unsigned long)(total / 1024));
   }
   return true;
@@ -244,7 +244,7 @@ const BatchMeta &batchActiveMeta()   { return activeMeta; }
 uint32_t           batchActiveCount() { return activeCount; }
 
 bool batchSavePress(PressHeader &k, const PressPoint *points, uint16_t n) {
-  if (!activeId) { msg.println(F("# FEHLER: keine aktive Sitzung - Pressung nicht gespeichert.")); return false; }
+  if (!activeId) { msg.println(F("# ERROR: no active batch - press not saved.")); return false; }
   if (!writeAllowed()) return false;
   if (n > PRESS_POINTS_MAX) n = PRESS_POINTS_MAX;
   k.magic   = PRESS_MAGIC;
@@ -266,12 +266,12 @@ bool batchSavePress(PressHeader &k, const PressPoint *points, uint16_t n) {
   }
   afterWrite();
   if (!ok) {
-    msg.println(F("# FEHLER: Pressung konnte nicht gespeichert werden (Speicher voll?)."));
+    msg.println(F("# ERROR: press could not be saved (storage full?)."));
     return false;
   }
   activeCount = k.nr;
   if (!storageEnoughForPress()) {
-    msg.println(F("# WARNUNG: Speicher fast voll - Sitzungen exportieren und alte loeschen."));
+    msg.println(F("# WARNING: storage almost full - export batches and delete old ones."));
   }
   return true;
 }
@@ -281,7 +281,7 @@ bool batchSavePress(PressHeader &k, const PressPoint *points, uint16_t n) {
 // ===========================================================================
 uint16_t batchNew(const char *name, const char *comment) {
   if (!writeAllowed()) return 0;
-  if (!storageEnoughForPress()) { msg.println(F("# Speicher voll - erst alte Sitzungen loeschen.")); return 0; }
+  if (!storageEnoughForPress()) { msg.println(F("# Storage full - delete old batches first.")); return 0; }
   const uint16_t id = nextNumber();
 
   BatchMeta m;
@@ -290,7 +290,7 @@ uint16_t batchNew(const char *name, const char *comment) {
   m.version  = META_VERSION;
   m.id       = id;
   m.created = timeNow();
-  copyText(m.name, sizeof(m.name), (name && *name) ? name : "Sitzung");
+  copyText(m.name, sizeof(m.name), (name && *name) ? name : "Batch");
   copyText(m.comment, sizeof(m.comment), comment);
 
   char p[32];
@@ -307,12 +307,12 @@ uint16_t batchNew(const char *name, const char *comment) {
   if (!ok) {
     uint32_t b, g;
     storageUsage(b, g);
-    msg.printf("# FEHLER: Sitzung %u konnte nicht angelegt werden (%s). Speicher %lu/%lu KB, freier Heap %lu Byte.\n",
-                id, folderOk ? "meta.bin nicht schreibbar" : "Ordner nicht anlegbar", (unsigned long)(b / 1024),
+    msg.printf("# ERROR: batch %u could not be created (%s). Storage %lu/%lu KB, free heap %lu bytes.\n",
+                id, folderOk ? "meta.bin not writable" : "folder cannot be created", (unsigned long)(b / 1024),
                 (unsigned long)(g / 1024), (unsigned long)rp2040.getFreeHeap());
     return 0;
   }
-  msg.printf("# Sitzung %u '%s' angelegt und aktiv.\n", id, m.name);
+  msg.printf("# Batch %u '%s' created and active.\n", id, m.name);
   return id;
 }
 
@@ -320,11 +320,11 @@ bool batchSelect(uint16_t id) {
   if (!writeAllowed()) return false;
   BatchMeta m;
   uint32_t n;
-  if (!batchReadMeta(id, m, n)) { msg.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
+  if (!batchReadMeta(id, m, n)) { msg.printf("# Batch %u does not exist.\n", id); return false; }
   activeId = id; activeMeta = m; activeCount = n;
   saveActive();
   afterWrite();
-  msg.printf("# Sitzung %u '%s' aktiv (%lu Pressungen).\n", id, m.name, (unsigned long)batchValidCount(id));
+  msg.printf("# Batch %u '%s' active (%lu presses).\n", id, m.name, (unsigned long)batchValidCount(id));
   return true;
 }
 
@@ -334,20 +334,20 @@ void batchClose() {
   activeCount = 0;
   LittleFS.remove("/aktiv");
   afterWrite();
-  msg.println(F("# Sitzung geschlossen."));
+  msg.println(F("# Batch closed."));
 }
 
 bool batchEdit(uint16_t id, const char *name, const char *comment) {
   if (!writeAllowed()) return false;
   BatchMeta m;
   uint32_t n;
-  if (!batchReadMeta(id, m, n)) { msg.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
+  if (!batchReadMeta(id, m, n)) { msg.printf("# Batch %u does not exist.\n", id); return false; }
   if (name && *name) copyText(m.name, sizeof(m.name), name);
   if (comment) copyText(m.comment, sizeof(m.comment), comment);
   const bool ok = writeMeta(m);
   afterWrite();
   if (ok && id == activeId) activeMeta = m;
-  msg.println(ok ? F("# Sitzung geaendert.") : F("# FEHLER: Sitzung konnte nicht geaendert werden."));
+  msg.println(ok ? F("# Batch changed.") : F("# ERROR: batch could not be changed."));
   return ok;
 }
 
@@ -355,11 +355,11 @@ bool batchDelete(uint16_t id) {
   if (!writeAllowed()) return false;
   char p[40];
   snprintf(p, sizeof(p), "/s/%04u", id);
-  if (!LittleFS.exists(p)) { msg.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
+  if (!LittleFS.exists(p)) { msg.printf("# Batch %u does not exist.\n", id); return false; }
   removeFolder(id);
   if (id == activeId) { activeId = 0; activeCount = 0; LittleFS.remove("/aktiv"); }
   afterWrite();
-  msg.printf("# Sitzung %u geloescht.\n", id);
+  msg.printf("# Batch %u deleted.\n", id);
   return true;
 }
 
@@ -368,7 +368,7 @@ bool batchDeletePress(uint16_t id, uint32_t nr) {
   char p[40];
   batchPath(p, sizeof(p), id, "index.bin");
   File ix = LittleFS.open(p, "r+");
-  if (!ix) { msg.printf("# Sitzung %u gibt es nicht oder sie hat keine Pressungen.\n", id); return false; }
+  if (!ix) { msg.printf("# Batch %u does not exist or has no presses.\n", id); return false; }
   const uint32_t n = ix.size() / sizeof(PressHeader);
   PressHeader k;
   int32_t slot = -1;
@@ -380,7 +380,7 @@ bool batchDeletePress(uint16_t id, uint32_t nr) {
   for (uint32_t i = 0; slot < 0 && i < n; i++) if (readEntry(i)) slot = (int32_t)i;
   if (slot < 0 || k.status == PRESS_DELETED) {
     ix.close();
-    msg.printf("# Pressung %lu gibt es in Sitzung %u nicht (mehr).\n", (unsigned long)nr, id);
+    msg.printf("# Press %lu does not exist (any more) in batch %u.\n", (unsigned long)nr, id);
     return false;
   }
   k.status = PRESS_DELETED;                           // tombstone: the number stays taken
@@ -392,8 +392,8 @@ bool batchDeletePress(uint16_t id, uint32_t nr) {
     LittleFS.remove(p);                                 // remove the curve, frees the flash block
   }
   afterWrite();
-  if (ok) msg.printf("# Pressung %lu in Sitzung %u geloescht.\n", (unsigned long)nr, id);
-  else    msg.printf("# FEHLER: Pressung %lu konnte nicht geloescht werden.\n", (unsigned long)nr);
+  if (ok) msg.printf("# Press %lu in batch %u deleted.\n", (unsigned long)nr, id);
+  else    msg.printf("# ERROR: press %lu could not be deleted.\n", (unsigned long)nr);
   return ok;
 }
 
@@ -405,11 +405,11 @@ static bool writeJsonFile(const char *newVal, const char *target, const char *da
   while (a < e && (data[a] == ' ' || data[a] == '\n' || data[a] == '\r' || data[a] == '\t')) a++;
   while (e > a && (data[e - 1] == ' ' || data[e - 1] == '\n' || data[e - 1] == '\r' || data[e - 1] == '\t')) e--;
   if (n > max || e - a < 2 || data[a] != '{' || data[e - 1] != '}') {
-    msg.printf("# FEHLER: %s ungueltig oder zu gross.\n", what);
+    msg.printf("# ERROR: %s invalid or too large.\n", what);
     return false;
   }
   if (totalCache && usedCache + n + RESERVE_BYTES > totalCache) {
-    msg.printf("# FEHLER: Speicher voll - %s nicht gespeichert.\n", what);
+    msg.printf("# ERROR: storage full - %s not saved.\n", what);
     return false;
   }
   File f = LittleFS.open(newVal, "w");
@@ -423,7 +423,7 @@ static bool writeJsonFile(const char *newVal, const char *target, const char *da
   ok = ok && LittleFS.rename(newVal, target);                  // replaces the old file in one step
   if (!ok) LittleFS.remove(newVal);
   afterWrite();
-  if (!ok) msg.printf("# FEHLER: %s konnten nicht gespeichert werden.\n", what);
+  if (!ok) msg.printf("# ERROR: %s could not be saved.\n", what);
   return ok;
 }
 
@@ -431,17 +431,17 @@ bool batchWriteExtra(uint16_t id, const char *data, size_t n) {
   if (!writeAllowed()) return false;
   BatchMeta m;
   uint32_t count;
-  if (!batchReadMeta(id, m, count)) { msg.printf("# Sitzung %u gibt es nicht.\n", id); return false; }
+  if (!batchReadMeta(id, m, count)) { msg.printf("# Batch %u does not exist.\n", id); return false; }
   char newVal[40], target[40];
   batchPath(newVal, sizeof(newVal), id, "zusatz.neu");
   batchPath(target, sizeof(target), id, "zusatz.json");
-  return writeJsonFile(newVal, target, data, n, BATCH_EXTRA_MAX, "Zusatzdaten");
+  return writeJsonFile(newVal, target, data, n, BATCH_EXTRA_MAX, "extra data");
 }
 
 bool writeStiffness(const char *data, size_t n) {
   if (!writeAllowed()) return false;
-  if (!writeJsonFile("/steif.neu", STIFF_FILE, data, n, STIFF_MAX, "Steifigkeitsdaten")) return false;
-  msg.println(F("# Ergebnis der Steifigkeitspruefung gespeichert (/steif.json)."));
+  if (!writeJsonFile("/steif.neu", STIFF_FILE, data, n, STIFF_MAX, "stiffness data")) return false;
+  msg.println(F("# Result of the stiffness check saved (/steif.json)."));
   return true;
 }
 
@@ -471,17 +471,17 @@ void listBatches(void (*cb)(const BatchMeta &m, uint32_t count, void *ctx), void
 static void infoLine(const BatchMeta &m, uint32_t count, void *) {
   char t[20];
   timeText(m.created, t, sizeof(t));
-  msg.printf("# %c %4u  %-24s %5lu Pressungen  %s\n", m.id == activeId ? '*' : ' ', m.id, m.name,
+  msg.printf("# %c %4u  %-24s %5lu presses  %s\n", m.id == activeId ? '*' : ' ', m.id, m.name,
               (unsigned long)count, t);
 }
 
 void batchesInfo() {
   uint32_t b, g;
   storageUsage(b, g);
-  msg.printf("# ---------------- Sitzungen (Speicher %lu von %lu KB belegt) ----------------\n",
+  msg.printf("# ---------------- Batches (storage %lu of %lu KB used) ----------------\n",
               (unsigned long)(b / 1024), (unsigned long)(g / 1024));
   listBatches(infoLine, nullptr);
-  if (!activeId) msg.println(F("# Keine aktive Sitzung ('sit neu <Name>' oder 'sit wahl <Nr>')."));
+  if (!activeId) msg.println(F("# No active batch ('batch new <name>' or 'batch select <no>')."));
 }
 
 // ===========================================================================
@@ -524,7 +524,7 @@ class ImportSink : public ArchiveSink {
     const uint64_t needed = (uint64_t)sum + (uint64_t)files * 4096u + RESERVE_BYTES;   // up to one block more per file
     const uint32_t freeBytes = totalCache > usedCache ? totalCache - usedCache : 0;
     if (needed > freeBytes) {
-      msg.printf("# FEHLER: Speicher reicht nicht - das Archiv braucht ca. %lu KB, frei sind %lu KB.\n",
+      msg.printf("# ERROR: not enough storage - the archive needs approx. %lu KB, %lu KB are free.\n",
                   (unsigned long)(needed / 1024), (unsigned long)(freeBytes / 1024));
       return false;
     }
@@ -534,7 +534,7 @@ class ImportSink : public ArchiveSink {
     snprintf(p, sizeof(p), "/s/%04u", id);
     if (!LittleFS.exists("/s")) LittleFS.mkdir("/s");
     if (!LittleFS.mkdir(p) && !LittleFS.exists(p)) {
-      msg.println(F("# FEHLER: Ordner fuer den Import nicht anlegbar."));
+      msg.println(F("# ERROR: folder for the import cannot be created."));
       id = 0;
       return false;
     }
@@ -543,12 +543,12 @@ class ImportSink : public ArchiveSink {
     const bool ok = (bool)m;
     if (m) m.close();
     written();
-    if (!ok) msg.println(F("# FEHLER: Import nicht moeglich (Dateisystem)."));
+    if (!ok) msg.println(F("# ERROR: import not possible (file system)."));
     return ok;
   }
 
   bool beginFile(const char *name, uint32_t size) override {
-    if (drive::busy()) { msg.println(F("# Antrieb faehrt - Import abgebrochen.")); return false; }
+    if (drive::busy()) { msg.println(F("# Drive moving - import aborted.")); return false; }
     pos = 0;
     if (strcmp(name, "meta.bin") == 0) {
       if (size != sizeof(BatchMeta)) return wrongSize(name);
@@ -564,7 +564,7 @@ class ImportSink : public ArchiveSink {
       ok = size >= sizeof(PressHeader) && (size - sizeof(PressHeader)) % sizeof(PressPoint) == 0 &&
            size <= sizeof(PressHeader) + PRESS_POINTS_MAX * sizeof(PressPoint);
     } else {
-      msg.printf("# Import: unbekannte Datei '%s' uebersprungen.\n", name);
+      msg.printf("# Import: unknown file '%s' skipped.\n", name);
       kind = SKIP;
       return true;
     }
@@ -572,7 +572,7 @@ class ImportSink : public ArchiveSink {
     char p[40];
     batchPath(p, sizeof(p), id, name);
     f = LittleFS.open(p, "w");
-    if (!f) { msg.printf("# FEHLER: %s nicht schreibbar (Speicher voll?).\n", name); return false; }
+    if (!f) { msg.printf("# ERROR: %s not writable (storage full?).\n", name); return false; }
     kind = FILE_ENTRY;
     return true;
   }
@@ -585,10 +585,10 @@ class ImportSink : public ArchiveSink {
       return true;
     }
     if (kind != FILE_ENTRY) return true;
-    if (drive::busy()) { msg.println(F("# Antrieb faehrt - Import abgebrochen.")); return false; }
+    if (drive::busy()) { msg.println(F("# Drive moving - import aborted.")); return false; }
     const bool ok = f.write(p, n) == n;
     written();
-    if (!ok) msg.println(F("# FEHLER: Schreiben beim Import fehlgeschlagen (Speicher voll?)."));
+    if (!ok) msg.println(F("# ERROR: writing failed during the import (storage full?)."));
     return ok;
   }
 
@@ -611,7 +611,7 @@ class ImportSink : public ArchiveSink {
     return true;
   }
   static bool wrongSize(const char *name) {
-    msg.printf("# FEHLER: %s im Archiv hat eine unpassende Groesse.\n", name);
+    msg.printf("# ERROR: %s in the archive has an unexpected size.\n", name);
     return false;
   }
   static void written() { watchdogHold(); sampleTimeoutRestart(); }   // writing flash stops core 1
@@ -638,12 +638,12 @@ uint16_t batchImportEnd(bool aborted) {
   if (!importActive) return 0;
   importActive = false;
   bool ok = !aborted && importReader.done();
-  if (aborted) msg.println(F("# Import abgebrochen (Verbindung unterbrochen)."));
-  else if (!ok)    msg.printf("# FEHLER: Import - %s.\n", archiveErrorText(importReader.error()));
+  if (aborted) msg.println(F("# Import aborted (connection interrupted)."));
+  else if (!ok)    msg.printf("# ERROR: import - %s.\n", archiveErrorText(importReader.error()));
   const uint16_t id = importSink.id;
   BatchMeta &m = importSink.meta;
   if (ok && (!importSink.metaPresent || m.magic != META_MAGIC || m.version != META_VERSION)) {
-    msg.println(F("# FEHLER: Import - meta.bin fehlt oder ist ungueltig."));
+    msg.println(F("# ERROR: import - meta.bin is missing or invalid."));
     ok = false;
   }
   if (ok) {
@@ -653,12 +653,12 @@ uint16_t batchImportEnd(bool aborted) {
     char p[40];
     batchPath(p, sizeof(p), id, IMPORT_MARKER);
     ok = writeMeta(m) && LittleFS.remove(p);
-    if (!ok) msg.println(F("# FEHLER: Import - meta.bin nicht schreibbar."));
+    if (!ok) msg.println(F("# ERROR: import - meta.bin not writable."));
   }
   importSink.resetAll();
   if (!ok && id) removeFolder(id);                      // leave nothing half-finished
   afterWrite();
   if (!ok) return 0;
-  msg.printf("# Sitzung %u '%s' importiert (%lu Pressungen).\n", id, m.name, (unsigned long)batchValidCount(id));
+  msg.printf("# Batch %u '%s' imported (%lu presses).\n", id, m.name, (unsigned long)batchValidCount(id));
   return id;
 }

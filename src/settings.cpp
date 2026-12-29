@@ -147,26 +147,26 @@ void settingsStart() {
   bool fromEeprom = false;
 
   if (loadBlock(cfg, filePresent, d.e, SETTINGS_EEPROM_ADDR, fromEeprom)) {
-    msg.printf("# Einstellungen geladen: Tara %.1f Counts, Faktor %.5f Counts/g%s\n",
-                cfg.tare, cfg.factor, cfg.calibrated ? "" : " (unkalibriert)");
+    msg.printf("# Settings loaded: tare %.1f counts, factor %.5f counts/g%s\n",
+                cfg.tare, cfg.factor, cfg.calibrated ? "" : " (not calibrated)");
   } else {
     defaultSettings();
-    msg.println(F("# Keine gueltigen Einstellungen im Flash - Standardwerte aktiv (unkalibriert)."));
+    msg.println(F("# No valid settings in flash - defaults active (not calibrated)."));
   }
   // Do not start binary mode automatically (unreadable in the serial monitor);
   // it is only switched on with 'm 4'.
   if (cfg.mode == MODE_BINARY) cfg.mode = MODE_READABLE;
 
   if (loadBlock(mot, filePresent, d.m, MOTOR_EEPROM_ADDR, fromEeprom)) {
-    msg.printf("# Antrieb-Einstellungen geladen: %.3f Schritte/mm%s\n", mot.stepsPerMm,
-                mot.stepsPerMm > 0.0f ? "" : " (nicht eingerichtet: 'mp spmm <wert>')");
+    msg.printf("# Drive settings loaded: %.3f steps/mm%s\n", mot.stepsPerMm,
+                mot.stepsPerMm > 0.0f ? "" : " (not set up: 'mp spmm <value>')");
   } else {
     motorDefaults();
-    msg.println(F("# Antrieb: Standardwerte, nicht eingerichtet ('mp' zeigt die Parameter)."));
+    msg.println(F("# Drive: defaults, not set up ('mp' shows the parameters)."));
     cfg.setupFlags &= (uint8_t)~(SETUP_DRIVE_CHECKED | SETUP_DONE);   // the check applied to the old values
   }
   if (!(cfg.setupFlags & SETUP_DONE)) {
-    msg.println(F("# Einrichtung nicht abgeschlossen: Assistent unter http://<name>.local/einrichtung ('einr')."));
+    msg.println(F("# Setup not completed: assistant at http://<name>.local/einrichtung ('setup')."));
   }
 
   if (loadBlock(pres, filePresent, d.p, PRESS_EEPROM_ADDR, fromEeprom)) {
@@ -175,11 +175,11 @@ void settingsStart() {
     if (pres.vReturnMmS == 0.0f)   pres.vReturnMmS   = PRESS_V_DEFAULT_MMS;
   } else {
     pressDefaults();
-    msg.println(F("# Pressvorgang: Standardwerte (Pressen ab 5 mm, 1 mm/s, An-/Rueckfahrt 3 mm/s, keine Haltezeit)."));
+    msg.println(F("# Press process: defaults (press from 5 mm, 1 mm/s, approach/return 3 mm/s, no hold time)."));
   }
 
   if (fromEeprom && filesystemOk()) {
-    msg.println(F("# Einstellungen stammen aus dem alten EEPROM-Bereich - mit 's' stromausfallsicher in /einst.bin speichern."));
+    msg.println(F("# Settings come from the old EEPROM area - save them with 's' in /einst.bin, safe against power loss."));
   }
 }
 

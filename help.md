@@ -7,8 +7,7 @@ All values refer to this setup: 50 kg load cell with 1.0–2.0 mV/V, 5.00 V exci
 ADS1256 with PGA 64. Wiring, data formats and file layout are in the [README](README.md).
 
 The web interface can be switched between German and English (**DE / EN**, top right on every
-page). The log and the Pico's messages stay German; commands are German words (e.g. `an` = on,
-`aus` = off, `ja` = yes) and are explained in the [command table](#commands).
+page). The log, the Pico's messages and the commands are always English, see the [command table](#commands).
 
 **Contents:** [Quick start](#quick-start) · [Setup](#setup) · [Signal path](#signal-path) · [Controls](#controls) ·
 [Figures](#figures) · [Data rate](#data-rate) · [Tips](#tips) · [Calibration](#calibration) ·
@@ -69,9 +68,9 @@ The progress bar at the top shows every step; a tick means done. You can jump ba
 | 2 WLAN | Shows network, connection and address. "Change WLAN …" opens `/wlan` and comes back. | – |
 | 3 Scale | Data rate 2000 SPS (set automatically), tare with the die inserted, test weight (preferably ≥ 5 kg) and **Calibrate**, then remove the weight: the reading must return to about 0 g. **Correct – save** stores tare and factor. The sensitivity in mV/V is checked for plausibility (typically 1–2 mV/V). | Without a calibrated scale the drive does not move at all. |
 | 4 Drive | Pulses per motor revolution (DIP switches SW1–4 of the HB808C, control board: 4000), spindle pitch (SFU1605: 5 mm) and gear ratio give the steps per mm. Also: usable stroke (longest move of the stroke calibration), maximum force, ENA and ALM. **Apply and save**. | The maximum force stops every downward move immediately. Without ENA you are asked to confirm. |
-| 5 Check drive | Tick the checklist (ram ≥ 15 mm from the upper stop and the die). **Move up 2 mm** and say which way the ram moved – if it went down, the direction is reversed and the test repeated. **Move up 10 mm**, measure the travel with a caliper or ruler and enter it – if it deviates by more than 0.2 mm, the steps per mm are corrected and the test repeated. **Drive checked** confirms (`einr antrieb ok`). Jog buttons only appear once the direction is known. | Without this confirmation the firmware refuses the stroke calibration and pressing. Changing steps/mm or the direction later resets it. |
+| 5 Check drive | Tick the checklist (ram ≥ 15 mm from the upper stop and the die). **Move up 2 mm** and say which way the ram moved – if it went down, the direction is reversed and the test repeated. **Move up 10 mm**, measure the travel with a caliper or ruler and enter it – if it deviates by more than 0.2 mm, the steps per mm are corrected and the test repeated. **Drive checked** confirms (`setup drive ok`). Jog buttons only appear once the direction is known. | Without this confirmation the firmware refuses the stroke calibration and pressing. Changing steps/mm or the direction later resets it. |
 | 6 Stroke | Return distance above the die ("Then stop above the die at"), checklist (die inserted, nothing in the press area), **Calibrate stroke**. Shows contact depth and end point; if it fails, a hint explains why (no contact within the stroke, maximum force before contact). | The drive moves down slowly with force monitoring; STOP bar, Esc and the STOP push-button stop it. |
-| 7 Done | **Complete setup** (`einr fertig` + `s`). | – |
+| 7 Done | **Complete setup** (`setup done` + `s`). | – |
 
 **After every power-up** (Seating view): tare with the die inserted, then calibrate the stroke – the drive
 position is unknown after switching off. "Calibrate stroke" there asks for confirmation first.
@@ -126,7 +125,7 @@ The main page `http://opensmartpress.local/` has three views (navigation at the 
   and the way to **Scale & drive** (`/geraet`).
 
 Terms: press = **cartridge**, session = **batch** (German "Los"), tool = **die**; manufacturer lots of bullets and
-cases are called **lot** (German "Charge"). Commands and log keep the technical names (`sit`, `pr`). There is no
+cases are called **lot** (German "Charge"). Commands and log keep the technical names (`batch`, `press`). There is no
 access protection.
 
 **Colour scheme:** sun/moon at the top right switches between light and dark; Settings › Appearance additionally
@@ -138,7 +137,7 @@ On all pages:
   centre, even when scrolled further down. The **Esc** key also stops.
 - **Feedback** – After pressing a button, the Pico's answer appears at the bottom right for a few seconds
   (yellow = note, red = error). Error messages from the Pico always appear there. Everything also stays in the log.
-  These messages come from the firmware and are German.
+  These messages come from the firmware and are English in both languages.
 - **No connection** – If the Pico does not answer for more than about 1 s, a red bar appears at the top and all
   command buttons except STOP are locked until the connection is back.
 - **Reloading while moving** – All pages can be loaded at any time, also during a press (the Pico curve stays
@@ -281,7 +280,7 @@ along: step 50 measures at 52.1 SPS and rejects 50 Hz much less. The crystal is 
 **Measuring noise**
 - Cell unloaded, touch nothing, do not bump the table.
 - Measure data rates alternately, e.g. `nv 10 2000 100 2000 100`, so that drift does not penalise one rate.
-- Check the WLAN influence: over USB `wlan aus`, `nv 5`, then `wlan an`, `nv 5`.
+- Check the WLAN influence: over USB `wifi off`, `nv 5`, then `wifi on`, `nv 5`.
 
 **Setup**
 - Shielded load cell cable, shield on J3 pin 5, routed away from the motor cable and the driver.
@@ -342,29 +341,29 @@ Everything connects to the control board's terminals (pin tables in the [README]
    Example: 1600 steps, direct, 5 mm pitch → `mp spmm 320`. The motor does not move before that.
 2. Calibrate the scale and set the data rate to 2000 SPS. Without a calibrated factor and below 500 SPS the drive
    does not move.
-3. Check the direction: `mot ab 1` must move down (clockwise). Otherwise `mp dir 0` or `mp dir 1`.
-4. Check the distance: measure `mot ab 10` with a caliper, adjust `spmm` if it deviates.
+3. Check the direction: `mot down 1` must move down (clockwise). Otherwise `mp dir 0` or `mp dir 1`.
+4. Check the distance: measure `mot down 10` with a caliper, adjust `spmm` if it deviates.
 5. Test the stop: move down slowly and press on the cell by hand. The motor must stop immediately.
-6. Confirm with `einr antrieb ok` and save with `s`. Without this confirmation `mot kal` and pressing are refused;
+6. Confirm with `setup drive ok` and save with `s`. Without this confirmation `mot cal` and pressing are refused;
    changing `spmm`, `dir` or `inv` resets it. The [setup assistant](#setup) guides you through steps 1–6.
 
 ### Calibrating the stroke (end point)
 
-Starts with the **"Calibrate stroke"** button in the Seating checklist, under Scale & drive or `mot kal`. The tool rests on the
+Starts with the **"Calibrate stroke"** button in the Seating checklist, under Scale & drive or `mot cal`. The tool rests on the
 cell, without workpiece. Required after every power-up, because the motor position is unknown then.
 
-1. Slowly down (`vsuch`, default 1 mm/s), at most over the 45 mm stroke.
-2. If the load rises by more than `kontakt` (default 100 g) compared with the value before the move, the
+1. Slowly down (`vsearch`, default 1 mm/s), at most over the 45 mm stroke.
+2. If the load rises by more than `contact` (default 100 g) compared with the value before the move, the
    **tool end point** is reached. It becomes the new zero point.
-3. On to the **actual end point**: contact + `ueber` steps (default 10), or earlier at `fmax`
+3. On to the **actual end point**: contact + `over` steps (default 10), or earlier at `fmax`
    (default and upper limit 50 kg).
-4. Back to the start position or, with `mp kalrueck <mm>` (0–45, default 0 = start position), only to this many
-   mm above the tool end point – even higher than the start position, but at most the usable stroke (`mp hub`).
+4. Back to the start position or, with `mp calreturn <mm>` (0–45, default 0 = start position), only to this many
+   mm above the tool end point – even higher than the start position, but at most the usable stroke (`mp stroke`).
    The presses then start there; choose the value
-   larger than "Seat from" (`anfahrt`), otherwise the approach is skipped. The log shows contact depth, end point, force at the end point and the stiffness in kg/mm.
+   larger than "Seat from" (`approach`), otherwise the approach is skipped. The log shows contact depth, end point, force at the end point and the stiffness in kg/mm.
 
 Without a load rise over the whole stroke, the move aborts with "no contact". On every abort the motor stays at the
-abort position; move it up again with `mot auf <mm>`.
+abort position; move it up again with `mot up <mm>`.
 
 ### Checking the stiffness
 
@@ -386,13 +385,13 @@ with R²), **linearity** (largest deviation from the line), **hysteresis** (load
 both in % of the peak force – and **zero return** in g. "Save CSV" downloads the measuring points, **"Use for the
 seating page"** stores the loading curve in this browser for the compliance correction (see
 [Analysis](#analysis-analysis-card)) and saves the compliance (1 / slope of the line) on the Pico as
-[compliance compensation](#compliance-compensation) when seating (`mp nachg`, `s`). After a completed check the result and all measuring points are also **saved on
+[compliance compensation](#compliance-compensation) when seating (`mp compl`, `s`). After a completed check the result and all measuring points are also **saved on
 the Pico** (`/steif.json`, the previous check is replaced): AI agents read them via the MCP interface (tool
 `messkette_diagnose`), independently of the browser. STOP (or Esc) halts, unloads the cell and restores `fmax`. Do not close the page during the check.
 
 **Sensor fault:** If the reading is at the ADC's limit (e.g. broken wire, missing bridge excitation) or does not
 change at all for 64 values (ADC or SPI hangs), the force is unknown. Then every downward move stops immediately
-("sensor fault"), and no new one starts. Moving up with `mot auf <mm>` remains possible. The log shows
+("sensor fault"), and no new one starts. Moving up with `mot up <mm>` remains possible. The log shows
 "SENSORFEHLER" (sensor fault) and "Sensor wieder plausibel" (sensor plausible again) as soon as the readings have been
 fine for 0.5 s. Not checked in simulation.
 
@@ -410,15 +409,15 @@ fine for 0.5 s. Not checked in simulation.
 | `inv` | outputs inverted (pin low = optocoupler on; control board: 0) | 0 |
 | `ena` | 0 unused, 1 opto on = motor off, 2 opto on = motor on | 0 |
 | `alm` | 0 off, 1 alarm on LOW, 2 alarm on HIGH | 0 |
-| `vsuch` | speed of contact search and overtravel (mm/s) | 1 |
-| `vfahrt` | speed of jog mode and of the return during calibration (mm/s) | 5 |
+| `vsearch` | speed of contact search and overtravel (mm/s) | 1 |
+| `vjog` | speed of jog mode and of the return during calibration (mm/s) | 5 |
 | `acc` | acceleration (mm/s²) | 20 |
-| `hub` | maximum search path (mm, at most 45) | 45 |
-| `ueber` | steps after contact (overtravel) | 10 |
-| `kalrueck` | retract after calibration: mm above the tool end point (at most `hub`), 0 = back to the start position | 0 |
-| `kontakt` | load change that counts as contact (g) | 100 |
+| `stroke` | maximum search path (mm, at most 45) | 45 |
+| `over` | steps after contact (overtravel) | 10 |
+| `calreturn` | retract after calibration: mm above the tool end point (at most `stroke`), 0 = back to the start position | 0 |
+| `contact` | load change that counts as contact (g) | 100 |
 | `fmax` | maximum force, downward move stops immediately (g, at most 50 000) | 50 000 |
-| `nachg` | compliance compensation when seating (µm/N, 0 = off, at most 50), see [Compliance compensation](#compliance-compensation) | 0 |
+| `compl` | compliance compensation when seating (µm/N, 0 = off, at most 50), see [Compliance compensation](#compliance-compensation) | 0 |
 
 The step frequency is between 16 Hz and 20 kHz. Microstepping of 1600–3200 per revolution is sufficient with the
 closed-loop driver.
@@ -472,7 +471,7 @@ about the part – check indicators, suspected crack and trend for that.
 - **Peak force** – largest force of the press and the path at which it occurred.
 - **Final force** – mean of the last approx. 10 ms at the end point; with a hold time also the force at the end of
   the hold time.
-- **Contact, press depth** – contact: first sample above the contact threshold (`mp kontakt`). Press depth: path from
+- **Contact, press depth** – contact: first sample above the contact threshold (`mp contact`). Press depth: path from
   contact to the end point.
 - **σ, range** – standard deviation and max − min of all force values from contact to the end point. The
   session statistics additionally show n, mean, median, SD (σ), SD in %, MAD, min, max and ES (range) of every
@@ -610,36 +609,36 @@ the last saved state wins; another browser sees changes after reloading the page
 Pressing and recording start at "Seat from" above the calibrated tool end point, at most **45 mm** (largest
 stroke, `PRESS_PATH_MAX_MM` in `src/config.h`); above that the drive moves at approach speed.
 
-`mp anfahrt <mm>` (0–45, default 5): from this many mm above the tool end point, pressing happens at press speed;
+`mp approach <mm>` (0–45, default 5): from this many mm above the tool end point, pressing happens at press speed;
 choose slightly higher than the top edge of the workpiece. The 1984 points of the Pico curve are spread over this
 path: about 2.5 µm apart at 5 mm, 5.0 µm at 10 mm, 10.1 µm at 20 mm, 22.7 µm at 45 mm (rounded up to whole motor
 steps) – set it as tightly as possible. The raw data in the browser has one point per motor step regardless; a long press path takes
 correspondingly longer (one second per mm at 1 mm/s).
-`mp vpress <mm/s>`: press speed. `mp halt <ms>`: hold time at the end point.
-`mp vanfahrt <mm/s>` (0.1–50, default 3): approach from the start position to the approach point.
-`mp vrueck <mm/s>` (0.1–50, default 3): return after pressing. Then `s`.
+`mp vpress <mm/s>`: press speed. `mp hold <ms>`: hold time at the end point.
+`mp vapproach <mm/s>` (0.1–50, default 3): approach from the start position to the approach point.
+`mp vreturn <mm/s>` (0.1–50, default 3): return after pressing. Then `s`.
 
 Under Settings these values are in the **Seating sequence** card, in three groups:
 
 | Group | Fields (command) |
 |---|---|
-| Path | Seat from (`mp anfahrt`), Retract after calibration (`mp kalrueck`) – both in mm above the end point; Compliance compensation (`mp nachg`) in µm/N |
-| Speed | Rapid to the cartridge (`mp vanfahrt`), Seating speed (`mp vpress`), Return (`mp vrueck`) in mm/s |
-| Force and time | Contact at (`mp kontakt`), Max. force (`mp fmax`) in the selected force unit (the Pico calculates in grams), Hold time (`mp halt`) in ms |
+| Path | Seat from (`mp approach`), Retract after calibration (`mp calreturn`) – both in mm above the end point; Compliance compensation (`mp compl`) in µm/N |
+| Speed | Rapid to the cartridge (`mp vapproach`), Seating speed (`mp vpress`), Return (`mp vreturn`) in mm/s |
+| Force and time | Contact at (`mp contact`), Max. force (`mp fmax`) in the selected force unit (the Pico calculates in grams), Hold time (`mp hold`) in ms |
 
 ### Compliance compensation
 
 Frame, spindle, load cell and die spring back under the seating force: at 2.6 µm/N and 250 N by 0.65 mm. The
 stroke calibration finds the die end point at a small force; driving to the same motor position, a cartridge with
 a high seating force therefore stays short by (force − force at calibration) × compliance, and the seating depth
-follows the seating force. With `mp nachg <µm/N>` (field "Compliance compensation", set automatically by "Use for
+follows the seating force. With `mp compl <µm/N>` (field "Compliance compensation", set automatically by "Use for
 the seating page" of the [stiffness check](#checking-the-stiffness)) the firmware recalculates the end point for
 every measured value: seating ends where motor position − (force − force at calibration) × compliance reaches the
 calibrated end point, i.e. at the same real position of the press head as during calibration. If the press head
 sits on a die stop before that, the force rises as steeply as on the frame and seating ends with "Die stop reached":
 within 0.1 mm of the end point at half the frame stiffness over 0.02 mm, within 0.5 mm at 70 % over 0.08 mm. The maximum force still stops every move. The curve
 keeps the motor path, so with compensation it ends beyond 0 (positive path); "Subtract compliance" under Settings › Evaluation shows
-the real path. `ueber` (overtravel of the calibration) can stay at the default of 10 steps. 0 = off (seating to the
+the real path. `over` (overtravel of the calibration) can stay at the default of 10 steps. 0 = off (seating to the
 calibrated motor position as before).
 
 Changed fields are marked yellow, values outside the allowed range red ("Apply" is then disabled). "Apply" (or
@@ -649,7 +648,7 @@ this out.
 
 ### Simulation without motor
 
-`sim an` or the switch under Settings › Simulation ([developer mode](#developer-mode)): the force is calculated from the position – virtual tool
+`sim on` or the switch under Settings › Simulation ([developer mode](#developer-mode)): the force is calculated from the position – virtual tool
 below the current position, per press a workpiece with a random peak force. ADC and cell must be
 connected, `mp spmm` set. Then calibrate the stroke and press. Simulated presses are marked;
 after a restart the simulation is off. While it runs, an orange bar with "End simulation" appears at the top
@@ -660,12 +659,12 @@ The **"Parameters …"** button next to the switch opens the simulation window (
 | Field | Command | Default | Meaning |
 |---|---|---|---|
 | Press speed | `mp vpress <mm/s>` | 1 | as in the press parameters |
-| Tool distance | `sim werkzeug <mm>` | 15 | virtual tool this far below the position when switching on (= stroke to the tool); changing it resets the tool, then calibrate the stroke |
-| Joining path | `sim weg <mm>` | 3 | height of the workpiece above the tool (at most 45 mm, at most 98 % of the approach point) |
+| Tool distance | `sim tool <mm>` | 15 | virtual tool this far below the position when switching on (= stroke to the tool); changing it resets the tool, then calibrate the stroke |
+| Joining path | `sim path <mm>` | 3 | height of the workpiece above the tool (at most 45 mm, at most 98 % of the approach point) |
 | Peak force from / to | `sim fmin <g>` / `sim fmax <g>` | 25 / 35 kg | random peak force per press (in kg in the window) |
-| Noise | `sim rauschen <g>` | 30 | noise ± in grams |
-| Crack rate | `sim riss <%>` | 8.3 | share of presses with a simulated crack (force drop 15 %) |
-| Insertion peak | `sim spitze <%>` | 12 | bump at the chamfer in % of the peak force, 0 = none |
+| Noise | `sim noise <g>` | 30 | noise ± in grams |
+| Crack rate | `sim crack <%>` | 8.3 | share of presses with a simulated crack (force drop 15 %) |
+| Insertion peak | `sim peak <%>` | 12 | bump at the chamfer in % of the peak force, 0 = none |
 
 The Pico only keeps the values until restart. The browser remembers the last applied values and sends them again
 when the simulation is switched on. The window also shows how long a press takes and how many
@@ -703,7 +702,7 @@ import works there too; curves, sorting and statistics work as on the Pico. Back
 made in the companion. Details: `companion/README.md`.
 
 **Delete a single press:** select the press, click "Delete press" under "Management" in the details and
-confirm (or `sit pl <no> ja` for the active session). The press then no longer appears in the chart, table,
+confirm (or `batch delpress <no> yes` for the active session). The press then no longer appears in the chart, table,
 statistics, trend and export, its raw data in the browser is removed and its flash block is freed. The number stays
 taken (the next press does not get the same number), so numbers in exported files remain unique. Deleting only
 works at standstill and cannot be undone.
@@ -716,7 +715,8 @@ works at standstill and cannot be undone.
 ## Commands
 
 Enter in the field below the log or in the serial monitor (line ending "New Line"). A decimal comma also works.
-Commands and the firmware's answers are German; the English meaning of the German words is given in brackets.
+The German commands of earlier firmware no longer work, see the
+[glossary](docs/glossary.md#commands-of-earlier-firmware).
 
 | Command | Function |
 |---|---|
@@ -724,7 +724,7 @@ Commands and the firmware's answers are German; the English meaning of the Germa
 | `k <g> [n]` | calibrate with a known weight in grams |
 | `f <c/g>` | set the factor directly (counts per gram) |
 | `r <sps>` | data rate (step, with 8 MHz crystal × 1.0417, see [crystal](#crystal-and-actual-rate)): 2.5 5 10 15 25 30 50 60 100 500 1000 2000 3750 7500 15000 30000 |
-| `fl <s>` | smoothing in seconds (0–60, `fl 0` or `fl aus` = none) |
+| `fl <s>` | smoothing in seconds (0–60, `fl 0` or `fl off` = none) |
 | `ws <s>` | duration of the live statistics (0.5–60 s) |
 | `n [n]` | noise analysis over n values (default about 5 s) |
 | `nv [s] [sps …]` | noise comparison of several data rates, s seconds each |
@@ -733,26 +733,26 @@ Commands and the firmware's answers are German; the English meaning of the Germa
 | `m <0..4>` | USB output: 0 off, 1 readable, 2 CSV, 3 plotter, 4 binary |
 | `cfg` | send the `#CFG` line (conversion values) |
 | `mot` | drive: status, position, last calibration |
-| `mot kal` | calibrate stroke (end point calibration, after every power-up) |
-| `mot ab\|auf <mm>` | jog mode (down / up); `mot s <n>` = n steps (+ down) |
-| `mot null\|ein\|aus` | set position 0 (zero), motor current on / off |
+| `mot cal` | calibrate stroke (end point calibration, after every power-up) |
+| `mot down\|up <mm>` | jog mode (down / up); `mot s <n>` = n steps (+ down) |
+| `mot zero\|on\|off` | set position 0, motor current on / off |
 | `mot stop` | stop (also `x`, Esc in the browser, STOP push-button) |
-| `mp [name value]` | show or set drive and press parameters (e.g. `anfahrt`, `vpress`, `halt`) |
-| `einr` | state of the setup; `einr antrieb ok` = drive checked (required for `mot kal` and pressing), `einr fertig` = complete, `einr neu` = reset (then `s`) |
-| `pr` / `pr x` | start a press (like the START push-button) / abort |
-| `sim [an\|aus]` | simulation without motor (on / off; force calculated from the position) |
-| `sim par` / `sim <name> <value>` | show / set simulation parameters: `werkzeug weg fmin fmax rauschen riss spitze` (tool, path, min/max force, noise, crack, peak) |
-| `sit` | show sessions; `sit neu <name>` (new), `sit wahl <no>` (select), `sit zu` (close), `sit loeschen <no> ja` (delete) |
-| `sit pl <no> ja` | delete press `<no>` of the active session (the number is not reused) |
-| `enc` | encoder test: counts EA/EB on GP10/GP11. Turn the shaft by hand exactly 1 revolution: counts = 4 × line count. During `mot s <n>`, "Zaehlschritte/Motorschritt" (counts per motor step) shows whether encoder and driver setting match. `enc 0` = zero the counter, `enc aus` = stop |
-| `wlan [an\|aus]` | WLAN status or switch on/off (on again only over USB) |
-| `wlan netz <SSID>`, `wlan pw <password>`, `wlan name <name>`, `wlan ok` | set WLAN credentials over USB (`netz` = network): prepare, then save and connect with `wlan ok` (case-sensitive) |
-| `wlan hotspot [aus]` | open or close (`aus`) the setup hotspot |
-| `wlan vergessen ja` | delete ("forget") the WLAN credentials, open the hotspot |
+| `mp [name value]` | show or set drive and press parameters (e.g. `approach`, `vpress`, `hold`) |
+| `setup` | state of the setup; `setup drive ok` = drive checked (required for `mot cal` and pressing), `setup done` = complete, `setup reset` = reset (then `s`) |
+| `press` / `press x` | start a press (like the START push-button) / abort |
+| `sim [on\|off]` | simulation without motor (force calculated from the position) |
+| `sim par` / `sim <name> <value>` | show / set simulation parameters: `tool path fmin fmax noise crack peak` |
+| `batch` | show sessions; `batch new <name>`, `batch select <no>`, `batch close`, `batch delete <no> yes` |
+| `batch delpress <no> yes` | delete press `<no>` of the active session (the number is not reused) |
+| `enc` | encoder test: counts EA/EB on GP10/GP11. Turn the shaft by hand exactly 1 revolution: counts = 4 × line count. During `mot s <n>`, "counts/motor step" shows whether encoder and driver setting match. `enc 0` = zero the counter, `enc off` = stop |
+| `wifi [on\|off]` | WLAN status or switch on/off (on again only over USB) |
+| `wifi ssid <SSID>`, `wifi pw <password>`, `wifi name <name>`, `wifi ok` | set WLAN credentials over USB: prepare, then save and connect with `wifi ok` (case-sensitive) |
+| `wifi hotspot [off]` | open or close the setup hotspot |
+| `wifi forget yes` | delete the WLAN credentials, open the hotspot |
 | `wd` | watchdog status, reason for the last restart and highest stack usage of both cores (`wd test 0\|1` hangs a core for a test and triggers a restart) |
 | `c` | ADC self-calibration (offset and gain) |
 | `d` | show ADS1256 registers |
 | `init` | restart the ADS1256 |
 | `x` | stop the drive or cancel the running job |
-| `w ja` | factory settings (deletes tare and calibration) |
+| `w yes` | factory settings (deletes tare and calibration) |
 | `h` | help in the log |

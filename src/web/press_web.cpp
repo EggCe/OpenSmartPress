@@ -225,7 +225,7 @@ static void webBatchIndex() {
 static void webSinglePress() {
   char p[40];
   pressPath(p, sizeof(p), argId("id"), srv->hasArg("nr") ? strtoul(srv->arg("nr").c_str(), nullptr, 10) : 0);
-  if (!LittleFS.exists(p)) { srv->send(404, "text/plain", "Pressung nicht gefunden"); return; }
+  if (!LittleFS.exists(p)) { srv->send(404, "text/plain", "Press not found"); return; }
   sendFile(p);
 }
 
@@ -235,7 +235,7 @@ static void webBatchAction() {
   const uint16_t id = argId("id");
   bool ok = false;
   if (pressRunning() || drive::busy()) {
-    msg.println(F("# Antrieb faehrt - Sitzungen erst im Stillstand aendern."));
+    msg.println(F("# Drive moving - change batches only at standstill."));
   } else if (a == "neu") {
     ok = batchNew(srv->arg("name").c_str(), srv->arg("notiz").c_str()) != 0;
   } else if (a == "wahl") {
@@ -274,7 +274,7 @@ static void webReadExtra() {
   const uint16_t id = argId("id");
   BatchMeta m;
   uint32_t count;
-  if (!batchReadMeta(id, m, count)) { srv->send(404, "text/plain", "Sitzung nicht gefunden"); return; }
+  if (!batchReadMeta(id, m, count)) { srv->send(404, "text/plain", "Batch not found"); return; }
   jsonStart();
   streamExtra(id);
   jsonEnd();
@@ -282,9 +282,9 @@ static void webReadExtra() {
 
 static void webWriteExtra() {
   if (!webWriteAllowed()) return;
-  if (pressRunning() || drive::busy()) { srv->send(409, "text/plain", "Antrieb faehrt"); return; }
+  if (pressRunning() || drive::busy()) { srv->send(409, "text/plain", "Drive moving"); return; }
   const String &d = srv->arg("plain");
-  if (d.length() > BATCH_EXTRA_MAX) { srv->send(413, "text/plain", "zu gross"); return; }
+  if (d.length() > BATCH_EXTRA_MAX) { srv->send(413, "text/plain", "too large"); return; }
   const bool ok = batchWriteExtra(argId("id"), d.c_str(), d.length());
   srv->send(ok ? 200 : 500, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
 }
@@ -300,9 +300,9 @@ static void webReadStiffness() {
 
 static void webWriteStiffness() {
   if (!webWriteAllowed()) return;
-  if (pressRunning() || drive::busy()) { srv->send(409, "text/plain", "Antrieb faehrt"); return; }
+  if (pressRunning() || drive::busy()) { srv->send(409, "text/plain", "Drive moving"); return; }
   const String &d = srv->arg("plain");
-  if (d.length() > STIFF_MAX) { srv->send(413, "text/plain", "zu gross"); return; }
+  if (d.length() > STIFF_MAX) { srv->send(413, "text/plain", "too large"); return; }
   const bool ok = writeStiffness(d.c_str(), d.length());
   srv->send(ok ? 200 : 500, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
 }
@@ -325,7 +325,7 @@ static const char *decimalComma(char *buf, size_t n, float v, uint8_t decimals) 
 }
 
 static const char *statusText(uint8_t s) {
-  return s == PRESS_OK ? "OK" : s == PRESS_APPROACH_FORCE ? "Kraft im Eilgang" : s == PRESS_DELETED ? "geloescht" : "Abbruch";
+  return s == PRESS_OK ? "OK" : s == PRESS_APPROACH_FORCE ? "force during approach" : s == PRESS_DELETED ? "deleted" : "aborted";
 }
 
 // Read all presses of a batch one after another
@@ -389,8 +389,8 @@ static void webExport() {
   const bool csv = srv->arg("f") != "json";
   BatchMeta m;
   uint32_t count;
-  if (!batchReadMeta(id, m, count)) { srv->send(404, "text/plain", "Sitzung nicht gefunden"); return; }
-  if (pressRunning() || drive::busy()) { srv->send(409, "text/plain", "Antrieb faehrt - Export erst im Stillstand"); return; }
+  if (!batchReadMeta(id, m, count)) { srv->send(404, "text/plain", "Batch not found"); return; }
+  if (pressRunning() || drive::busy()) { srv->send(409, "text/plain", "Drive moving - export only at standstill"); return; }
 
   char ix[40];
   batchPath(ix, sizeof(ix), id, "index.bin");
@@ -513,9 +513,9 @@ static void sendArchiveFile(const char *name, uint32_t size, void *ctx) {
 
 static void webArchive() {
   ArchiveExport e{argId("id"), 0, false};
-  if (pressRunning() || drive::busy()) { srv->send(409, "text/plain", "Antrieb faehrt - Export erst im Stillstand"); return; }
+  if (pressRunning() || drive::busy()) { srv->send(409, "text/plain", "Drive moving - export only at standstill"); return; }
   const uint16_t files = batchArchiveFiles(e.id, countArchiveFile, &e);
-  if (!files) { srv->send(404, "text/plain", "Sitzung nicht gefunden"); return; }
+  if (!files) { srv->send(404, "text/plain", "Batch not found"); return; }
 
   char file[80];
   snprintf(file, sizeof(file), "attachment; filename=\"los_%04u.wza\"", e.id);
@@ -528,7 +528,7 @@ static void webArchive() {
   srv->sendContent((const char *)k, sizeof(k));
   batchArchiveFiles(e.id, sendArchiveFile, &e);
   if (e.error) {
-    msg.printf("# FEHLER: Archiv von Sitzung %u unvollstaendig (Datei nicht lesbar).\n", e.id);
+    msg.printf("# ERROR: archive of batch %u incomplete (file not readable).\n", e.id);
     srv->client().stop();                                 // the browser reports the download as failed
   }
 }
@@ -543,9 +543,9 @@ static void webImportData() {
     importNew = 0;
     // Only check the header here; webImport() sends the 403 response
     const bool allowed = srv->method() == HTTP_POST && srv->header("X-Waegezelle") == "1";
-    if (allowed && (pressRunning() || drive::busy())) msg.println(F("# Antrieb faehrt - Import erst im Stillstand."));
+    if (allowed && (pressRunning() || drive::busy())) msg.println(F("# Drive moving - import only at standstill."));
     importAccepted = allowed && !pressRunning() && !drive::busy() && batchImportStart();
-    if (importAccepted) msg.println(F("# Import eines Los-Archivs ..."));
+    if (importAccepted) msg.println(F("# Importing a batch archive ..."));
   } else if (r.status == RAW_WRITE) {
     if (importAccepted) batchImportData(r.buf, r.currentSize);
     background();                                        // 2 MB over WLAN take longer than the watchdog

@@ -28,8 +28,10 @@ localStorage `wz_sprache`): static text/`title`/`placeholder` via the `WOERTER` 
 collapsed whitespace), strings built in JS via `T("… {0} …", v)`, firmware strings (`stateText`, `stopText`,
 `pressReady` reasons) via `TF()`; numbers/dates via `LOC()`, never a hard-coded `"de-DE"`. New UI text needs a
 `WOERTER` entry (must stay valid JSON); `python tools/sprache_pruefen.py` (run in CI) reports missing ones. New
-firmware texts shown in the UI go into `WOERTER` (and `DE_TEXT` for umlauts) by hand. Don't name a local variable
-`T`, `TF`, `LOC` or `SPR` in page scripts. Serial/log messages, commands and `/sitzung/export` stay German.
+firmware texts shown in the UI are English and get their German text in `DE_TEXT` by hand; pages compare some of them
+(`SF_ZIEL`/`SF_KRAFT` in `device.h`, `m.stopp` in `setup.h`, `RM_FEHLER`/`RM_WARN` in three pages). Don't name a local variable
+`T`, `TF`, `LOC` or `SPR` in page scripts. Serial/log messages and commands are English in both UI
+languages; `/sitzung/export` keeps German keys for now.
 
 **Hardware data:** datasheet values of the parts (load cell accuracy, overload limits, excitation range, …) and what
 they mean for this setup are in `docs/hardware.md`. Read it before changing limits in `src/config.h`, force
@@ -38,7 +40,7 @@ thresholds or accuracy claims; add new parts' datasheets there.
 **Language:** The project is being moved from German to English for international users (branch `refactor-language`).
 C++ identifiers and comments under `src/` (without `src/web/pages/`), the sketch and `tests/host` are English: write new code
 there in English with the terms of `docs/glossary.md`. File and folder names under `src/`, `companion/` and the workflows
-are English too. Serial messages, commands, routes, JSON keys, web pages (German source text plus translation, see
+are English too, and so are serial messages and commands. Routes, JSON keys, `#CFG` keys, MCP texts, web pages (German source text plus translation, see
 "Bilingual docs and UI" above), the contents of `companion/`, `tools/` (including its file names) and
 `wlan_zugang.h` are still German until their phase.
 
@@ -138,7 +140,7 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.ra
 ### Press process and sessions
 - **Core 1** (`Drive.cpp`, `CommandType::PRESS`): states `PR_APPROACH` (rapid to `pressApproach`) → `PR_PRESSING`
   (`vPressMmS` to `pressEnd` = `mot.calEnd`, max force ends early) → `PR_HOLDING` → `PR_RETURN`; events
-  `PRESS_DONE`/`PRESS_ERROR`. Compliance compensation (`mp nachg` µm/N in `Settings::compliance1000`, 0 = off):
+  `PRESS_DONE`/`PRESS_ERROR`. Compliance compensation (`mp compl` µm/N in `Settings::compliance1000`, 0 = off):
   core 0 sends `Param::comp*`/`block*`/`pressEndMax` (`setCompensation()` in `motor.cpp`); `sampleIsr()` stops
   `PR_PRESSING` where `pos − (load − calForce) × compliance ≥ pressEnd` (`StopReason::TARGET`) or on a frame-steep force
   rise before it (`StopReason::DIE_STOP`, `drivers/DieStopGuard.h`: 0.02 mm window within 0.1 mm, 0.08 mm window within
@@ -151,7 +153,7 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.ra
 - **Storage** (`src/batches.cpp`, LittleFS): `/s/<id>/meta.bin`, `index.bin` (all `PressHeader`s), `pNNNN.bin`
   (`PressHeader` 128 B + `PressPoint` 4 B each, ≤ 1984 points = 8064 B ≤ two flash blocks, `static_assert`). The browser parses these with `DataView`
   (`src/web/pages/press.h`): changing `PressHeader` means updating the JS offsets and `PRESS_VERSION`.
-  A deleted press (`batchDeletePress`, `sit pl`, `POST /sitzung a=presse_loeschen`) stays in `index.bin` as a
+  A deleted press (`batchDeletePress`, `batch delpress`, `POST /sitzung a=presse_loeschen`) stays in `index.bin` as a
   tombstone (`status = PRESS_DELETED`, `punkte = 0`) and its `pNNNN.bin` is removed: index entry i stays press
   i+1 and numbers are never reused (new nr = entries + 1). Page, export and session counts skip tombstones.
   `zusatz.json` (≤ `BATCH_EXTRA_MAX` 16 KB, `GET/POST /sitzung/zusatz`, `batchWriteExtra()` atomic via
@@ -180,17 +182,17 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.ra
   code reads `--akzent`, `--ar`, `--wr`, `--fr`, `--hell` etc., keep those names). Charts in a hidden view are skipped
   (`sichtbar()`).
 - **First start-up and developer mode:** `Settings::setupFlags` (former reserve byte) holds `SETUP_DRIVE_CHECKED`
-  (direction and steps/mm confirmed, `einr antrieb ok`; without it `mot kal` and `pressReady()` refuse unless
-  simulating; `mp spmm/dir/inv` with a new value clears it) and `SETUP_DONE` (`einr fertig`); both go out as `einr`
+  (direction and steps/mm confirmed, `setup drive ok`; without it `mot cal` and `pressReady()` refuse unless
+  simulating; `mp spmm/dir/inv` with a new value clears it) and `SETUP_DONE` (`setup done`); both go out as `einr`
   in `/daten` (`cfg`) and `/presse/status`. The main page redirects to `/einrichtung` while `SETUP_DONE` is missing
   (not in developer mode, not after "Später", sessionStorage `wz_einr_spaeter`). The assistant (safety → WLAN →
-  scale → drive `mp` → direction/travel check → `mot kal` → `einr fertig`) gates every move behind a checklist.
+  scale → drive `mp` → direction/travel check → `mot cal` → `setup done`) gates every move behind a checklist.
   Developer mode = localStorage `wz_entwickler`: elements with class `nurEntw` (simulation, log/command line, link to
   `/geraet`) are hidden without it, and `device.h` redirects to `/#bEntwickler`. Keep safety-relevant checks in the
   firmware; the page only guides.
 - Web: main page routes in `src/web/press_web.cpp` (status, sessions, binary curves, CSV/JSON export). Long
   responses call `background()` = `webBackground()` (feed watchdog, drain ADC samples, `pressStep()`). JSON helpers `jsonStart/jsonf/jsonEnde` live in
-  `webserver.cpp`. The START button (GP6) starts a press; calibration only via web/`mot kal`.
+  `webserver.cpp`. The START button (GP6) starts a press; calibration only via web/`mot cal`.
 - **MCP for AI agents** (`src/web/mcp_web.cpp`, `POST /mcp`): stateless MCP "Streamable HTTP" (JSON-RPC 2.0, plain
   `application/json` answers, no SSE; `GET` → 405), requests parsed with `json_reader.h` (no heap, no recursion).
   Tools are **read-only by design** (no moving, pressing, settings, deleting) — that is why `/mcp` is the one POST
@@ -206,11 +208,11 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.ra
   calibration only with ≥ 0.05 mm / 20 N beyond the contact. Tool names/fields are German and listed in
   `WERKZEUGE` (must stay valid JSON, `python tools/mcp_pruefen.py` in CI); the datasheet values in `geraet_konfiguration` mirror `docs/hardware.md`.
   New tools go into `WERKZEUGE`, `TOOL_LIST` and the MCP section of both READMEs.
-- **Simulation** (`sim an`, RAM only): `Param::simulation` makes `sampleIsr()` replace the measured load with a
+- **Simulation** (`sim on`, RAM only): `Param::simulation` makes `sampleIsr()` replace the measured load with a
   model (`simLoad()` in `Drive.cpp`: virtual tool + per-press workpiece, peak force range, noise, crack rate,
-  insertion peak). Model parameters live in `SimSettings` (`motor.cpp`, RAM only, `sim <name> <wert>`), go to core 1 in
+  insertion peak). Model parameters live in `SimSettings` (`motor.cpp`, RAM only, `sim <name> <value>`), go to core 1 in
   `Param::sim*`, are reported as `simp` in `/presse/status`, and the press page's "Parameter …" dialog remembers them
-  in localStorage and re-sends them on `sim an`. Step pulses still
+  in localStorage and re-sends them on `sim on`. Step pulses still
   run, so the whole state machine is exercised without a motor; the ADC still clocks the samples. Saved presses carry
   `PressHeader::simulated`. New `drive::StopReason` values go at the end and into `GRUND` in `press.h` (stored as
   `PressHeader::endReason`).
@@ -219,10 +221,10 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.ra
   `press_web.cpp`); `press.h` (web page) polls it during a press, stores raw samples + a per-step curve in IndexedDB
   and prefers that curve when `n === PressHeader::samples`. Analysis smooths raw curves to the Pico segment width so
   statistics stay comparable. Format changes must be made in `press.cpp`, `press_web.cpp` and the page together.
-- Settings block `PressSettings` (third block of `/einst.bin`): `anfahrt`, `vpress`, `halt`, `vanfahrt`, `vrueck` via `mp`.
-  `anfahrt` is capped to `PRESS_PATH_MAX_MM` (45 mm = largest stroke, default `PRESS_PATH_DEFAULT_MM` 5 mm, `config.h`;
+- Settings block `PressSettings` (third block of `/einst.bin`): `approach`, `vpress`, `hold`, `vapproach`, `vreturn` via `mp`.
+  `approach` is capped to `PRESS_PATH_MAX_MM` (45 mm = largest stroke, default `PRESS_PATH_DEFAULT_MM` 5 mm, `config.h`;
   values are clamped on load); the ≤ 1984 Pico curve points spread over this path, so it should be set tightly.
-  `mp kalrueck` (`MotorSettings::calReturn100`) sets where core 1 stops after stroke calibration: that many mm above the
+  `mp calreturn` (`MotorSettings::calReturn100`) sets where core 1 stops after stroke calibration: that many mm above the
   contact, at most `strokeMm` (may be above the calibration start), 0 = back to the start position.
 
 ### Module conventions
@@ -244,12 +246,12 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.ra
   must call `watchdogHold()`. Nothing on core 0 may block longer than 8 s, nothing in `loop1()` longer than 1 s.
 - **WLAN setup** (`src/web/wifi_manager.*`, `wifi_web.cpp`, page `pages/wifi.h`): credentials in `/wlan.bin`
   (`WifiCredentials`, 128 B, `"WLN1"`, saved immediately via `saveWifiCredentials()` in `settings.cpp`). Without
-  credentials, after 2 min without connection since boot/change, with START+STOPP held at boot, or `wlan hotspot`,
+  credentials, after 2 min without connection since boot/change, with START+STOPP held at boot, or `wifi hotspot`,
   an open AP `OpenSmartPress-XXXX` + `DNSServer` runs (AP_STA). A request hook (`server.addHook`) redirects every
   hotspot request except `/wlan*`, `/stil.css`, `/sprache.js` to `/wlan`. arduino-pico's `WiFi.beginNoBlock()`
   actually blocks until the join finishes: timeout is set to 3 s, attempts never run while `drive::busy()`
   and, with the AP open, only without AP clients. Call `WiFi.mode(WIFI_AP_STA)` before `begin` while the AP runs
-  (in mode `WIFI_AP` arduino-pico would restart the AP with the STA SSID). `wlan ...` commands are dispatched in
+  (in mode `WIFI_AP` arduino-pico would restart the AP with the STA SSID). `wifi ...` commands are dispatched in
   `processCommand()` before lowercasing (SSID/password are case-sensitive).
 - Web pages are C++ raw string literals in `src/web/pages/` (edit those), but the firmware serves gzip copies from
   `src/web/pages/gz/` generated by `python tools/seiten_packen.py` — run it after every page change; CI checks

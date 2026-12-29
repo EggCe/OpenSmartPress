@@ -102,7 +102,7 @@ void setup() {
 
   watchdogStart();               // from here on: restart if a core hangs
 
-  msg.println(F("# Befehl 'h' zeigt die Hilfe."));
+  msg.println(F("# Command 'h' shows the help."));
   if (cfg.mode == MODE_CSV) Serial.println(F("seq,t_us,roh"));
 }
 

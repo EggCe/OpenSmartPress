@@ -795,15 +795,15 @@ bool busy() {
 
 const char *stateText(State z) {
   switch (z) {
-    case State::READY:    return "bereit";
-    case State::MOVING:     return "Fahrt";
-    case State::SEARCH:     return "Kontaktsuche";
-    case State::OVERTRAVEL: return "Ueberlauf";
-    case State::RETURN:   return "Rueckfahrt";
-    case State::PR_APPROACH:  return "Presse: Anfahrt";
-    case State::PR_PRESSING: return "Presse: Druecken";
-    case State::PR_HOLDING:   return "Presse: Halten";
-    case State::PR_RETURN:  return "Presse: Rueckfahrt";
+    case State::READY:    return "ready";
+    case State::MOVING:     return "moving";
+    case State::SEARCH:     return "contact search";
+    case State::OVERTRAVEL: return "overtravel";
+    case State::RETURN:   return "return";
+    case State::PR_APPROACH:  return "press: approach";
+    case State::PR_PRESSING: return "press: pressing";
+    case State::PR_HOLDING:   return "press: holding";
+    case State::PR_RETURN:  return "press: return";
   }
   return "?";
 }
@@ -811,16 +811,16 @@ const char *stateText(State z) {
 const char *stopText(StopReason s) {
   switch (s) {
     case StopReason::NONE:         return "-";
-    case StopReason::TARGET:         return "Ziel erreicht";
-    case StopReason::CONTACT:      return "Kontakt erkannt";
-    case StopReason::FORCE:        return "Maximalkraft erreicht";
-    case StopReason::ALARM:        return "Alarm vom Treiber";
-    case StopReason::BUTTON:       return "STOPP-Taster";
-    case StopReason::COMMAND:       return "Stopp-Befehl";
-    case StopReason::NO_SAMPLES:    return "keine Messwerte";
-    case StopReason::NO_CONTACT: return "kein Kontakt im Hub gefunden";
-    case StopReason::SENSOR:       return "Sensorfehler (Messwert uebersteuert/eingefroren)";
-    case StopReason::DIE_STOP:     return "Anschlag der Matrize";
+    case StopReason::TARGET:         return "target reached";
+    case StopReason::CONTACT:      return "contact detected";
+    case StopReason::FORCE:        return "maximum force reached";
+    case StopReason::ALARM:        return "alarm from the driver";
+    case StopReason::BUTTON:       return "STOP button";
+    case StopReason::COMMAND:       return "stop command";
+    case StopReason::NO_SAMPLES:    return "no samples";
+    case StopReason::NO_CONTACT: return "no contact found within the stroke";
+    case StopReason::SENSOR:       return "sensor fault (reading clipped/frozen)";
+    case StopReason::DIE_STOP:     return "die stop";
   }
   return "?";
 }

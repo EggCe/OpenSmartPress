@@ -20,38 +20,38 @@ bool motorSimulation() { return simulation; }
 const SimSettings &motorSimSettings() { return sim; }
 
 static void simShow() {
-  msg.printf("# Simulation %s:\n", simulation ? "AN" : "aus");
-  msg.printf("#  werkzeug %8.2f  mm virtuelles Werkzeug unter der Position beim Einschalten\n", sim.toolMm);
-  msg.printf("#  weg      %8.2f  mm Fuegeweg (Werkstueck ueber dem Werkzeug, max. %.1f mm)\n", sim.pathMm, PRESS_PATH_MAX_MM);
-  msg.printf("#  fmin     %8.0f  g kleinste Spitzenkraft\n", sim.fminG);
-  msg.printf("#  fmax     %8.0f  g groesste Spitzenkraft\n", sim.fmaxG);
-  msg.printf("#  rauschen %8.0f  g Rauschen (+-)\n", sim.noiseG);
-  msg.printf("#  riss     %8.1f  %% der Pressungen mit Riss\n", sim.crackPercent);
-  msg.printf("#  spitze   %8.1f  %% Einfuehrspitze (Anteil der Spitzenkraft)\n", sim.peakPercent);
+  msg.printf("# Simulation %s:\n", simulation ? "ON" : "off");
+  msg.printf("#  tool     %8.2f  mm virtual tool below the position at power-on\n", sim.toolMm);
+  msg.printf("#  path     %8.2f  mm joining path (workpiece above the tool, max. %.1f mm)\n", sim.pathMm, PRESS_PATH_MAX_MM);
+  msg.printf("#  fmin     %8.0f  g smallest peak force\n", sim.fminG);
+  msg.printf("#  fmax     %8.0f  g largest peak force\n", sim.fmaxG);
+  msg.printf("#  noise    %8.0f  g noise (+-)\n", sim.noiseG);
+  msg.printf("#  crack    %8.1f  %% of the presses with a crack\n", sim.crackPercent);
+  msg.printf("#  peak     %8.1f  %% insertion peak (share of the peak force)\n", sim.peakPercent);
 }
 
 void motorSimParameter(const char *name, const char *value) {
   if (!name || strcmp(name, "par") == 0) { simShow(); return; }
-  if (!value) { msg.println(F("# Aufruf: sim <name> <wert>   ('sim par' zeigt alle)")); return; }
-  if (drive::busy()) { msg.println(F("# Antrieb faehrt - Simulation erst danach aendern ('x').")); return; }
+  if (!value) { msg.println(F("# Usage: sim <name> <value>   ('sim par' shows all)")); return; }
+  if (drive::busy()) { msg.println(F("# Drive moving - change the simulation only afterwards ('x').")); return; }
   const float w = strtof(value, nullptr);
   bool ok = isfinite(w);
   const float oldTool = sim.toolMm;
-  if      (strcmp(name, "werkzeug") == 0) { ok = ok && w >= 1.0f && w <= 45.0f;          if (ok) sim.toolMm = w; }
-  else if (strcmp(name, "weg") == 0)      { ok = ok && w >= 0.1f && w <= PRESS_PATH_MAX_MM; if (ok) sim.pathMm = w; }
+  if      (strcmp(name, "tool") == 0) { ok = ok && w >= 1.0f && w <= 45.0f;          if (ok) sim.toolMm = w; }
+  else if (strcmp(name, "path") == 0)      { ok = ok && w >= 0.1f && w <= PRESS_PATH_MAX_MM; if (ok) sim.pathMm = w; }
   else if (strcmp(name, "fmin") == 0)     { ok = ok && w >= 100.0f && w <= RATED_LOAD_G;   if (ok) sim.fminG = w; }
   else if (strcmp(name, "fmax") == 0)     { ok = ok && w >= 100.0f && w <= RATED_LOAD_G;   if (ok) sim.fmaxG = w; }
-  else if (strcmp(name, "rauschen") == 0) { ok = ok && w >= 0.0f && w <= 2000.0f;        if (ok) sim.noiseG = w; }
-  else if (strcmp(name, "riss") == 0)     { ok = ok && w >= 0.0f && w <= 100.0f;         if (ok) sim.crackPercent = w; }
-  else if (strcmp(name, "spitze") == 0)   { ok = ok && w >= 0.0f && w <= 50.0f;          if (ok) sim.peakPercent = w; }
-  else { msg.printf("# Unbekannter Simulationsparameter '%s' ('sim par' zeigt alle).\n", name); return; }
-  if (!ok) { msg.printf("# Ungueltiger Wert fuer '%s' ('sim par' zeigt die Bereiche).\n", name); return; }
+  else if (strcmp(name, "noise") == 0) { ok = ok && w >= 0.0f && w <= 2000.0f;        if (ok) sim.noiseG = w; }
+  else if (strcmp(name, "crack") == 0)     { ok = ok && w >= 0.0f && w <= 100.0f;         if (ok) sim.crackPercent = w; }
+  else if (strcmp(name, "peak") == 0)   { ok = ok && w >= 0.0f && w <= 50.0f;          if (ok) sim.peakPercent = w; }
+  else { msg.printf("# Unknown simulation parameter '%s' ('sim par' shows all).\n", name); return; }
+  if (!ok) { msg.printf("# Invalid value for '%s' ('sim par' shows the parameters).\n", name); return; }
   if (sim.fmaxG < sim.fminG) {                    // min/max swapped: set both to the new value
     if (strcmp(name, "fmin") == 0) sim.fmaxG = sim.fminG; else sim.fminG = sim.fmaxG;
   }
   if (simulation && sim.toolMm != oldTool) {
     endpointCurrent = false;                      // the world has changed
-    msg.println(F("# Werkzeugabstand geaendert: virtuelles Werkzeug neu gesetzt - Hub neu kalibrieren."));
+    msg.println(F("# Tool distance changed: virtual tool placed again - recalibrate the stroke."));
   }
   if (simulation) driveSend(drive::CommandType::PARAM, 0);
   msg.printf("# Simulation: %s = %s\n", name, value);
@@ -59,24 +59,24 @@ void motorSimParameter(const char *name, const char *value) {
 
 void motorSetSimulation(bool an) {
   if (an == simulation) {
-    msg.println(simulation ? F("# Simulation ist bereits an ('sim aus' beendet).") : F("# Simulation ist aus ('sim an' startet)."));
+    msg.println(simulation ? F("# Simulation is already on ('sim off' ends it).") : F("# Simulation is off ('sim on' starts it)."));
     return;
   }
-  if (drive::busy()) { msg.println(F("# Antrieb faehrt - erst 'x'.")); return; }
+  if (drive::busy()) { msg.println(F("# Drive moving - first 'x'.")); return; }
   if (an && mot.stepsPerMm <= 0.0f) {
-    msg.println(F("# Fuer die Simulation zuerst Schritte pro mm setzen, z. B. 'mp spmm 320'."));
+    msg.println(F("# For the simulation first set the steps per mm, e.g. 'mp spmm 320'."));
     return;
   }
   simulation = an;
   endpointCurrent = false;                        // the world has changed: calibrate the stroke again
   driveSend(drive::CommandType::PARAM, 0);
   if (an) {
-    msg.printf("# SIMULATION an: kein Motor noetig, die Kraft wird aus der Position berechnet.\n"
-                "#   Virtuelles Werkzeug %.0f mm unter der aktuellen Position, Werkstueck %.0f mm hoch,\n"
-                "#   Spitzenkraft je Pressung zufaellig %.1f-%.1f kg ('sim par'). Jetzt 'Hub kalibrieren', dann pressen.\n",
+    msg.printf("# SIMULATION on: needs no motor, the force is calculated from the position.\n"
+                "#   Virtual tool %.0f mm below the current position, workpiece %.0f mm high,\n"
+                "#   random peak force per press %.1f-%.1f kg ('sim par'). Now calibrate the stroke, then press.\n",
                 sim.toolMm, sim.pathMm, sim.fminG / 1000.0f, sim.fmaxG / 1000.0f);
   } else {
-    msg.println(F("# Simulation aus: Kraft kommt wieder von der Waegezelle. Hub neu kalibrieren."));
+    msg.println(F("# Simulation off: the force comes from the load cell again. Recalibrate the stroke."));
   }
 }
 
@@ -161,7 +161,7 @@ bool driveSend(drive::CommandType t, int32_t steps) {
   const uint32_t start = millis();
   while (!drive::send(t, steps, driveParam())) {
     if (millis() - start > 100) {
-      msg.println(F("# FEHLER: Antrieb (Kern 1) nimmt keinen Befehl an."));
+      msg.println(F("# ERROR: drive (core 1) does not accept a command."));
       return false;
     }
   }
@@ -171,55 +171,55 @@ bool driveSend(drive::CommandType t, int32_t steps) {
 // Preconditions for every movement (force monitoring must be reliable)
 static bool driveCheck() {
   if (mot.stepsPerMm <= 0.0f) {
-    msg.println(F("# Antrieb nicht eingerichtet: zuerst 'mp spmm <Schritte pro mm>' setzen."));
+    msg.println(F("# Drive not set up: first set 'mp spmm <steps per mm>'."));
     return false;
   }
   if (!adsOk || !ads.isContinuous()) {
-    msg.println(F("# ADC misst nicht - ohne Kraftueberwachung keine Bewegung ('init')."));
+    msg.println(F("# ADC not measuring - no movement without force monitoring ('init')."));
     return false;
   }
   if (!cfg.calibrated && !simulation) {               // the simulation calculates with the current factor
-    msg.println(F("# Waage nicht kalibriert - ohne gueltigen Faktor sind die Kraftgrenzen unsicher ('k <g>' oder 'f')."));
+    msg.println(F("# Scale not calibrated - without a valid factor the force limits are unsafe ('k <g>' or 'f')."));
     return false;
   }
   if (ads.sampleRate() < 500.0f) {
-    msg.println(F("# Datenrate unter 500 SPS - fuer schnelle Kraftueberwachung zuerst 'r 2000' einstellen."));
+    msg.println(F("# Data rate below 500 SPS - first set 'r 2000' for fast force monitoring."));
     return false;
   }
   if (jobRunning()) {
-    msg.println(F("# Es laeuft ein Auftrag (Tara, Kalibrierung, Rauschtest) - erst abwarten oder 'x'."));
+    msg.println(F("# A job is running (tare, calibration, noise test) - first wait or 'x'."));
     return false;
   }
   if (drive::busy()) {
-    msg.println(F("# Antrieb faehrt noch - Stopp mit 'x'."));
+    msg.println(F("# Drive still moving - stop with 'x'."));
     return false;
   }
   if (drive::status().alarm) {
-    msg.println(F("# Treiber meldet Alarm (ALM) - erst Ursache beheben."));
+    msg.println(F("# Driver reports an alarm (ALM) - first fix the cause."));
     return false;
   }
   // Remind once per power cycle: without ENA the emergency stop depends on the driver supply alone
   static bool enaHint = false;
   if (mot.enaMode == 0 && !simulation && !enaHint) {
     enaHint = true;
-    msg.println(F("# Hinweis: ENA nicht angeschlossen ('mp ena'). Der STOPP-Taster ist kein Not-Aus - ein"));
-    msg.println(F("#   fest verdrahteter Not-Aus muss die Treiberversorgung bzw. ENA trennen (README, Antrieb)."));
+    msg.println(F("# Note: ENA not connected ('mp ena'). The STOP button is not an emergency stop - a"));
+    msg.println(F("#   hard-wired emergency stop must cut the driver supply or ENA (README, drive)."));
   }
   return true;
 }
 
 static void driveCalibrate() {
   if (!driveCheck()) return;
-  // The contact search moves down by up to 'mp hub': with the wrong direction or wrong steps/mm the move would
+  // The contact search moves down by up to 'mp stroke': with the wrong direction or wrong steps/mm the move would
   // go up without force monitoring, or much further than intended. Hence only after the check.
   if (!(cfg.setupFlags & SETUP_DRIVE_CHECKED) && !simulation) {
-    msg.println(F("# Antrieb noch nicht geprueft: Richtung und Weg im Einrichtungs-Assistenten (/einrichtung)"));
-    msg.println(F("#   bestaetigen bzw. nach eigener Pruefung 'einr antrieb ok' und 's'."));
+    msg.println(F("# Drive not checked yet: confirm direction and travel in the setup assistant (/einrichtung)"));
+    msg.println(F("#   or, after your own check, with 'setup drive ok' and 's'."));
     return;
   }
-  msg.printf("# Endpunkt-Kalibrierung: langsam ab (%.2f mm/s, max. %.1f mm) bis Lastaenderung > %.0f g,\n",
+  msg.printf("# Endpoint calibration: slowly down (%.2f mm/s, max. %.1f mm) until the load changes by > %.0f g,\n",
               mot.vSearchMmS, mot.strokeMm, mot.contactG);
-  msg.printf("#   dann bis Kontakt + %ld Schritte oder %.1f kg, danach zurueck. Abbruch: 'x' oder STOPP-Taster.\n",
+  msg.printf("#   then to contact + %ld steps or %.1f kg, then back. Abort: 'x' or STOP button.\n",
               (long)mot.overSteps, motorMaxForceG() / 1000.0);
   driveSend(drive::CommandType::CALIBRATE, 0);
 }
@@ -231,7 +231,7 @@ void driveEvents() {
     const double absFactor = fabs((double)cfg.factor);
     switch (e.type) {
       case drive::EventType::MOVE_DONE:
-        msg.printf("# Antrieb: Fahrt beendet (%s), Position %.3f mm\n", drive::stopText(e.reason), e.a / spmm);
+        msg.printf("# Drive: move finished (%s), position %.3f mm\n", drive::stopText(e.reason), e.a / spmm);
         break;
 
       case drive::EventType::CAL_DONE: {
@@ -241,39 +241,39 @@ void driveEvents() {
         mot.calEnd    = e.b;
         mot.calForceG  = (float)(e.c / absFactor);
         endpointCurrent = true;
-        msg.println(F("# ============== Endpunkt-Kalibrierung fertig =============="));
-        msg.printf("# Werkzeug-Endpunkt (Kontakt): %.3f mm unter der Startposition -> neuer Nullpunkt\n", e.a / spmm);
-        msg.printf("# Tatsaechlicher Endpunkt:     +%ld Schritte (%.4f mm) nach dem Kontakt, %.2f kg\n",
+        msg.println(F("# ============== Endpoint calibration finished =============="));
+        msg.printf("# Tool endpoint (contact):     %.3f mm below the start position -> new zero point\n", e.a / spmm);
+        msg.printf("# Actual endpoint:             +%ld steps (%.4f mm) after the contact, %.2f kg\n",
                     (long)e.b, e.b / spmm, mot.calForceG / 1000.0);
-        msg.printf("# Beendet durch:               %s\n",
-                    mot.calReason == 2 ? "Maximalkraft erreicht" : "Ueberlauf (Schritte) erreicht");
+        msg.printf("# Ended by:                    %s\n",
+                    mot.calReason == 2 ? "maximum force reached" : "overtravel (steps) reached");
         if (e.b > 0) {
-          msg.printf("# Steifigkeit:                 %.2f kg/mm\n", (mot.calForceG / 1000.0) / (e.b / spmm));
+          msg.printf("# Stiffness:                   %.2f kg/mm\n", (mot.calForceG / 1000.0) / (e.b / spmm));
         }
         if (mot.calReturn100 > 0) {
           const float r = fminf(mot.calReturn100 * 0.01f, mot.strokeMm);
-          msg.printf("# Antrieb steht %.2f mm ueber dem Werkzeug-Endpunkt ('mp kalrueck'). Mit 's' speichern.\n", r);
+          msg.printf("# Drive stands %.2f mm above the tool endpoint ('mp calreturn'). Save with 's'.\n", r);
         } else {
-          msg.println(F("# Antrieb steht wieder auf der Startposition. Mit 's' speichern."));
+          msg.println(F("# Drive is back at the start position. Save with 's'."));
         }
         msg.println(F("# =========================================================="));
         break;
       }
 
       case drive::EventType::CAL_ERROR:
-        msg.printf("# Endpunkt-Kalibrierung abgebrochen: %s\n", drive::stopText(e.reason));
+        msg.printf("# Endpoint calibration aborted: %s\n", drive::stopText(e.reason));
         if (e.reason == drive::StopReason::NO_CONTACT) {
-          msg.printf("#   Innerhalb von %.1f mm keine Lastaenderung ueber %.0f g. Werkzeug, Weg und 'mp kontakt' pruefen.\n",
+          msg.printf("#   Within %.1f mm there was no load change above %.0f g. Check tool, travel and 'mp contact'.\n",
                       mot.strokeMm, mot.contactG);
         } else if (e.reason == drive::StopReason::FORCE) {
-          msg.println(F("#   Maximalkraft schon vor dem Kontakt - Tara pruefen. Antrieb steht unten: mit 'mot auf <mm>' entlasten."));
+          msg.println(F("#   Maximum force already before the contact - check the tare. The drive is down: relieve it with 'mot up <mm>'."));
         }
-        msg.println(F("#   Der Antrieb steht an der Abbruchstelle."));
+        msg.println(F("#   The drive stands where it was aborted."));
         break;
 
       case drive::EventType::START_BUTTON:
-        msg.println(F("# START-Taster gedrueckt."));
-        pressStart("START-Taster");           // calibration only via web/'mot kal'
+        msg.println(F("# START button pressed."));
+        pressStart("START button");           // calibration only via web/'mot cal'
         break;
 
       case drive::EventType::PRESS_DONE:
@@ -283,16 +283,16 @@ void driveEvents() {
 
       case drive::EventType::SENSOR:
         if (e.a == SensorGuard::OK) {
-          msg.println(F("# Sensor wieder plausibel - Abwaertsfahrten wieder moeglich."));
+          msg.println(F("# Sensor plausible again - downward moves possible again."));
         } else {
-          msg.printf("# !!! SENSORFEHLER: Messwert %s (Rohwert %ld) - Abwaertsfahrten gestoppt und gesperrt.\n",
-                      e.a == SensorGuard::CLIPPED ? "am Anschlag" : "eingefroren", (long)e.b);
-          msg.println(F("#   Waegezelle, Verdrahtung und Brueckenspeisung pruefen. Entlasten mit 'mot auf <mm>' bleibt moeglich."));
+          msg.printf("# !!! SENSOR FAULT: reading %s (raw value %ld) - downward moves stopped and locked.\n",
+                      e.a == SensorGuard::CLIPPED ? "clipped" : "frozen", (long)e.b);
+          msg.println(F("#   Check load cell, wiring and bridge supply. Relieving with 'mot up <mm>' remains possible."));
         }
         break;
 
       case drive::EventType::ALARM:
-        msg.println(F("# !!! Alarm vom Schrittmotortreiber (ALM) - Fahrt gestoppt. Ursache pruefen (Schleppfehler, Ueberstrom)."));
+        msg.println(F("# !!! Alarm from the stepper driver (ALM) - move stopped. Check the cause (following error, overcurrent)."));
         break;
 
       default:
@@ -305,105 +305,105 @@ static void motorStatus() {
   const drive::Status s = drive::status();
   const double spmm = (mot.stepsPerMm > 0.0f) ? mot.stepsPerMm : 1.0;
   const double absFactor = fabs((double)cfg.factor);
-  msg.println(F("# ---------------- Antrieb ----------------"));
-  msg.printf("# Zustand:        %s%s\n", drive::stateText(s.state), s.alarm ? ", ALARM vom Treiber" : "");
+  msg.println(F("# ---------------- Drive ----------------"));
+  msg.printf("# State:          %s%s\n", drive::stateText(s.state), s.alarm ? ", ALARM from the driver" : "");
   if (mot.stepsPerMm > 0.0f) {
-    msg.printf("# Position:       %.4f mm (%ld Schritte) %s\n", s.position / spmm, (long)s.position,
-                s.referenced ? "ab Werkzeug-Endpunkt" : "relativ, noch nicht kalibriert");
+    msg.printf("# Position:       %.4f mm (%ld steps) %s\n", s.position / spmm, (long)s.position,
+                s.referenced ? "from the tool endpoint" : "relative, not calibrated yet");
   } else {
-    msg.println(F("# Position:       - (nicht eingerichtet: 'mp spmm')"));
+    msg.println(F("# Position:       - (not set up: 'mp spmm')"));
   }
-  msg.printf("# Last:           %.2f kg (Mittel ueber 4 Werte)\n", s.loadCounts / absFactor / 1000.0);
-  msg.printf("# Letzter Stopp:  %s\n", drive::stopText(s.lastStop));
+  msg.printf("# Load:           %.2f kg (mean of 4 values)\n", s.loadCounts / absFactor / 1000.0);
+  msg.printf("# Last stop:      %s\n", drive::stopText(s.lastStop));
   if (s.sensor != SensorGuard::OK) {
-    msg.printf("# SENSORFEHLER:   Messwert %s - keine Abwaertsfahrt moeglich\n",
-                s.sensor == SensorGuard::CLIPPED ? "am Anschlag" : "eingefroren");
+    msg.printf("# SENSOR FAULT:   reading %s - no downward move possible\n",
+                s.sensor == SensorGuard::CLIPPED ? "clipped" : "frozen");
   }
-  if (mot.enaMode) msg.printf("# Motorstrom:     %s\n", s.enaOn ? "ein" : "aus ('mot ein')");
+  if (mot.enaMode) msg.printf("# Motor current:  %s\n", s.enaOn ? "on" : "off ('mot on')");
   if (mot.calValid) {
-    msg.printf("# Kalibrierung:   Kontakt %.3f mm unter Start, Endpunkt +%ld Schritte bei %.2f kg (%s)\n",
+    msg.printf("# Calibration:    contact %.3f mm below the start, endpoint +%ld steps at %.2f kg (%s)\n",
                 mot.calDepth / spmm, (long)mot.calEnd, mot.calForceG / 1000.0,
-                mot.calReason == 2 ? "Maximalkraft" : "Schritte");
+                mot.calReason == 2 ? "maximum force" : "steps");
   } else {
-    msg.println(F("# Kalibrierung:   noch keine ('mot kal' oder START-Taster)"));
+    msg.println(F("# Calibration:    none yet ('mot cal')"));
   }
-  if (simulation) msg.println(F("# SIMULATION aktiv: Kraft wird berechnet ('sim aus' beendet)."));
-  msg.println(F("# Parameter mit 'mp', Befehle mit 'h'."));
+  if (simulation) msg.println(F("# SIMULATION active: force is calculated ('sim off' ends it)."));
+  msg.println(F("# Parameters with 'mp', commands with 'h'."));
 }
 
 void motorCommand(const char *a1, const char *a2) {
   if (!a1 || strcmp(a1, "status") == 0) { motorStatus(); return; }
-  if (strcmp(a1, "stop") == 0 || strcmp(a1, "x") == 0) { drive::stop(); msg.println(F("# Antrieb: STOPP.")); return; }
-  if (strcmp(a1, "kal") == 0) { driveCalibrate(); return; }
-  if (strcmp(a1, "ein") == 0 || strcmp(a1, "aus") == 0) {
-    if (mot.enaMode == 0) { msg.println(F("# ENA nicht benutzt ('mp ena 1' bzw. 'mp ena 2')."));  return; }
-    if (drive::busy()) { msg.println(F("# Antrieb faehrt - erst 'x'.")); return; }
-    const bool on = strcmp(a1, "ein") == 0;
+  if (strcmp(a1, "stop") == 0 || strcmp(a1, "x") == 0) { drive::stop(); msg.println(F("# Drive: STOP.")); return; }
+  if (strcmp(a1, "cal") == 0) { driveCalibrate(); return; }
+  if (strcmp(a1, "on") == 0 || strcmp(a1, "off") == 0) {
+    if (mot.enaMode == 0) { msg.println(F("# ENA not used ('mp ena 1' or 'mp ena 2')."));  return; }
+    if (drive::busy()) { msg.println(F("# Drive moving - first 'x'.")); return; }
+    const bool on = strcmp(a1, "on") == 0;
     if (driveSend(on ? drive::CommandType::ENA_ON : drive::CommandType::ENA_OFF, 0))
-      msg.println(on ? F("# Motorstrom ein.") : F("# Motorstrom aus (Motor frei drehbar)."));
+      msg.println(on ? F("# Motor current on.") : F("# Motor current off (motor turns freely)."));
     return;
   }
-  if (strcmp(a1, "null") == 0) {
-    if (drive::busy()) { msg.println(F("# Antrieb faehrt - erst 'x'.")); return; }
+  if (strcmp(a1, "zero") == 0) {
+    if (drive::busy()) { msg.println(F("# Drive moving - first 'x'.")); return; }
     if (driveSend(drive::CommandType::ZERO, 0)) {
       endpointCurrent = false;                  // the reference to the calibrated endpoint is lost
-      msg.println(F("# Aktuelle Position ist jetzt 0. Hub vor dem Pressen neu kalibrieren."));
+      msg.println(F("# The current position is now 0. Recalibrate the stroke before pressing."));
     }
     return;
   }
-  const bool from = strcmp(a1, "ab") == 0, up = strcmp(a1, "auf") == 0, stepMove = strcmp(a1, "s") == 0;
-  if (from || up || stepMove) {
+  const bool down = strcmp(a1, "down") == 0, up = strcmp(a1, "up") == 0, stepMove = strcmp(a1, "s") == 0;
+  if (down || up || stepMove) {
     const float w = a2 ? strtof(a2, nullptr) : 0.0f;
     int32_t steps;
     if (stepMove) {
       steps = (int32_t)lroundf(w);                 // steps, + = down
     } else {
-      if (!(w > 0.0f) || w > mot.strokeMm) { msg.printf("# Aufruf: mot %s <mm>  (0 < mm <= %.1f)\n", a1, mot.strokeMm); return; }
-      steps = (int32_t)lroundf(w * mot.stepsPerMm) * (from ? 1 : -1);
+      if (!(w > 0.0f) || w > mot.strokeMm) { msg.printf("# Usage: mot %s <mm>  (0 < mm <= %.1f)\n", a1, mot.strokeMm); return; }
+      steps = (int32_t)lroundf(w * mot.stepsPerMm) * (down ? 1 : -1);
     }
-    if (steps == 0) { msg.println(F("# Weg ist 0 Schritte.")); return; }
+    if (steps == 0) { msg.println(F("# Travel is 0 steps.")); return; }
     if (!driveCheck()) return;
-    msg.printf("# Antrieb: %s %.3f mm (%ld Schritte) mit %.2f mm/s\n", steps > 0 ? "ab" : "auf",
+    msg.printf("# Drive: %s %.3f mm (%ld steps) at %.2f mm/s\n", steps > 0 ? "down" : "up",
                 fabs(steps / (double)mot.stepsPerMm), (long)labs(steps), mot.vJogMmS);
     driveSend(drive::CommandType::MOVE, steps);
     return;
   }
-  msg.println(F("# Aufruf: mot [status|kal|stop|ab <mm>|auf <mm>|s <schritte>|null|ein|aus]"));
+  msg.println(F("# Usage: mot [status|cal|stop|down <mm>|up <mm>|s <steps>|zero|on|off]"));
 }
 
 void motorParameter(const char *name, const char *value) {
   if (!name) {
-    msg.println(F("# ---------------- Antrieb-Parameter ('mp <name> <wert>', danach 's') ----------------"));
-    msg.printf("#  spmm    %10.3f  Schritte pro mm (Mikroschritt x Uebersetzung / Spindelsteigung), 0 = gesperrt\n", mot.stepsPerMm);
-    msg.printf("#  dir     %10u  DIR-Pegel fuer 'ab' (Rechtslauf); falsche Richtung -> umschalten\n", mot.dirDown);
-    msg.printf("#  inv     %10u  1 = PUL/DIR/ENA invertiert (Pin LOW = Opto an; Steuerplatine: 0)\n", mot.inverted);
-    msg.printf("#  ena     %10u  0 = ENA unbenutzt, 1 = Opto an schaltet Motor aus, 2 = Opto an schaltet Motor ein\n", mot.enaMode);
-    msg.printf("#  alm     %10u  0 = Alarmeingang aus, 1 = Alarm bei LOW, 2 = Alarm bei HIGH\n", mot.almMode);
-    msg.printf("#  vsuch   %10.3f  mm/s Kontaktsuche und Ueberlauf\n", mot.vSearchMmS);
-    msg.printf("#  vfahrt  %10.3f  mm/s Tippbetrieb und Rueckfahrt\n", mot.vJogMmS);
-    msg.printf("#  acc     %10.1f  mm/s^2 Beschleunigung\n", mot.accMmS2);
-    msg.printf("#  hub     %10.1f  mm maximaler Suchweg (nutzbarer Hub)\n", mot.strokeMm);
-    msg.printf("#  ueber   %10ld  Schritte Ueberlauf nach dem Kontakt\n", (long)mot.overSteps);
-    msg.printf("#  kalrueck %9.2f  mm ueber dem Werkzeug-Endpunkt nach dem Kalibrieren (0 = zur Startposition, max. hub)\n",
+    msg.println(F("# ---------------- Drive parameters ('mp <name> <value>', then 's') ----------------"));
+    msg.printf("#  spmm      %10.3f  steps per mm (microsteps x gear ratio / spindle pitch), 0 = locked\n", mot.stepsPerMm);
+    msg.printf("#  dir       %10u  DIR level for 'down' (clockwise); wrong direction -> switch it\n", mot.dirDown);
+    msg.printf("#  inv       %10u  1 = PUL/DIR/ENA inverted (pin LOW = opto on; control board: 0)\n", mot.inverted);
+    msg.printf("#  ena       %10u  0 = ENA unused, 1 = opto on switches the motor off, 2 = opto on switches the motor on\n", mot.enaMode);
+    msg.printf("#  alm       %10u  0 = alarm input off, 1 = alarm at LOW, 2 = alarm at HIGH\n", mot.almMode);
+    msg.printf("#  vsearch   %10.3f  mm/s contact search and overtravel\n", mot.vSearchMmS);
+    msg.printf("#  vjog      %10.3f  mm/s jog and return\n", mot.vJogMmS);
+    msg.printf("#  acc       %10.1f  mm/s^2 acceleration\n", mot.accMmS2);
+    msg.printf("#  stroke    %10.1f  mm maximum search travel (usable stroke)\n", mot.strokeMm);
+    msg.printf("#  over      %10ld  steps of overtravel after the contact\n", (long)mot.overSteps);
+    msg.printf("#  calreturn %10.2f  mm above the tool endpoint after calibrating (0 = to the start position, max. stroke)\n",
                 mot.calReturn100 * 0.01f);
-    msg.printf("#  kontakt %10.0f  g Lastaenderung, die als Kontakt gilt\n", mot.contactG);
-    msg.printf("#  fmax    %10.0f  g Maximalkraft, Abwaertsfahrt stoppt sofort (wirksam: %.0f g)\n", mot.maxForceG, motorMaxForceG());
-    msg.printf("#  anfahrt %10.2f  mm ueber dem Werkzeug-Endpunkt: bis hier Eilgang, danach Pressgeschwindigkeit (max. %.1f)\n",
+    msg.printf("#  contact   %10.0f  g load change that counts as contact\n", mot.contactG);
+    msg.printf("#  fmax      %10.0f  g maximum force, a downward move stops at once (effective: %.0f g)\n", mot.maxForceG, motorMaxForceG());
+    msg.printf("#  approach  %10.2f  mm above the tool endpoint: rapid down to here, then press speed (max. %.1f)\n",
                 pres.approachMm, PRESS_PATH_MAX_MM);
-    msg.printf("#  vpress  %10.3f  mm/s Pressgeschwindigkeit\n", pres.vPressMmS);
-    msg.printf("#  halt    %10lu  ms Haltezeit am Endpunkt\n", (unsigned long)pres.holdMs);
-    msg.printf("#  nachg   %10.3f  um/N Nachgiebigkeitsausgleich beim Setzen (Steifigkeitspruefung, 0 = aus, max. %.0f)\n",
+    msg.printf("#  vpress    %10.3f  mm/s press speed\n", pres.vPressMmS);
+    msg.printf("#  hold      %10lu  ms hold time at the endpoint\n", (unsigned long)pres.holdMs);
+    msg.printf("#  compl     %10.3f  um/N compliance compensation when seating (stiffness check, 0 = off, max. %.0f)\n",
                 motorCompliance(), COMPLIANCE_MAX_UM_N);
-    msg.printf("#  vanfahrt %9.2f  mm/s Pressen: Anfahrt bis zum Anfahrpunkt\n", pres.vApproachMmS);
-    msg.printf("#  vrueck  %10.2f  mm/s Pressen: Rueckfahrt\n", pres.vReturnMmS);
+    msg.printf("#  vapproach %10.2f  mm/s pressing: approach down to the approach point\n", pres.vApproachMmS);
+    msg.printf("#  vreturn   %10.2f  mm/s pressing: return\n", pres.vReturnMmS);
     if (mot.stepsPerMm > 0.0f) {
-      msg.printf("# Schrittfrequenz: Suche %.0f Hz, Fahrt %.0f Hz (erlaubt 16..20000 Hz)\n",
+      msg.printf("# Step frequency: search %.0f Hz, jog %.0f Hz (allowed 16..20000 Hz)\n",
                   mot.vSearchMmS * mot.stepsPerMm, mot.vJogMmS * mot.stepsPerMm);
     }
     return;
   }
-  if (drive::busy()) { msg.println(F("# Antrieb faehrt - Parameter erst danach aendern ('x')."));  return; }
-  if (!value) { msg.println(F("# Aufruf: mp <name> <wert>   ('mp' zeigt alle Parameter)")); return; }
+  if (drive::busy()) { msg.println(F("# Drive moving - change parameters only afterwards ('x')."));  return; }
+  if (!value) { msg.println(F("# Usage: mp <name> <value>   ('mp' shows all parameters)")); return; }
   const float w = strtof(value, nullptr);
   bool ok = isfinite(w);
   const float oldSpmm = mot.stepsPerMm;
@@ -413,36 +413,36 @@ void motorParameter(const char *name, const char *value) {
   else if (strcmp(name, "inv") == 0)     { ok = ok && (w == 0.0f || w == 1.0f);   if (ok) mot.inverted = (uint8_t)w; }
   else if (strcmp(name, "ena") == 0)     { ok = ok && w >= 0.0f && w <= 2.0f && w == floorf(w); if (ok) mot.enaMode = (uint8_t)w; }
   else if (strcmp(name, "alm") == 0)     { ok = ok && w >= 0.0f && w <= 2.0f && w == floorf(w); if (ok) mot.almMode = (uint8_t)w; }
-  else if (strcmp(name, "vsuch") == 0)   { ok = ok && w >= 0.01f && w <= 20.0f;   if (ok) mot.vSearchMmS = w; }
-  else if (strcmp(name, "vfahrt") == 0)  { ok = ok && w >= 0.1f && w <= 50.0f;    if (ok) mot.vJogMmS = w; }
+  else if (strcmp(name, "vsearch") == 0)   { ok = ok && w >= 0.01f && w <= 20.0f;   if (ok) mot.vSearchMmS = w; }
+  else if (strcmp(name, "vjog") == 0)  { ok = ok && w >= 0.1f && w <= 50.0f;    if (ok) mot.vJogMmS = w; }
   else if (strcmp(name, "acc") == 0)     { ok = ok && w >= 1.0f && w <= 1000.0f;  if (ok) mot.accMmS2 = w; }
-  else if (strcmp(name, "hub") == 0)     { ok = ok && w >= 1.0f && w <= 45.0f;    if (ok) mot.strokeMm = w; }
-  else if (strcmp(name, "kalrueck") == 0) { ok = ok && w >= 0.0f && w <= CAL_RETURN_MAX_MM; if (ok) mot.calReturn100 = (uint16_t)lroundf(w * 100.0f); }
-  else if (strcmp(name, "ueber") == 0)   { ok = ok && w >= 0.0f && w <= 10000.0f; if (ok) mot.overSteps = (int32_t)lroundf(w); }
-  else if (strcmp(name, "kontakt") == 0) { ok = ok && w >= 5.0f && w <= 5000.0f;  if (ok) mot.contactG = w; }
+  else if (strcmp(name, "stroke") == 0)     { ok = ok && w >= 1.0f && w <= 45.0f;    if (ok) mot.strokeMm = w; }
+  else if (strcmp(name, "calreturn") == 0) { ok = ok && w >= 0.0f && w <= CAL_RETURN_MAX_MM; if (ok) mot.calReturn100 = (uint16_t)lroundf(w * 100.0f); }
+  else if (strcmp(name, "over") == 0)   { ok = ok && w >= 0.0f && w <= 10000.0f; if (ok) mot.overSteps = (int32_t)lroundf(w); }
+  else if (strcmp(name, "contact") == 0) { ok = ok && w >= 5.0f && w <= 5000.0f;  if (ok) mot.contactG = w; }
   else if (strcmp(name, "fmax") == 0)    { ok = ok && w >= 100.0f && w <= RATED_LOAD_G; if (ok) mot.maxForceG = w; }
-  else if (strcmp(name, "anfahrt") == 0) { ok = ok && w >= 0.0f && w <= PRESS_PATH_MAX_MM; if (ok) pres.approachMm = w; }
+  else if (strcmp(name, "approach") == 0) { ok = ok && w >= 0.0f && w <= PRESS_PATH_MAX_MM; if (ok) pres.approachMm = w; }
   else if (strcmp(name, "vpress") == 0)  { ok = ok && w >= 0.01f && w <= 20.0f;   if (ok) pres.vPressMmS = w; }
-  else if (strcmp(name, "halt") == 0)    { ok = ok && w >= 0.0f && w <= 60000.0f; if (ok) pres.holdMs = (uint32_t)lroundf(w); }
-  else if (strcmp(name, "vanfahrt") == 0) { ok = ok && w >= PRESS_V_MIN_MMS && w <= PRESS_V_MAX_MMS; if (ok) pres.vApproachMmS = w; }
-  else if (strcmp(name, "nachg") == 0)   { ok = ok && w >= 0.0f && w <= COMPLIANCE_MAX_UM_N; if (ok) cfg.compliance1000 = (uint16_t)lroundf(w * 1000.0f); }
-  else if (strcmp(name, "vrueck") == 0)  { ok = ok && w >= PRESS_V_MIN_MMS && w <= PRESS_V_MAX_MMS; if (ok) pres.vReturnMmS = w; }
-  else { msg.printf("# Unbekannter Parameter '%s' ('mp' zeigt alle).\n", name); return; }
-  if (!ok) { msg.printf("# Ungueltiger Wert fuer '%s' ('mp' zeigt die Bereiche).\n", name); return; }
-  if (strcmp(name, "hub") == 0 || strcmp(name, "spmm") == 0) {   // the old result no longer fits
+  else if (strcmp(name, "hold") == 0)    { ok = ok && w >= 0.0f && w <= 60000.0f; if (ok) pres.holdMs = (uint32_t)lroundf(w); }
+  else if (strcmp(name, "vapproach") == 0) { ok = ok && w >= PRESS_V_MIN_MMS && w <= PRESS_V_MAX_MMS; if (ok) pres.vApproachMmS = w; }
+  else if (strcmp(name, "compl") == 0)   { ok = ok && w >= 0.0f && w <= COMPLIANCE_MAX_UM_N; if (ok) cfg.compliance1000 = (uint16_t)lroundf(w * 1000.0f); }
+  else if (strcmp(name, "vreturn") == 0)  { ok = ok && w >= PRESS_V_MIN_MMS && w <= PRESS_V_MAX_MMS; if (ok) pres.vReturnMmS = w; }
+  else { msg.printf("# Unknown parameter '%s' ('mp' shows all).\n", name); return; }
+  if (!ok) { msg.printf("# Invalid value for '%s' ('mp' shows the parameters).\n", name); return; }
+  if (strcmp(name, "stroke") == 0 || strcmp(name, "spmm") == 0) {   // the old result no longer fits
     mot.calValid = 0;
     endpointCurrent = false;
   }
   if ((cfg.setupFlags & SETUP_DRIVE_CHECKED) &&
       (mot.stepsPerMm != oldSpmm || mot.dirDown != oldDir || mot.inverted != oldInv)) {
     cfg.setupFlags &= (uint8_t)~SETUP_DRIVE_CHECKED;          // direction/travel no longer count as checked
-    msg.println(F("# Richtung bzw. Schritte/mm geaendert: Antrieb neu pruefen (Einrichtung, 'einr antrieb ok')."));
+    msg.println(F("# Direction or steps/mm changed: first check the drive again (setup, 'setup drive ok')."));
   }
   driveSend(drive::CommandType::PARAM, 0);
-  msg.printf("# %s = %s (mit 's' speichern)\n", name, value);
+  msg.printf("# %s = %s (save with 's')\n", name, value);
   if (mot.stepsPerMm > 0.0f) {
     const float fs = mot.vSearchMmS * mot.stepsPerMm, ff = mot.vJogMmS * mot.stepsPerMm;
-    if (fs < 16.0f) msg.printf("# Hinweis: Suchgeschwindigkeit ergibt nur %.1f Hz, es werden 16 Hz gefahren.\n", fs);
-    if (ff > 20000.0f) msg.printf("# Hinweis: Fahrgeschwindigkeit ergibt %.0f Hz, begrenzt auf 20000 Hz.\n", ff);
+    if (fs < 16.0f) msg.printf("# Note: the search speed gives only %.1f Hz, 16 Hz are used.\n", fs);
+    if (ff > 20000.0f) msg.printf("# Note: the jog speed gives %.0f Hz, limited to 20000 Hz.\n", ff);
   }
 }

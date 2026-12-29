@@ -138,7 +138,7 @@ const erstText=et=>{if(!et)return "-";const d=new Date(et*1000),z=n=>String(n).p
   return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+" "+z(d.getHours())+":"+z(d.getMinutes());};
 function status(){
   const L=LOSE.get(aktiv);
-  return {t:0,bereit:0,grund:"",zust:"BEREIT",bes:0,alarm:0,fw:"",fwd:"",ok:1,rate:0,kal:1,auftrag:0,ref:0,sim:0,einr:3,
+  return {t:0,bereit:0,grund:"",zust:"ready",bes:0,alarm:0,fw:"",fwd:"",ok:1,rate:0,kal:1,auftrag:0,ref:0,sim:0,einr:3,
     pos:null,kraft:0,last:0,end:{akt:0,tiefe:null,ende:null,kraft:null},
     par:{anfahrt:5,vpress:1,vanfahrt:5,vrueck:5,kalrueck:0,halt:0,nachg:0,fmax:500,kontakt:2,vfahrt:5,spmm:0},
     simp:{werkzeug:0,weg:0,fmin:0,fmax:0,rauschen:0,riss:0,spitze:0,wegmax:45},

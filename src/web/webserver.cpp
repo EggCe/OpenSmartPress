@@ -226,22 +226,33 @@ static void webData() {
 // Writing requests only by POST with the header "X-Waegezelle: 1" (see webserver.h)
 bool webWriteAllowed() {
   if (server.method() == HTTP_POST && server.header("X-Waegezelle") == "1") return true;
-  server.send(403, "text/plain", "Nur POST mit Kopfzeile X-Waegezelle: 1");
+  server.send(403, "text/plain", "Only POST with the header X-Waegezelle: 1");
   return false;
+}
+
+// 'wifi pw ...' (spaces like processCommand() accepts them); also the former name 'wlan pw', which no longer
+// works but would otherwise show the password in the log
+static bool hidesPassword(const char *s) {
+  while (*s == ' ' || *s == '\t') s++;
+  if (strncasecmp(s, "wifi", 4) != 0 && strncasecmp(s, "wlan", 4) != 0) return false;
+  s += 4;
+  if (*s != ' ' && *s != '\t') return false;
+  while (*s == ' ' || *s == '\t') s++;
+  return strncasecmp(s, "pw", 2) == 0 && (s[2] == ' ' || s[2] == '\t' || s[2] == '\0');
 }
 
 static void webCommand() {
   if (!webWriteAllowed()) return;
   if (!server.hasArg("c")) {
-    server.send(400, "text/plain", "Parameter c fehlt");
+    server.send(400, "text/plain", "Parameter c is missing");
     return;
   }
   char buf[COMMAND_MAX_LENGTH];
   strncpy(buf, server.arg("c").c_str(), sizeof(buf) - 1);
   buf[sizeof(buf) - 1] = '\0';
-  server.send(200, "text/plain", "ok");     // answer first (e.g. before 'wlan aus')
+  server.send(200, "text/plain", "ok");     // answer first (e.g. before 'wifi off')
   // Keep the password out of the log (which everyone on the network can see in the web UI)
-  if (strncasecmp(buf, "wlan pw", 7) == 0 && (buf[7] == ' ' || buf[7] == '\0')) msg.println(F("> wlan pw ***   (Web)"));
+  if (hidesPassword(buf)) msg.println(F("> wifi pw ***   (Web)"));
   else msg.printf("> %s   (Web)\n", buf);
   processCommand(buf);
 }
@@ -257,7 +268,7 @@ void webserverStart() {
   pressWebRoutes();               // main page / (seating, evaluation, settings), batches, export
   wifiWebRoutes();                 // WLAN setup, hotspot filter (wifi_web.cpp)
   mcpWebRoutes();                  // MCP interface for AI agents (mcp_web.cpp)
-  server.onNotFound([]() { server.send(404, "text/plain", "Nicht gefunden"); });
+  server.onNotFound([]() { server.send(404, "text/plain", "Not found"); });
   server.collectHeaders("X-Waegezelle", "Origin");   // otherwise the server does not store the headers
   server.enableDelay(false);       // handleClient() should not slow down sample processing
   server.begin();

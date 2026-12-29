@@ -35,16 +35,16 @@ struct Settings {
   uint8_t  mode;         // output mode
   uint8_t  setupFlags;   // first start-up: bits SETUP_* (0 in older blocks = nothing done)
   uint16_t compliance1000;     // compliance of frame + die in 0.001 µm/N for the compensation when seating
-                          // ('mp nachg', 0 = off; 0 in older blocks)
+                          // ('mp compl', 0 = off; 0 in older blocks)
   uint32_t crc;
 };
 static_assert(sizeof(Settings) == 32, "Settings must be 32 bytes");
 
-// Bits in Settings::setupFlags (command 'einr', setup assistant /einrichtung)
-constexpr uint8_t SETUP_DRIVE_CHECKED = 0x01;   // direction and travel per mm confirmed on the drive ('einr antrieb ok');
-                                                  // without it: no 'mot kal', no pressing (except simulation).
+// Bits in Settings::setupFlags (command 'setup', setup assistant /einrichtung)
+constexpr uint8_t SETUP_DRIVE_CHECKED = 0x01;   // direction and travel per mm confirmed on the drive ('setup drive ok');
+                                                  // without it: no 'mot cal', no pressing (except simulation).
                                                   // 'mp spmm/dir/inv' with a new value clears the bit.
-constexpr uint8_t SETUP_DONE           = 0x02;   // setup assistant completed ('einr fertig')
+constexpr uint8_t SETUP_DONE           = 0x02;   // setup assistant completed ('setup done')
 
 // Drive settings in flash (separate block from address 64, 64 bytes)
 struct MotorSettings {

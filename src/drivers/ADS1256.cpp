@@ -225,13 +225,13 @@ ADS1256::Status ADS1256::begin(const Config &cfg) {
 const char *ADS1256::statusText(Status s) {
   switch (s) {
     case Status::SUCCESS:               return "OK";
-    case Status::TIMEOUT_RESET:        return "DRDY-Timeout nach RESET (Versorgung, DRDY-, SCLK-, DIN-, CS-Leitung pruefen)";
-    case Status::WRONG_CHIP_ID:      return "Falsche Chip-ID (DOUT-Leitung, SPI-Modus, Baustein pruefen)";
-    case Status::TIMEOUT_CALIBRATION: return "DRDY-Timeout waehrend der Selbstkalibrierung";
-    case Status::REGISTER_ERROR:      return "Zurueckgelesene Register stimmen nicht mit den Sollwerten ueberein";
-    case Status::INVALID_CONFIG:    return "Ungueltige Konfiguration (PGA, Eingang oder Datenrate)";
+    case Status::TIMEOUT_RESET:        return "DRDY timeout after RESET (check supply, DRDY, SCLK, DIN and CS lines)";
+    case Status::WRONG_CHIP_ID:      return "wrong chip ID (check DOUT line, SPI mode, chip)";
+    case Status::TIMEOUT_CALIBRATION: return "DRDY timeout during self-calibration";
+    case Status::REGISTER_ERROR:      return "registers read back do not match the expected values";
+    case Status::INVALID_CONFIG:    return "invalid configuration (PGA, input or data rate)";
   }
-  return "Unbekannter Fehler";
+  return "unknown error";
 }
 
 // ---------------------------------------------------------------------------

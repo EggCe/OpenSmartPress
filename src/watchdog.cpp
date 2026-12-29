@@ -25,7 +25,7 @@ extern "C" {
 static bool        active = false;
 static uint32_t    lastHeartbeat = 0;
 static uint32_t    lastChangeMs = 0;
-static const char *resetCause = "unbekannt";
+static const char *resetCause = "unknown";
 
 // ===========================================================================
 // Core 1
@@ -46,18 +46,18 @@ void watchdogStart() {
   const RP2040::resetReason_t r = rp2040.getResetReason();
 
   if (core1) {
-    resetCause = "Kern 1 reagierte nicht (Watchdog)";
-    msg.println(F("# !!! WARNUNG: Neustart, weil Kern 1 nicht mehr reagierte. Der Antrieb wurde vorher gesperrt."));
+    resetCause = "core 1 did not respond (watchdog)";
+    msg.println(F("# !!! WARNING: restarted because core 1 no longer responded. The drive was locked before."));
   } else if (r == RP2040::WDT_RESET) {
-    resetCause = "Kern 0 reagierte nicht (Watchdog)";
-    msg.printf("# !!! WARNUNG: Neustart durch den Watchdog - Kern 0 hat laenger als %lu s nicht reagiert.\n",
+    resetCause = "core 0 did not respond (watchdog)";
+    msg.printf("# !!! WARNING: restarted by the watchdog - core 0 did not respond for more than %lu s.\n",
                 (unsigned long)(WATCHDOG_TIMEOUT_MS / 1000));
   } else if (r == RP2040::PWRON_RESET) {
-    resetCause = "Einschalten";
+    resetCause = "power-on";
   } else if (r == RP2040::RUN_PIN_RESET) {
-    resetCause = "RUN-Pin";
+    resetCause = "RUN pin";
   } else if (r == RP2040::SOFT_RESET) {
-    resetCause = "Software (z. B. Upload)";
+    resetCause = "software (e.g. upload)";
   }
 
   lastHeartbeat = heartbeat1;
@@ -70,7 +70,7 @@ void watchdogStart() {
 static void core1Hung(uint32_t sinceMs) {
   drive::emergencyStop();
   watchdog_hw->scratch[0] = MARK_CORE1;
-  msg.printf("# !!! Kern 1 reagiert seit %lu ms nicht - Antrieb gesperrt, Neustart.\n", (unsigned long)sinceMs);
+  msg.printf("# !!! Core 1 has not responded for %lu ms - drive locked, restarting.\n", (unsigned long)sinceMs);
   Serial.flush();
   delay(50);                                    // let the message go out over USB
   watchdog_reboot(0, 0, 10);
@@ -133,26 +133,26 @@ static uint32_t stackMaximum(uint8_t core, uint32_t &size) {
 }
 
 void watchdogInfo() {
-  msg.printf("# Watchdog:       %s, Kern 0 max. %lu ms, Kern 1 max. %lu ms ohne Herzschlag\n",
-              active ? "aktiv" : "AUS", (unsigned long)WATCHDOG_TIMEOUT_MS, (unsigned long)CORE1_TIMEOUT_MS);
-  msg.printf("# Kern 1:         letzter Herzschlag vor %lu ms\n", (unsigned long)(millis() - lastChangeMs));
-  msg.printf("# Letzter Neustart: %s\n", resetCause);
+  msg.printf("# Watchdog:       %s, core 0 max. %lu ms, core 1 max. %lu ms without a heartbeat\n",
+              active ? "active" : "OFF", (unsigned long)WATCHDOG_TIMEOUT_MS, (unsigned long)CORE1_TIMEOUT_MS);
+  msg.printf("# Core 1:         last heartbeat %lu ms ago\n", (unsigned long)(millis() - lastChangeMs));
+  msg.printf("# Last restart:   %s\n", resetCause);
   for (uint8_t k = 0; k < 2; k++) {
     uint32_t size = 0;
     const uint32_t max = stackMaximum(k, size);
-    if (size) msg.printf("# Stapel Kern %u:  max. %lu von %lu Byte belegt%s\n", k, (unsigned long)max,
-                             (unsigned long)size, max * 4 > size * 3 ? "  !!! knapp" : "");
+    if (size) msg.printf("# Stack core %u:   max. %lu of %lu bytes used%s\n", k, (unsigned long)max,
+                             (unsigned long)size, max * 4 > size * 3 ? "  !!! low" : "");
   }
 }
 
 void watchdogTest(uint8_t core) {
-  if (!active) { msg.println(F("# Watchdog ist nicht aktiv.")); return; }
+  if (!active) { msg.println(F("# Watchdog is not active.")); return; }
   if (core == 1) {
-    msg.printf("# Test: Kern 1 haengt ab jetzt - Neustart nach ca. %lu ms erwartet.\n", (unsigned long)CORE1_TIMEOUT_MS);
+    msg.printf("# Test: core 1 hangs from now on - restart expected after approx. %lu ms.\n", (unsigned long)CORE1_TIMEOUT_MS);
     hangCore1 = true;
     return;
   }
-  msg.printf("# Test: Kern 0 haengt ab jetzt - Neustart nach ca. %lu ms erwartet.\n", (unsigned long)WATCHDOG_TIMEOUT_MS);
+  msg.printf("# Test: core 0 hangs from now on - restart expected after approx. %lu ms.\n", (unsigned long)WATCHDOG_TIMEOUT_MS);
   Serial.flush();
   while (true) { tight_loop_contents(); }
 }

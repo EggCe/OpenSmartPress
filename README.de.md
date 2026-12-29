@@ -174,7 +174,7 @@ deshalb **fest verdrahtet** und unabhängig vom Pico sein (EN ISO 13850, Auslegu
 - Ohne ENA erinnert die Firmware bei der ersten Fahrt nach dem Einschalten daran.
 
 **Für wenig Rauschen:** Für die Wägezelle ein geschirmtes 4-adriges Kabel mit Schirm an J3 Pin 5 verwenden und es
-getrennt vom Motorkabel und vom Treiber führen. Den Einfluss des WLAN-Funks kannst du mit `wlan aus` / `wlan an` und
+getrennt vom Motorkabel und vom Treiber führen. Den Einfluss des WLAN-Funks kannst du mit `wifi off` / `wifi on` und
 einem Rauschvergleich messen.
 
 ## Software einrichten
@@ -202,9 +202,12 @@ Um die Firmware nur aufzuspielen oder zu aktualisieren, braucht man keine Arduin
    ```
 5. Seriellen Monitor öffnen (Zeilenende „Neue Zeile“). Nach dem Start erscheint die Adresse der Weboberfläche:
    ```
-   # WLAN verbunden: http://192.168.x.x  bzw. http://opensmartpress.local
+   # Wi-Fi connected: http://192.168.x.x  or http://opensmartpress.local
    ```
    Ohne Zugangsdaten erscheint stattdessen der Name des Einrichtungs-Hotspots.
+
+Meldungen im seriellen Monitor und Befehle sind englisch. Die deutschen Befehle früherer Firmware gelten nicht mehr;
+alte und neue Namen stehen im [Glossar](docs/glossary.md#commands-of-earlier-firmware).
 
 ### Firmware aufspielen (UF2)
 
@@ -247,14 +250,14 @@ Kalibrierablauf.
 Die Oberfläche spricht die Sprache des Wiederladens: eine Pressung heißt **Patrone**, eine Sitzung **Los**, das
 Werkzeug **Matrize**, die mittlere Plateaukraft **Halsdruck**, die Einführspitze **Losbrechkraft**; Hersteller-Lose von
 Geschoss und Hülse heißen **Charge**. Befehle, Protokoll und Dateiformate behalten die technischen Namen
-(`sit`, `pr`, Sitzung, Pressung).
+(`batch`, `press`).
 
 **Sprache und Farbschema:** Oben rechts schalten **DE / EN** die Sprache und Sonne/Mond zwischen **hell** und
 **dunkel** um; unter Einstellungen › Darstellung gibt es zusätzlich „System“ (folgt Laptop/Tablet, Standard). Beides
 wird im Browser gespeichert und gilt für alle Seiten; ohne Sprachwahl entscheidet die Browsersprache. Umgeschaltet
 wird sofort ohne Neuladen, also auch während der Antrieb fährt. Zahlen- und Datumsformat folgen der Sprache, ebenso
-die CSV-Exporte des Browsers (Deutsch: `;` und Dezimalkomma, Englisch: `,` und Dezimalpunkt). Protokoll,
-Rückmeldungen des Pico und der Los-Export des Pico (`/sitzung/export`) bleiben deutsch.
+die CSV-Exporte des Browsers (Deutsch: `;` und Dezimalkomma, Englisch: `,` und Dezimalpunkt). Protokoll
+und Rückmeldungen des Pico sind immer englisch; der Los-Export des Pico (`/sitzung/export`) hat deutsche Spaltennamen.
 
 Gedacht für Laptop oder Tablet am Ladetisch (ab etwa 1180 px Breite passt die Ansicht Setzen ohne Scrollen auf einen
 Bildschirm, auf Touch-Geräten sind alle Bedienflächen mindestens 48 px hoch); auf dem Handy stapeln sich die Karten.
@@ -303,10 +306,10 @@ Abweichung zum Mittel):
    - **Antrieb:** Pulse pro Umdrehung (DIP-Schalter des HB808C), Spindelsteigung und Übersetzung → Schritte pro mm,
      nutzbarer Hub, Maximalkraft, ENA und ALM.
    - **Antrieb prüfen:** 2 mm aufwärts – Richtung bestätigen (sonst wird `mp dir` umgestellt), 10 mm aufwärts – Weg
-     nachmessen (sonst werden die Schritte pro mm korrigiert), danach `einr antrieb ok`. Ohne diese Bestätigung
+     nachmessen (sonst werden die Schritte pro mm korrigiert), danach `setup drive ok`. Ohne diese Bestätigung
      verweigert die Firmware Hub-Kalibrierung und Setzen; eine Änderung von `mp spmm`, `dir` oder `inv` setzt sie zurück.
-   - **Hub:** Endpunkt kalibrieren (`mot kal`) mit Rückstellweg (`mp kalrueck`).
-   - **Fertig:** `einr fertig`, mit `s` gespeichert.
+   - **Hub:** Endpunkt kalibrieren (`mot cal`) mit Rückstellweg (`mp calreturn`).
+   - **Fertig:** `setup done`, mit `s` gespeichert.
 3. Nach Änderungen an Wägezelle, Antrieb oder Mechanik erneut über Einstellungen › **Einrichtung starten**.
 
 Der **Entwicklermodus** (Einstellungen › Entwicklermodus, je Browser gespeichert) zeigt die Simulation, die Seite
@@ -321,14 +324,14 @@ Firmware-Updates erhalten).
 1. Hat die Waage keine Zugangsdaten, öffnet sie beim Einschalten das **offene WLAN `OpenSmartPress-XXXX`**
    (XXXX = Ende der MAC-Adresse). Dasselbe passiert, wenn das eingestellte Netz seit dem Einschalten 2 Minuten
    lang nicht erreichbar war, wenn beim Einschalten **START und STOPP gleichzeitig gedrückt** sind, oder mit
-   `wlan hotspot` bzw. dem Knopf „Hotspot öffnen“ auf der Seite `/wlan`.
+   `wifi hotspot` bzw. dem Knopf „Hotspot öffnen“ auf der Seite `/wlan`.
 2. Handy oder Laptop mit `OpenSmartPress-XXXX` verbinden. Die Einrichtungsseite öffnet sich von selbst
    (Anmeldeseite); sonst `http://192.168.42.1/wlan` aufrufen (die Adresse steht auch im seriellen Monitor).
 3. **Netze suchen**, Netz antippen, Passwort eingeben, optional einen Gerätenamen (z. B. `presse-2`, dann
    `http://presse-2.local`; nötig, wenn mehrere Waagen im selben Netz sind), **Speichern und verbinden**.
 4. Steht die Verbindung, zeigt die Seite die neue Adresse und der Hotspot schließt nach 60 s. Danach das Handy
    wieder mit dem eigenen WLAN verbinden. Klappt es nicht (Passwort falsch, Netz nicht gefunden), bleibt der
-   Hotspot offen und die Seite zeigt den Grund. Von Hand geöffnet (Tasten, `wlan hotspot`, Knopf) bleibt er
+   Hotspot offen und die Seite zeigt den Grund. Von Hand geöffnet (Tasten, `wifi hotspot`, Knopf) bleibt er
    offen, bis neue Zugangsdaten gespeichert sind oder er geschlossen wird; bei bestehender Verbindung schließt
    er spätestens nach 10 min ohne Gerät im Hotspot.
 
@@ -336,7 +339,7 @@ Firmware-Updates erhalten).
 `/wlan` umgeleitet). Der Hotspot ist offen, also ohne Passwort: Solange er offen ist, kann jeder in Funkreichweite
 die Zugangsdaten ändern. Er läuft deshalb nur zur Einrichtung. Ändern lässt sich das Netz auch später im
 eingestellten Netz über `/wlan`; ist das neue Netz 2 Minuten lang nicht erreichbar, öffnet sich wieder der
-Hotspot. Über USB geht es ohne Hotspot: `wlan netz <SSID>`, `wlan pw <Passwort>`, `wlan ok`.
+Hotspot. Über USB geht es ohne Hotspot: `wifi ssid <SSID>`, `wifi pw <Passwort>`, `wifi ok`.
 
 Ein Verbindungsversuch hält Kern 0 bis zu einige Sekunden an. Er läuft daher nie, während der Antrieb fährt, und
 bei offenem Hotspot nur, solange kein Gerät mit dem Hotspot verbunden ist.
@@ -365,32 +368,32 @@ Im Eingabefeld der Weboberfläche oder im seriellen Monitor. `h` zeigt alle Befe
 | `nv [s] [sps …]` | Rauschvergleich mehrerer Datenraten |
 | `m <0..4>` | USB-Ausgabe: 0 aus, 1 lesbar, 2 CSV, 3 Arduino-Plotter, 4 binär |
 | `cfg` | `#CFG`-Zeile (Umrechnungsgrößen) senden |
-| `wlan [an\|aus]` | WLAN-Status bzw. ein-/ausschalten |
-| `wlan netz <SSID>` / `wlan pw <Passwort>` / `wlan name <name>` / `wlan ok` | WLAN-Zugangsdaten vorbereiten (Groß-/Kleinschreibung zählt, Leerzeichen erlaubt; `wlan pw` ohne Wert = offenes Netz) und mit `wlan ok` speichern und verbinden |
-| `wlan hotspot [aus]` | Einrichtungs-Hotspot öffnen bzw. schließen |
-| `wlan vergessen ja` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
+| `wifi [on\|off]` | WLAN-Status bzw. ein-/ausschalten |
+| `wifi ssid <SSID>` / `wifi pw <Passwort>` / `wifi name <name>` / `wifi ok` | WLAN-Zugangsdaten vorbereiten (Groß-/Kleinschreibung zählt, Leerzeichen erlaubt; `wifi pw` ohne Wert = offenes Netz) und mit `wifi ok` speichern und verbinden |
+| `wifi hotspot [off]` | Einrichtungs-Hotspot öffnen bzw. schließen |
+| `wifi forget yes` | WLAN-Zugangsdaten löschen, Hotspot öffnen |
 | `wd` / `wd test 0\|1` | Watchdog-Status / Kern 0 bzw. 1 zum Test aufhängen (löst Neustart aus) |
-| `enc` / `enc 0` / `enc aus` | Encoder-Test: Quadratur an GP10/GP11 mitzählen (1 Umdrehung = 4 × Strichzahl) / Zähler null / beenden |
+| `enc` / `enc 0` / `enc off` | Encoder-Test: Quadratur an GP10/GP11 mitzählen (1 Umdrehung = 4 × Strichzahl) / Zähler null / beenden |
 | `i` / `d` / `c` | Status / Register des ADS1256 / Selbstkalibrierung des ADC |
 | `s` | Einstellungen im Flash speichern |
 | `x` | Laufenden Auftrag abbrechen |
 | `init` | ADS1256 neu initialisieren |
-| `w ja` | Werkseinstellungen (löscht Tara und Kalibrierung) |
+| `w yes` | Werkseinstellungen (löscht Tara und Kalibrierung) |
 
 ### Antrieb einrichten und Endpunkt kalibrieren
 
 1. `mp spmm <Schritte pro mm>` setzen (Mikroschritte pro Umdrehung × Übersetzung / Spindelsteigung, z. B. 320).
    Vorher bewegt sich der Motor nicht.
 2. Waage kalibriert, Datenrate 2000 SPS. Unter 500 SPS oder ohne kalibrierten Faktor fährt der Antrieb nicht.
-3. Richtung prüfen: `mot ab 1` muss nach unten fahren, sonst `mp dir 0`/`1`. Weg mit `mot ab 10` nachmessen.
-4. Erste Fahrten mit kleiner Kraftgrenze: `mp fmax 2000`. Stimmen Richtung und Weg: `einr antrieb ok`, mit `s`
-   speichern. Ohne das werden `mot kal` und Setzen verweigert (der Einrichtungs-Assistent führt durch diese Prüfung);
+3. Richtung prüfen: `mot down 1` muss nach unten fahren, sonst `mp dir 0`/`1`. Weg mit `mot down 10` nachmessen.
+4. Erste Fahrten mit kleiner Kraftgrenze: `mp fmax 2000`. Stimmen Richtung und Weg: `setup drive ok`, mit `s`
+   speichern. Ohne das werden `mot cal` und Setzen verweigert (der Einrichtungs-Assistent führt durch diese Prüfung);
    eine spätere Änderung von `mp spmm`, `dir` oder `inv` setzt sie zurück.
-5. **Endpunkt-Kalibrierung** (Hub kalibrieren) mit dem Webknopf oder `mot kal`, Werkzeug liegt auf der Zelle:
+5. **Endpunkt-Kalibrierung** (Hub kalibrieren) mit dem Webknopf oder `mot cal`, Werkzeug liegt auf der Zelle:
    - langsam abwärts, bis die Last um mehr als 100 g steigt: **Werkzeug-Endpunkt** = neuer Nullpunkt,
    - weiter bis Kontakt + 10 Schritte oder bis 50 kg (was zuerst kommt): **tatsächlicher Endpunkt**,
-   - zurück zur Startposition bzw. mit `mp kalrueck <mm>` auf so viele mm über den Werkzeug-Endpunkt
-     (0 = Startposition, höchstens der nutzbare Hub `mp hub`, auch über der Startposition); Kontakttiefe, Endpunkt, Kraft und Steifigkeit stehen im Protokoll.
+   - zurück zur Startposition bzw. mit `mp calreturn <mm>` auf so viele mm über den Werkzeug-Endpunkt
+     (0 = Startposition, höchstens der nutzbare Hub `mp stroke`, auch über der Startposition); Kontakttiefe, Endpunkt, Kraft und Steifigkeit stehen im Protokoll.
 
 Während jeder Abwärtsfahrt prüft Kern 1 jeden Messwert im ADC-Interrupt und stoppt innerhalb eines Schritts.
 Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOPP-Taster.
@@ -398,14 +401,14 @@ Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOP
 | Befehl | Funktion |
 |---|---|
 | `mot` | Status, Position, letzte Kalibrierung |
-| `mot kal` | Endpunkt-Kalibrierung (Hub kalibrieren) |
-| `mot ab <mm>` / `mot auf <mm>` / `mot s <n>` | Tippbetrieb |
-| `mot null` / `mot ein` / `mot aus` | Position 0 setzen, Motorstrom ein/aus |
+| `mot cal` | Endpunkt-Kalibrierung (Hub kalibrieren) |
+| `mot down <mm>` / `mot up <mm>` / `mot s <n>` | Tippbetrieb |
+| `mot zero` / `mot on` / `mot off` | Position 0 setzen, Motorstrom ein/aus |
 | `mot stop` | anhalten (auch `x` und STOPP-Taster) |
-| `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt nachg` |
-| `einr` | Stand der Einrichtung (WLAN, Waage, Antrieb, Antrieb geprüft, Hub, abgeschlossen) |
-| `einr antrieb ok` | Richtung und Weg des Antriebs als geprüft markieren (nötig für `mot kal` und Setzen; danach `s`) |
-| `einr fertig` / `einr neu` | Einrichtung abschließen (nur wenn alles erledigt ist) / zurücksetzen (Assistent und Antriebsprüfung neu); danach `s` |
+| `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsearch vjog acc stroke over contact fmax calreturn approach vpress vapproach vreturn hold compl` |
+| `setup` | Stand der Einrichtung (WLAN, Waage, Antrieb, Antrieb geprüft, Hub, abgeschlossen) |
+| `setup drive ok` | Richtung und Weg des Antriebs als geprüft markieren (nötig für `mot cal` und Setzen; danach `s`) |
+| `setup done` / `setup reset` | Einrichtung abschließen (nur wenn alles erledigt ist) / zurücksetzen (Assistent und Antriebsprüfung neu); danach `s` |
 
 ### Pressen (Produktion)
 
@@ -416,12 +419,12 @@ Bei der ersten Inbetriebnahme führt der Einrichtungs-Assistent (Einstellungen �
 
 1. **Matrize einsetzen und tarieren** – das Gewicht der Matrize wird abgezogen.
 2. **Hub kalibrieren** (ohne Patrone, nach jedem Einschalten nötig): Matrizen-Endpunkt = Weg 0, dazu der
-   tatsächliche Endpunkt (Kontakt + `ueber` Schritte bzw. `fmax`).
+   tatsächliche Endpunkt (Kontakt + `over` Schritte bzw. `fmax`).
 3. **Los wählen oder anlegen** (Knopf „Los“ oben in der Kopfleiste; intern eine Sitzung).
-4. **Patrone einsetzen, START** (Knopf auf der Seite, START-Taster oder `pr`): mit `vanfahrt` (Standard 3 mm/s) bis `anfahrt` mm (Standard 5,
+4. **Patrone einsetzen, START** (Knopf auf der Seite, START-Taster oder `press`): mit `vapproach` (Standard 3 mm/s) bis `approach` mm (Standard 5,
    höchstens 45 mm, so knapp über dem Werkstück wie möglich) über dem
-   Werkzeug-Endpunkt, mit `vpress` bis zum **kalibrierten Endpunkt** (früher bei `fmax`), `halt` ms halten, mit `vrueck` (Standard 3 mm/s) zurück.
-   Mit **Nachgiebigkeitsausgleich** (`mp nachg <µm/N>`, Wert aus der Steifigkeitsprüfung) liegt der Endpunkt um die
+   Werkzeug-Endpunkt, mit `vpress` bis zum **kalibrierten Endpunkt** (früher bei `fmax`), `hold` ms halten, mit `vreturn` (Standard 3 mm/s) zurück.
+   Mit **Nachgiebigkeitsausgleich** (`mp compl <µm/N>`, Wert aus der Steifigkeitsprüfung) liegt der Endpunkt um die
    Durchbiegung des Rahmens bei der aktuellen Kraft tiefer (Nachgiebigkeit × (Kraft − Kraft beim Kalibrieren)), damit
    jede Patrone bis zum Endpunkt der Matrize gesetzt wird; ein Anschlag der Matrize (Kraft steigt so steil wie am
    Rahmen) beendet das Setzen früher.
@@ -462,7 +465,7 @@ die ausgewählte Kurve, die Auswertung und den Download „Rohdaten CSV“ (Zeit
 benutzt wird. Pressungen mit Rohdaten sind in der Tabelle mit **R** markiert. Ohne Rohdaten (Seite war zu,
 WLAN-Lücke länger als der Puffer, anderer Browser) gilt die Pico-Kurve. Details in [help.de.md](help.de.md#auflösung-der-kurve).
 
-**Simulation ohne Motor:** `sim an` (oder Schalter unter Einstellungen › Simulation). Die Schrittimpulse laufen ins Leere, die
+**Simulation ohne Motor:** `sim on` (oder Schalter unter Einstellungen › Simulation). Die Schrittimpulse laufen ins Leere, die
 Position zählt trotzdem; die Kraft wird aus der Position berechnet: ein virtuelles Werkzeug (Standard 15 mm unter
 der aktuellen Position) und je Pressung ein virtuelles Werkstück (Standard 3 mm hoch) mit zufälliger Spitzenkraft
 (Standard **25–35 kg**) plus Rauschen. Alle Werte (Pressgeschwindigkeit, Werkzeugabstand, Fügeweg, Kraftbereich,
@@ -477,15 +480,15 @@ Sitzung aktiv, genug Speicher, Antrieb steht über dem Endpunkt. Fehlt etwas, ne
 
 | Befehl | Funktion |
 |---|---|
-| `pr` / `pr x` | Pressung starten / abbrechen |
-| `sim an` / `sim aus` | Simulation ohne Motor (siehe unten) |
-| `sim par` / `sim <name> <wert>` | Simulationsparameter: `werkzeug weg fmin fmax rauschen riss spitze` |
-| `sit` | Sitzungen und Speicherbelegung anzeigen |
-| `sit neu <Name>` / `sit wahl <Nr>` / `sit zu` | Sitzung anlegen / öffnen / schließen |
-| `sit loeschen <Nr> ja` | Sitzung löschen |
-| `sit pl <Nr> ja` | einzelne Pressung der aktiven Sitzung löschen (auch per Knopf in den Details der Patrone) |
-| `mp anfahrt <mm>` / `mp vpress <mm/s>` / `mp halt <ms>` | Anfahrpunkt (0–45 mm, Standard 5), Pressgeschwindigkeit, Haltezeit (danach `s`) |
-| `mp vanfahrt <mm/s>` / `mp vrueck <mm/s>` | Pressen: Anfahrt bis zum Anfahrpunkt und Rückfahrt (0,1–50 mm/s, Standard je 3) |
+| `press` / `press x` | Pressung starten / abbrechen |
+| `sim on` / `sim off` | Simulation ohne Motor (siehe unten) |
+| `sim par` / `sim <name> <wert>` | Simulationsparameter: `tool path fmin fmax noise crack peak` |
+| `batch` | Sitzungen und Speicherbelegung anzeigen |
+| `batch new <Name>` / `batch select <Nr>` / `batch close` | Sitzung anlegen / öffnen / schließen |
+| `batch delete <Nr> yes` | Sitzung löschen |
+| `batch delpress <Nr> yes` | einzelne Pressung der aktiven Sitzung löschen (auch per Knopf in den Details der Patrone) |
+| `mp approach <mm>` / `mp vpress <mm/s>` / `mp hold <ms>` | Anfahrpunkt (0–45 mm, Standard 5), Pressgeschwindigkeit, Haltezeit (danach `s`) |
+| `mp vapproach <mm/s>` / `mp vreturn <mm/s>` | Pressen: Anfahrt bis zum Anfahrpunkt und Rückfahrt (0,1–50 mm/s, Standard je 3) |
 
 ### Steifigkeitsprüfung bis 20 kg
 
@@ -622,7 +625,7 @@ OpenSmartPress/
 │   │   ├── LoadFilter.h       Lastmittel für die Kraftüberwachung
 │   │   └── SensorGuard.h      Sensorfehler: Messwert übersteuert oder eingefroren
 │   └── web/
-│       ├── wifi_manager.*     WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wlan'
+│       ├── wifi_manager.*     WLAN-Verbindung, mDNS, Einrichtungs-Hotspot, Befehl 'wifi'
 │       ├── wifi_web.cpp       Routen der WLAN-Seite, Umleitung der Hotspot-Anfragen
 │       ├── webserver.*        HTTP-Routen, JSON für /daten
 │       ├── press_web.cpp      Routen der Hauptseite (/, /presse), Sitzungen, Export
@@ -722,7 +725,7 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
   Browser, nicht vor Programmen im Netz. Die Presse daher nur in einem eigenen, vertrauenswürdigen WLAN betreiben.
   Die MCP-Schnittstelle (`/mcp`) liest nur, gibt aber jedem Gerät im Netz alle Messdaten.
 - Beim Speichern (`s`) und bei Ratenwechseln gehen kurz Messwerte verloren; sie werden gezählt.
-- `wlan aus` lässt sich nur über USB rückgängig machen.
+- `wifi off` lässt sich nur über USB rückgängig machen.
 - Der **Einrichtungs-Hotspot ist offen** (ohne Passwort) und nur zur Einrichtung gedacht; darüber ist nur die
   WLAN-Seite erreichbar. Wer in Funkreichweite ist, während er offen ist, kann die Zugangsdaten ändern. Das
   WLAN-Passwort steht im Klartext im Flash des Pico.

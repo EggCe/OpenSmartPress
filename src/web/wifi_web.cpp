@@ -86,7 +86,7 @@ static void webWifiAction() {
   WebServer &server = webServer();
   const String a = server.arg("a");
   if (a == "suchen") {
-    if (!wifiScanStart()) { server.send(409, "text/plain", "Antrieb faehrt"); return; }
+    if (!wifiScanStart()) { server.send(409, "text/plain", "Drive moving"); return; }
   } else if (a == "speichern") {
     const String ssid = server.arg("ssid"), pw = server.arg("pw"), name = server.arg("name");
     const char *f = setWifiCredentials(ssid.c_str(), server.hasArg("pw") ? pw.c_str() : nullptr,
@@ -97,9 +97,9 @@ static void webWifiAction() {
   } else if (a == "hotspot_aus") {
     wifiHotspotClose();
   } else if (a == "vergessen") {
-    if (!wifiForget()) { server.send(409, "text/plain", "Antrieb faehrt"); return; }
+    if (!wifiForget()) { server.send(409, "text/plain", "Drive moving"); return; }
   } else {
-    server.send(400, "text/plain", "Unbekannte Aktion");
+    server.send(400, "text/plain", "Unknown action");
     return;
   }
   server.send(200, "text/plain", "ok");

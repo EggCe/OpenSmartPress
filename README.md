@@ -151,7 +151,7 @@ DRDY on GP20, PDWN on GP21.
 
 ### Drive
 
-Nema 23 closed-loop stepper motor with **HB808C** driver (PUL/DIR, 24–80 V), stroke 45 mm, "down" (`ab`) =
+Nema 23 closed-loop stepper motor with **HB808C** driver (PUL/DIR, 24–80 V), stroke 45 mm, "down" (`mot down`) =
 clockwise. The 24 V supply sits at the lower end of the driver's range (less torque at high speed). Settings of the
 driver (DIP switches, encoder cable): [docs/hardware.md](docs/hardware.md).
 
@@ -175,7 +175,7 @@ therefore be **hard-wired** and independent of the Pico (EN ISO 13850, design ac
 - Without ENA, the firmware reminds you of this on the first move after power-up.
 
 **For low noise:** use a shielded 4-wire cable for the load cell with the shield on J3 pin 5, and route it away from
-the motor cable and the driver. You can measure the influence of the WLAN radio with `wlan aus` / `wlan an` and a
+the motor cable and the driver. You can measure the influence of the WLAN radio with `wifi off` / `wifi on` and a
 noise comparison.
 
 ## Software setup
@@ -202,12 +202,12 @@ To only install or update the firmware you don't need the Arduino IDE: see
    ```
 5. Open the serial monitor (line ending "New Line"). After start-up the address of the web interface appears:
    ```
-   # WLAN verbunden: http://192.168.x.x  bzw. http://opensmartpress.local
+   # Wi-Fi connected: http://192.168.x.x  or http://opensmartpress.local
    ```
    Without credentials the name of the setup hotspot appears instead.
 
-Serial monitor messages and commands are German (e.g. `wlan aus` = WLAN off, `sit neu` = new session); the tables
-below explain each command in English.
+Serial monitor messages and commands are English. The German commands of earlier firmware no longer work; the
+[glossary](docs/glossary.md#commands-of-earlier-firmware) lists old and new names.
 
 ### Flashing the firmware (UF2)
 
@@ -247,14 +247,15 @@ Pico's flash and need no internet. The "Help" button opens [help.md](help.md) (o
 The interface speaks the reloader's language: a press is called a **cartridge**, a session a **batch** (German
 "Los"), the tool the **die**, the mean plateau force **neck tension**, the insertion peak **breakaway force**;
 manufacturer lots of bullets and cases are called **lot** (German "Charge"). Commands, log and file formats keep the
-technical names (`sit`, `pr`, session, press).
+technical names (`batch`, `press`).
 
 **Language and colour scheme:** at the top right **DE / EN** switches the language and sun/moon switches between
 **light** and **dark**; Settings › Appearance additionally offers "System" (follows the laptop/tablet, default). Both
 are stored in the browser and apply to all pages; without a language choice the browser language decides. Switching
 is instant and does not reload the page, so it also works while the drive is moving. Number and date formats follow
 the language, and so do the browser's CSV exports (German: `;` and decimal comma, English: `,` and decimal point).
-The log, the Pico's feedback messages and the server-side batch export (`/sitzung/export`) stay German.
+The log and the Pico's feedback messages are always English; the server-side batch export (`/sitzung/export`) has
+German column names.
 
 Designed for a laptop or tablet at the loading bench (from about 1180 px width the Seating view fits on one screen
 without scrolling; on touch devices every control is at least 48 px high); on a phone the cards stack. No access
@@ -304,10 +305,10 @@ deviation from the mean):
    - **Drive:** pulses per revolution (HB808C DIP switches), spindle pitch and gear ratio → steps per mm, usable
      stroke, maximum force, ENA and ALM.
    - **Check drive:** 2 mm up – confirm the direction (otherwise `mp dir` is switched), 10 mm up – measure the
-     travel (otherwise steps per mm are corrected), then `einr antrieb ok`. Without this confirmation the firmware
+     travel (otherwise steps per mm are corrected), then `setup drive ok`. Without this confirmation the firmware
      refuses the stroke calibration and pressing; changing `mp spmm`, `dir` or `inv` resets it.
-   - **Stroke:** calibrate the end point (`mot kal`) with the return distance (`mp kalrueck`).
-   - **Done:** `einr fertig`, saved with `s`.
+   - **Stroke:** calibrate the end point (`mot cal`) with the return distance (`mp calreturn`).
+   - **Done:** `setup done`, saved with `s`.
 3. Run it again from Settings › **Start setup** after changing the load cell, drive or mechanics.
 
 **Developer mode** (Settings › Developer mode, stored per browser) shows the simulation, the page Scale & drive
@@ -320,7 +321,7 @@ updates).
 
 1. If the scale has no credentials, it opens the **open WLAN `OpenSmartPress-XXXX`** at power-on (XXXX = end of the
    MAC address). The same happens if the configured network has not been reachable for 2 minutes since power-on,
-   if **START and STOPP are pressed together** at power-on, or with `wlan hotspot` or the button "Open hotspot"
+   if **START and STOPP are pressed together** at power-on, or with `wifi hotspot` or the button "Open hotspot"
    on the `/wlan` page.
 2. Connect a phone or laptop to `OpenSmartPress-XXXX`. The setup page opens by itself (sign-in page); otherwise open
    `http://192.168.42.1/wlan` (the address is also shown in the serial monitor).
@@ -328,14 +329,14 @@ updates).
    `http://presse-2.local`; needed when several scales share a network), **Save and connect**.
 4. Once connected, the page shows the new address and the hotspot closes after 60 s. Then reconnect the phone to
    your own WLAN. If it fails (wrong password, network not found), the hotspot stays open and the page shows why.
-   Opened by hand (buttons, `wlan hotspot`, button), it stays open until new credentials are saved or it is
+   Opened by hand (buttons, `wifi hotspot`, button), it stays open until new credentials are saved or it is
    closed; while the scale is connected it closes at the latest after 10 min without a device in the hotspot.
 
 Through the hotspot **only the WLAN page** is reachable, not the other pages (every other address
 is redirected to `/wlan`). The hotspot is open, i.e. without a password: while it is open, anyone within radio
 range can change the credentials. That is why it only runs for setup. The network can also be changed later from
 the configured network via `/wlan`; if the new network is not reachable for 2 minutes, the hotspot opens again.
-Over USB it works without the hotspot: `wlan netz <SSID>`, `wlan pw <password>`, `wlan ok`.
+Over USB it works without the hotspot: `wifi ssid <SSID>`, `wifi pw <password>`, `wifi ok`.
 
 A connection attempt stalls core 0 for up to a few seconds. It therefore never runs while the drive is moving,
 and with the hotspot open only while no device is connected to the hotspot.
@@ -364,32 +365,32 @@ In the input field of the web interface or in the serial monitor. `h` shows all 
 | `nv [s] [sps …]` | noise comparison of several data rates |
 | `m <0..4>` | USB output: 0 off, 1 readable, 2 CSV, 3 Arduino plotter, 4 binary |
 | `cfg` | send the `#CFG` line (conversion values) |
-| `wlan [an\|aus]` | WLAN status or switch on/off (`an` = on, `aus` = off) |
-| `wlan netz <SSID>` / `wlan pw <password>` / `wlan name <name>` / `wlan ok` | prepare WLAN credentials (case-sensitive, spaces allowed; `wlan pw` without a value = open network) and save and connect with `wlan ok` |
-| `wlan hotspot [aus]` | open or close (`aus`) the setup hotspot |
-| `wlan vergessen ja` | delete the WLAN credentials ("forget"), open the hotspot |
+| `wifi [on\|off]` | WLAN status or switch on/off |
+| `wifi ssid <SSID>` / `wifi pw <password>` / `wifi name <name>` / `wifi ok` | prepare WLAN credentials (case-sensitive, spaces allowed; `wifi pw` without a value = open network) and save and connect with `wifi ok` |
+| `wifi hotspot [off]` | open or close the setup hotspot |
+| `wifi forget yes` | delete the WLAN credentials, open the hotspot |
 | `wd` / `wd test 0\|1` | watchdog status / hang core 0 or 1 for a test (triggers a restart) |
-| `enc` / `enc 0` / `enc aus` | encoder test: count the quadrature on GP10/GP11 (1 revolution = 4 × line count) / zero the counter / stop (`aus` = off) |
+| `enc` / `enc 0` / `enc off` | encoder test: count the quadrature on GP10/GP11 (1 revolution = 4 × line count) / zero the counter / stop |
 | `i` / `d` / `c` | status / ADS1256 registers / ADC self-calibration |
 | `s` | save settings to flash |
 | `x` | cancel the running job |
 | `init` | re-initialise the ADS1256 |
-| `w ja` | factory settings (deletes tare and calibration; `ja` = yes) |
+| `w yes` | factory settings (deletes tare and calibration) |
 
 ### Setting up the drive and calibrating the end point
 
 1. Set `mp spmm <steps per mm>` (microsteps per revolution × gear ratio / spindle pitch, e.g. 320).
    The motor does not move before that.
 2. Scale calibrated, data rate 2000 SPS. Below 500 SPS or without a calibrated factor the drive does not move.
-3. Check the direction: `mot ab 1` must move down, otherwise `mp dir 0`/`1`. Verify the distance with `mot ab 10`.
+3. Check the direction: `mot down 1` must move down, otherwise `mp dir 0`/`1`. Verify the distance with `mot down 10`.
 4. First moves with a small force limit: `mp fmax 2000`. Once direction and distance are right:
-   `einr antrieb ok`, save with `s`. Without it `mot kal` and pressing are refused (the setup assistant does this
+   `setup drive ok`, save with `s`. Without it `mot cal` and pressing are refused (the setup assistant does this
    check with guidance); a later change of `mp spmm`, `dir` or `inv` resets it.
-5. **End point calibration** (calibrate stroke) with the web button or `mot kal`, tool resting on the cell:
+5. **End point calibration** (calibrate stroke) with the web button or `mot cal`, tool resting on the cell:
    - slowly down until the load rises by more than 100 g: **tool end point** = new zero point,
    - on to contact + 10 steps or 50 kg (whichever comes first): **actual end point**,
-   - back to the start position, or with `mp kalrueck <mm>` to this many mm above the tool end point
-     (0 = start position, at most the usable stroke `mp hub`, even above the start position); contact depth, end point, force and stiffness are written to the log.
+   - back to the start position, or with `mp calreturn <mm>` to this many mm above the tool end point
+     (0 = start position, at most the usable stroke `mp stroke`, even above the start position); contact depth, end point, force and stiffness are written to the log.
 
 During every downward move, core 1 checks every sample in the ADC interrupt and stops within one step.
 Stop at any time with `x`, the Esc key in the browser, the STOP button or the STOP push-button.
@@ -397,14 +398,14 @@ Stop at any time with `x`, the Esc key in the browser, the STOP button or the ST
 | Command | Function |
 |---|---|
 | `mot` | status, position, last calibration |
-| `mot kal` | end point calibration (calibrate stroke) |
-| `mot ab <mm>` / `mot auf <mm>` / `mot s <n>` | jog mode (`ab` = down, `auf` = up, `s` = steps) |
-| `mot null` / `mot ein` / `mot aus` | set position 0, motor current on/off |
+| `mot cal` | end point calibration (calibrate stroke) |
+| `mot down <mm>` / `mot up <mm>` / `mot s <n>` | jog mode (`s` = steps, + = down) |
+| `mot zero` / `mot on` / `mot off` | set position 0, motor current on/off |
 | `mot stop` | stop (also `x` and the STOP push-button) |
-| `mp` / `mp <name> <value>` | show/set parameters: `spmm dir inv ena alm vsuch vfahrt acc hub ueber kontakt fmax kalrueck anfahrt vpress vanfahrt vrueck halt nachg` |
-| `einr` | state of the setup (WLAN, scale, drive, drive checked, stroke, completed) |
-| `einr antrieb ok` | mark direction and travel of the drive as checked (required for `mot kal` and pressing; then `s`) |
-| `einr fertig` / `einr neu` | complete the setup (only when everything is done) / reset it (assistant again, drive check again); then `s` |
+| `mp` / `mp <name> <value>` | show/set parameters: `spmm dir inv ena alm vsearch vjog acc stroke over contact fmax calreturn approach vpress vapproach vreturn hold compl` |
+| `setup` | state of the setup (WLAN, scale, drive, drive checked, stroke, completed) |
+| `setup drive ok` | mark direction and travel of the drive as checked (required for `mot cal` and pressing; then `s`) |
+| `setup done` / `setup reset` | complete the setup (only when everything is done) / reset it (assistant again, drive check again); then `s` |
 
 ### Pressing (production)
 
@@ -415,12 +416,12 @@ below it. The setup assistant (Settings › Start setup, `/einrichtung`) walks t
 
 1. **Insert the die and tare** – the weight of the die is subtracted.
 2. **Calibrate stroke** (without cartridge, required after every power-up): die end point = path 0, plus the
-   actual end point (contact + `ueber` steps or `fmax`).
+   actual end point (contact + `over` steps or `fmax`).
 3. **Select or create a batch** ("Batch" button in the header; internally a session).
-4. **Insert the cartridge, START** (button on the page, START push-button or `pr`): with `vanfahrt` (default 3 mm/s) to `anfahrt` mm
+4. **Insert the cartridge, START** (button on the page, START push-button or `press`): with `vapproach` (default 3 mm/s) to `approach` mm
    (default 5, at most 45 mm, as close above the workpiece as possible) above the
-   tool end point, with `vpress` to the **calibrated end point** (earlier at `fmax`), hold for `halt` ms, return with `vrueck` (default 3 mm/s).
-   With **compliance compensation** (`mp nachg <µm/N>`, value from the stiffness check) the end point moves deeper by
+   tool end point, with `vpress` to the **calibrated end point** (earlier at `fmax`), hold for `hold` ms, return with `vreturn` (default 3 mm/s).
+   With **compliance compensation** (`mp compl <µm/N>`, value from the stiffness check) the end point moves deeper by
    the frame deflection at the current force (compliance × (force − force at calibration)), so every cartridge is
    seated down to the die end point; a die stop (force rising as steeply as on the frame) ends seating earlier.
 
@@ -460,7 +461,7 @@ Presses with raw data are marked **R** in the table. Without raw data (page was 
 WLAN gap longer than the buffer, other browser) the Pico curve applies. Details in
 [help.md](help.md#curve-resolution).
 
-**Simulation without motor:** `sim an` (or the switch under Settings › Simulation). The step pulses go nowhere, the
+**Simulation without motor:** `sim on` (or the switch under Settings › Simulation). The step pulses go nowhere, the
 position still counts; the force is calculated from the position: a virtual tool (default 15 mm below
 the current position) and per press a virtual workpiece (default 3 mm high) with a random peak force
 (default **25–35 kg**) plus noise. All values (press speed, tool distance, joining path, force range,
@@ -475,15 +476,15 @@ session active, enough storage, drive above the end point. If something is missi
 
 | Command | Function |
 |---|---|
-| `pr` / `pr x` | start / abort a press |
-| `sim an` / `sim aus` | simulation without motor on/off (see above) |
-| `sim par` / `sim <name> <value>` | simulation parameters: `werkzeug weg fmin fmax rauschen riss spitze` |
-| `sit` | show sessions and storage usage |
-| `sit neu <name>` / `sit wahl <no>` / `sit zu` | create / open / close a session |
-| `sit loeschen <no> ja` | delete a session |
-| `sit pl <no> ja` | delete a single press of the active session (also via a button in the cartridge details) |
-| `mp anfahrt <mm>` / `mp vpress <mm/s>` / `mp halt <ms>` | approach point (0–45 mm, default 5), press speed, hold time (then `s`) |
-| `mp vanfahrt <mm/s>` / `mp vrueck <mm/s>` | pressing: approach to the approach point and return (0.1–50 mm/s, default 3 each) |
+| `press` / `press x` | start / abort a press |
+| `sim on` / `sim off` | simulation without motor on/off (see above) |
+| `sim par` / `sim <name> <value>` | simulation parameters: `tool path fmin fmax noise crack peak` |
+| `batch` | show sessions and storage usage |
+| `batch new <name>` / `batch select <no>` / `batch close` | create / open / close a session |
+| `batch delete <no> yes` | delete a session |
+| `batch delpress <no> yes` | delete a single press of the active session (also via a button in the cartridge details) |
+| `mp approach <mm>` / `mp vpress <mm/s>` / `mp hold <ms>` | approach point (0–45 mm, default 5), press speed, hold time (then `s`) |
+| `mp vapproach <mm/s>` / `mp vreturn <mm/s>` | pressing: approach to the approach point and return (0.1–50 mm/s, default 3 each) |
 
 ### Stiffness check up to 20 kg
 
@@ -618,7 +619,7 @@ OpenSmartPress/
 │   │   ├── LoadFilter.h       load averages for force monitoring
 │   │   └── SensorGuard.h      sensor fault: reading clipped or frozen
 │   └── web/
-│       ├── wifi_manager.*     WLAN connection, mDNS, setup hotspot, command 'wlan'
+│       ├── wifi_manager.*     WLAN connection, mDNS, setup hotspot, command 'wifi'
 │       ├── wifi_web.cpp       routes of the WLAN page, redirect of hotspot requests
 │       ├── webserver.*        HTTP routes, JSON for /daten
 │       ├── press_web.cpp      main page routes (/, /presse), sessions, export
@@ -718,7 +719,7 @@ curl -X POST -H "X-Waegezelle: 1" -H "Content-Type: application/octet-stream" --
   browser, not against programs on the network. Therefore only operate the press on a private, trusted WLAN.
   The MCP interface (`/mcp`) only reads, but it gives every device on the network all measured data.
 - When saving (`s`) and when changing rates, a few samples are lost; they are counted.
-- `wlan aus` (WLAN off) can only be undone over USB.
+- `wifi off` (WLAN off) can only be undone over USB.
 - The **setup hotspot is open** (no password) and only meant for setup; only the WLAN page is reachable through
   it. Anyone within radio range while it is open can change the credentials. The WLAN password is stored in plain
   text in the Pico's flash.

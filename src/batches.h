@@ -135,7 +135,7 @@ void     storageUsage(uint32_t &used, uint32_t &total);
 bool     storageEnoughForPress();
 void     batchPath(char *buf, size_t n, uint16_t id, const char *file);   // "/s/0007/<file>"
 void     pressPath(char *buf, size_t n, uint16_t id, uint32_t nr);         // "/s/0007/p0012.bin"
-void     batchesInfo();                         // command 'sit'
+void     batchesInfo();                         // command 'batch'
 
 // ----- Batch archive (.wza, layout in archive.h) -----
 // Files of the batch folder for the archive (meta.bin first); returns the count, 0 = no such batch

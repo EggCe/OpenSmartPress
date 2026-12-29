@@ -41,15 +41,15 @@ enum class ArchiveError : uint8_t { NO_ERROR, FORMAT, VERSION, NAME, LENGTH, CHE
 
 inline const char *archiveErrorText(ArchiveError f) {
   switch (f) {
-    case ArchiveError::NO_ERROR:         return "kein Fehler";
-    case ArchiveError::FORMAT:         return "keine Los-Archivdatei (.wza)";
-    case ArchiveError::VERSION:        return "Archivversion unbekannt (neuere Firmware?)";
-    case ArchiveError::NAME:           return "ungueltiger Dateiname im Archiv";
-    case ArchiveError::LENGTH:         return "Dateigroessen passen nicht zum Archivkopf";
-    case ArchiveError::CHECKSUM:     return "Pruefsumme falsch (Datei beschaedigt)";
-    case ArchiveError::TARGET:           return "Speichern abgelehnt";
-    case ArchiveError::INCOMPLETE: return "Archiv unvollstaendig";
-    case ArchiveError::TOO_LONG:        return "Daten nach dem Archivende";
+    case ArchiveError::NO_ERROR:         return "no error";
+    case ArchiveError::FORMAT:         return "not a batch archive (.wza)";
+    case ArchiveError::VERSION:        return "unknown archive version (newer firmware?)";
+    case ArchiveError::NAME:           return "invalid file name in the archive";
+    case ArchiveError::LENGTH:         return "file sizes do not match the archive header";
+    case ArchiveError::CHECKSUM:     return "wrong checksum (file damaged)";
+    case ArchiveError::TARGET:           return "saving refused";
+    case ArchiveError::INCOMPLETE: return "archive incomplete";
+    case ArchiveError::TOO_LONG:        return "data after the end of the archive";
   }
   return "?";
 }

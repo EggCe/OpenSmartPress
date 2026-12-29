@@ -21,8 +21,8 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 - [ ] Motor stoppt bei Kontakt bzw. Maximalkraft (Kraftüberwachung im ADC-Interrupt)
 - [ ] Nachgiebigkeitsausgleich: Setzen auf den Anschlag der Matrize endet mit „Anschlag der Matrize“ statt bei der
       Maximalkraft (zuerst mit kleinem `mp fmax`); normale Patronen enden weiter am Ziel
-- [ ] Direkt nach einer neuen Tara mit anderer Last `mot kal`: Kontakt erst am Werkzeug, nicht in der Luft
-- [ ] Pressung mit `sim an`, Sitzung speichern (Flash-Schreiben bei angehaltenem Kern 1),
+- [ ] Direkt nach einer neuen Tara mit anderer Last `mot cal`: Kontakt erst am Werkzeug, nicht in der Luft
+- [ ] Pressung mit `sim on`, Sitzung speichern (Flash-Schreiben bei angehaltenem Kern 1),
       auf der Pressseite wird die Rohdaten-CSV angeboten (Puffer jetzt 16384 Werte)
 - [ ] WLAN verbinden und Einrichtungs-Hotspot (START + STOPP beim Einschalten)
 - [ ] `wd test 0` und `wd test 1`: Neustart, danach nennt `wd` den richtigen Grund
@@ -31,13 +31,13 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 
 ## Einrichtungs-Assistent (/einrichtung) und Entwicklermodus
 
-- [ ] Frischer Pico (`w ja`, `wlan vergessen ja`, `einr neu`, `s`): Hotspot → /wlan → „Nächster Schritt“ zeigt die
+- [ ] Frischer Pico (`w yes`, `wifi forget yes`, `setup reset`, `s`): Hotspot → /wlan → „Nächster Schritt“ zeigt die
       Adresse; aus dem eigenen Netz öffnet / den Assistenten von selbst
 - [ ] Schritt Waage: 2000 SPS werden gesetzt, Tara, `k`, Nullkontrolle, Speichern; Empfindlichkeit plausibel
 - [ ] Schritt Antrieb: Schritte/mm aus 4000 Pulsen / 5 mm = 800, Hub, Maximalkraft, ENA, ALM übernommen und gespeichert
 - [ ] Antrieb prüfen: 2 mm aufwärts fährt wirklich aufwärts; „Nach unten“ stellt `mp dir` um; 10-mm-Weg stimmt mit
       dem Messschieber; Korrektur von Schritte/mm funktioniert
-- [ ] Ohne `einr antrieb ok`: `mot kal` und START werden verweigert (Meldung), mit `sim an` nicht
+- [ ] Ohne `setup drive ok`: `mot cal` und START werden verweigert (Meldung), mit `sim on` nicht
 - [ ] Hub kalibrieren im Assistenten, Fehlerhinweis bei „kein Kontakt“ (Presskopf zu hoch)
 - [ ] „Später“: Hauptseite leitet im selben Tab nicht mehr um; neuer Tab wieder schon
 - [ ] Entwicklermodus aus: kein Protokoll, keine Simulation, /geraet leitet um; an: alles wie vorher

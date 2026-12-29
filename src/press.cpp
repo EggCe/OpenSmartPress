@@ -73,19 +73,19 @@ RawInfo pressRawInfo() {
 bool pressReady(char *reason, size_t n) {
   const drive::Status s = drive::status();
   const char *g = nullptr;
-  if (!adsOk || !ads.isContinuous())             g = "ADC misst nicht ('init')";
-  else if (ads.sampleRate() < 500.0f)            g = "Datenrate unter 500 SPS ('r 2000')";
-  else if (!cfg.calibrated && !motorSimulation()) g = "Waage nicht kalibriert ('k <g>')";
-  else if (mot.stepsPerMm <= 0.0f)            g = "Antrieb nicht eingerichtet ('mp spmm')";
-  else if (!(cfg.setupFlags & SETUP_DRIVE_CHECKED) && !motorSimulation()) g = "Antrieb nicht geprueft (Einrichtung)";
-  else if (!motorEndpointCurrent() || !s.referenced) g = "Hub nicht kalibriert (nach jedem Einschalten noetig)";
-  else if (!batchActive())                      g = "keine Sitzung aktiv";
-  else if (!storageEnoughForPress())          g = "Speicher voll - Sitzungen exportieren und loeschen";
-  else if (jobRunning())                      g = "Auftrag laeuft (Tara, Kalibrierung, Rauschtest)";
-  else if (active || drive::busy())     g = "Antrieb faehrt";
-  else if (s.alarm)                              g = "Treiber meldet Alarm";
-  else if (s.sensor)                             g = "Sensorfehler (Messwert uebersteuert/eingefroren)";
-  else if (s.position >= mot.calEnd)            g = "Antrieb steht nicht ueber dem Endpunkt ('mot auf <mm>')";
+  if (!adsOk || !ads.isContinuous())             g = "ADC not measuring ('init')";
+  else if (ads.sampleRate() < 500.0f)            g = "Data rate below 500 SPS ('r 2000')";
+  else if (!cfg.calibrated && !motorSimulation()) g = "Scale not calibrated ('k <g>')";
+  else if (mot.stepsPerMm <= 0.0f)            g = "Drive not set up ('mp spmm')";
+  else if (!(cfg.setupFlags & SETUP_DRIVE_CHECKED) && !motorSimulation()) g = "Drive not checked (setup)";
+  else if (!motorEndpointCurrent() || !s.referenced) g = "Stroke not calibrated (needed after every power-on)";
+  else if (!batchActive())                      g = "No active batch";
+  else if (!storageEnoughForPress())          g = "Storage full - export and delete batches";
+  else if (jobRunning())                      g = "Job running (tare, calibration, noise test)";
+  else if (active || drive::busy())     g = "Drive moving";
+  else if (s.alarm)                              g = "Driver reports an alarm";
+  else if (s.sensor)                             g = "Sensor fault (reading clipped/frozen)";
+  else if (s.position >= mot.calEnd)            g = "Drive is not above the endpoint ('mot up <mm>')";
   if (g && reason) snprintf(reason, n, "%s", g);
   return g == nullptr;
 }
@@ -96,7 +96,7 @@ bool pressReady(char *reason, size_t n) {
 bool pressStart(const char *source) {
   char reason[80];
   if (!pressReady(reason, sizeof(reason))) {
-    msg.printf("# Pressen nicht moeglich: %s.\n", reason);
+    msg.printf("# Pressing not possible: %s.\n", reason);
     return false;
   }
   const drive::Status s = drive::status();
@@ -128,10 +128,10 @@ bool pressStart(const char *source) {
   active = true;
   startMs = millis();
   liveId++;
-  msg.printf("# Pressung %lu gestartet (%s): bis %.3f mm%s mit %.2f mm/s%s%s.\n",
+  msg.printf("# Press %lu started (%s): to %.3f mm%s at %.2f mm/s%s%s.\n",
               (unsigned long)(batchActiveCount() + 1), source, mot.calEnd / spmm,
-              motorCompliance() > 0.0f ? " + Nachgiebigkeitsausgleich" : "", pres.vPressMmS,
-              startStep > s.position ? ", davor Eilgang" : "", motorSimulation() ? " - SIMULATION" : "");
+              motorCompliance() > 0.0f ? " + compliance compensation" : "", pres.vPressMmS,
+              startStep > s.position ? ", after a rapid approach" : "", motorSimulation() ? " - SIMULATION" : "");
   return true;
 }
 
@@ -236,7 +236,7 @@ static void finishPress(PressStatus status, drive::StopReason reason, int32_t en
 
   // Rejected immediately (e.g. alarm) and nothing measured: do not save as a press
   if (samples == 0 && status == PRESS_ABORTED) {
-    msg.printf("# Pressung nicht gestartet: %s\n", drive::stopText(reason));
+    msg.printf("# Press not started: %s\n", drive::stopText(reason));
     return;
   }
 
@@ -279,15 +279,15 @@ static void finishPress(PressStatus status, drive::StopReason reason, int32_t en
   if (saved) { rawNr = k.nr; rawBatch = batchActive(); }
   const unsigned long nr = saved ? (unsigned long)k.nr : 0UL;
   if (status == PRESS_OK) {
-    msg.printf("# Pressung %lu: Fmax %.1f N bei %.3f mm, Fend %.1f N, Kontakt %s, Tiefe %.3f mm, "
-                "Arbeit %.3f J, %.2f s (%s)\n", nr, k.fmaxN, k.fmaxMm, k.fendN,
+    msg.printf("# Press %lu: Fmax %.1f N at %.3f mm, Fend %.1f N, contact %s, depth %.3f mm, "
+                "work %.3f J, %.2f s (%s)\n", nr, k.fmaxN, k.fmaxMm, k.fendN,
                 contact ? String(k.contactMm, 3).c_str() : "-", k.depthMm, k.workJ, k.pressTimeS,
                 drive::stopText(reason));
   } else {
-    msg.printf("# Pressung %lu ABGEBROCHEN: %s%s\n", nr, drive::stopText(reason),
-                status == PRESS_APPROACH_FORCE ? " schon im Eilgang - Anfahrpunkt ('mp anfahrt') hoeher setzen" : "");
+    msg.printf("# Press %lu ABORTED: %s%s\n", nr, drive::stopText(reason),
+                status == PRESS_APPROACH_FORCE ? " already during the rapid approach - set the approach point ('mp approach') higher" : "");
   }
-  if (k.lost) msg.printf("# Hinweis: %lu Proben gingen verloren (Probenpuffer voll).\n", (unsigned long)k.lost);
+  if (k.lost) msg.printf("# Note: %lu samples were lost (sample buffer full).\n", (unsigned long)k.lost);
 }
 
 void pressEvent(const drive::Event &e) {
@@ -297,6 +297,6 @@ void pressEvent(const drive::Event &e) {
   } else {
     const PressStatus st = (e.reason == drive::StopReason::FORCE && e.b == 1) ? PRESS_APPROACH_FORCE : PRESS_ABORTED;
     finishPress(st, e.reason, e.a);
-    if (e.b == 0) msg.println(F("#   Der Antrieb steht an der Abbruchstelle - mit 'mot auf <mm>' entlasten."));
+    if (e.b == 0) msg.println(F("#   The drive stands where it was aborted - relieve it with 'mot up <mm>'."));
   }
 }

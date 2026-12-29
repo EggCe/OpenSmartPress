@@ -92,7 +92,7 @@ static const char TOOLS[] = R"J({"tools":[
 "inputSchema":{"type":"object","properties":{},"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}},
 {"name":"los_uebersicht","title":"Kennwerte eines Loses",
-"description":"Kennwerte je Pressung eines Loses, seitenweise (ab, max; naechste_nr für die nächste Seite, null = Ende). Felder je Pressung: nr, zeit_unix, status (OK / Abbruch / Kraft im Eilgang), endgrund, kontakt, simuliert, kontaktMm, endMm, tiefeMm (Presstiefe), fmaxN und fmaxMm (Höchstkraft und Weg dort), fendN (Kraft am Endpunkt), fhaltN (nach der Haltezeit), fmittelN / fsigmaN / fminN / fspanneN (ab Kontakt bis Endpunkt; fmittelN = Halsdruck), arbeitJ, presszeitS, zykluszeitS, proben, verloren, punkte, tara, faktor, sps, vPressMmS, anfahrtMm, haltMs. zusatz = Daten der Pressseite: lad (Ladedaten), sort (Sortierung: kw Kennwert, modus, soll, a/b Grenzen), nh (nächste Hülse), ve (Geschwindigkeitseinheit), p = je Pressnummer {h Hülse, v v0/MV, c CBTO, f Flyer, b Bemerkung}.",
+"description":"Kennwerte je Pressung eines Loses, seitenweise (ab, max; naechste_nr für die nächste Seite, null = Ende). Felder je Pressung: nr, zeit_unix, status (OK / aborted / force during approach), endgrund, kontakt, simuliert, kontaktMm, endMm, tiefeMm (Presstiefe), fmaxN und fmaxMm (Höchstkraft und Weg dort), fendN (Kraft am Endpunkt), fhaltN (nach der Haltezeit), fmittelN / fsigmaN / fminN / fspanneN (ab Kontakt bis Endpunkt; fmittelN = Halsdruck), arbeitJ, presszeitS, zykluszeitS, proben, verloren, punkte, tara, faktor, sps, vPressMmS, anfahrtMm, haltMs. zusatz = Daten der Pressseite: lad (Ladedaten), sort (Sortierung: kw Kennwert, modus, soll, a/b Grenzen), nh (nächste Hülse), ve (Geschwindigkeitseinheit), p = je Pressnummer {h Hülse, v v0/MV, c CBTO, f Flyer, b Bemerkung}.",
 "inputSchema":{"type":"object","properties":{"los":{"type":"integer","minimum":1,"description":"Los-id aus lose_auflisten; fehlt = aktives Los"},"ab":{"type":"integer","minimum":1,"description":"erste Pressnummer, Standard 1"},"max":{"type":"integer","minimum":1,"maximum":500,"description":"höchstens so viele Pressungen, Standard 100"},"zusatz":{"type":"boolean","description":"zusatz.json mitsenden, Standard true"}},"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}},
 {"name":"pressung_kurve","title":"Kraft-Weg-Kurve einer Pressung",
@@ -146,8 +146,8 @@ static const char *sensorText(uint8_t s) {
 }
 
 static const char *statusText(uint8_t s) {
-  return s == PRESS_OK ? "OK" : s == PRESS_APPROACH_FORCE ? "Kraft im Eilgang" : s == PRESS_DELETED ? "geloescht"
-                                                                                                  : "Abbruch";
+  return s == PRESS_OK ? "OK" : s == PRESS_APPROACH_FORCE ? "force during approach" : s == PRESS_DELETED ? "deleted"
+                                                                                                  : "aborted";
 }
 
 static bool driveMoving() { return pressRunning() || drive::busy(); }
@@ -333,7 +333,7 @@ static void noiseFields(const NoiseResult &e, double nc) {
 
 // Stiffness (field "steifigkeit", followed by a comma). Source 1: the stored stiffness check of the page
 // Scale & drive (/steif.json, layout in the README). Source 2: the stroke calibration, but only with enough travel
-// and force beyond the contact - it usually goes only a few steps further (mp ueber), and then the secant
+// and force beyond the contact - it usually goes only a few steps further (mp over), and then the secant
 // contact threshold -> endpoint is pure measurement uncertainty and is not reported as stiffness.
 static void sendStiffness(bool checkPoints) {
   // --- Check from /steif.json (written by the browser, so verify everything read individually) ---

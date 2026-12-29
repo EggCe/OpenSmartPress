@@ -8,9 +8,9 @@
  *   2 Waage            - Datenrate 2000 SPS (r 2000), Tara (t), Prüfgewicht (k <g>), Nullkontrolle, Speichern (s)
  *   3 Antrieb          - Schritte/mm aus Pulsen je Umdrehung, Steigung, Übersetzung; Hub, Maximalkraft, ENA, ALM (mp …)
  *   4 Antrieb prüfen   - 2 mm aufwärts: Richtung bestätigen (sonst mp dir), 10 mm aufwärts: Weg nachmessen
- *                        (sonst mp spmm korrigieren), dann 'einr antrieb ok' (ohne: Firmware verweigert mot kal/pr)
- *   5 Hub kalibrieren  - mot kal mit Checkliste, Rückstellweg (mp kalrueck)
- *   6 Fertig           - 'einr fertig' + 's'
+ *                        (sonst mp spmm korrigieren), dann 'setup drive ok' (ohne: Firmware verweigert mot cal/press)
+ *   5 Hub kalibrieren  - mot cal mit Checkliste, Rückstellweg (mp calreturn)
+ *   6 Fertig           - 'setup done' + 's'
  * Fahrten gibt es erst nach Schritt 0 und der Checkliste des jeweiligen Schritts; die Firmware prüft unabhängig
  * davon Kalibrierung, Datenrate, Kraftgrenzen und das Prüf-Bit (motor.cpp, press.cpp).
  *
@@ -182,8 +182,8 @@ main{max-width:980px}
     <div class="knoepfe"><button class="primaer sendet" id="pBestaetigen">Antrieb geprüft</button></div>
     <div class="ergebnis" id="p3t"></div></div></div>
   <div class="leiste" id="pTipp" style="margin-top:14px"><span class="sub">Tippbetrieb:</span>
-    <button class="sendet" data-tipp="mot auf 5">▲ 5 mm</button><button class="sendet" data-tipp="mot auf 1">▲ 1 mm</button>
-    <button class="sendet" data-tipp="mot ab 1">▼ 1 mm</button><button class="sendet" data-tipp="mot ab 5">▼ 5 mm</button>
+    <button class="sendet" data-tipp="mot up 5">▲ 5 mm</button><button class="sendet" data-tipp="mot up 1">▲ 1 mm</button>
+    <button class="sendet" data-tipp="mot down 1">▼ 1 mm</button><button class="sendet" data-tipp="mot down 5">▼ 5 mm</button>
     <button class="stopp" data-c="x">STOPP</button></div>
   <div class="unten"><button data-zurueck>Zurück</button><button class="primaer" data-weiter>Weiter</button></div>
 </section>
@@ -206,8 +206,8 @@ main{max-width:980px}
   <div class="knoepfe"><button class="primaer sendet" id="hStart">Hub kalibrieren</button><button class="stopp" data-c="x">STOPP</button></div>
   <div class="ergebnis" id="hErg"></div>
   <div class="leiste" style="margin-top:14px"><span class="sub">Tippbetrieb:</span>
-    <button class="sendet" data-tipp="mot auf 5">▲ 5 mm</button><button class="sendet" data-tipp="mot auf 1">▲ 1 mm</button>
-    <button class="sendet" data-tipp="mot ab 1">▼ 1 mm</button><button class="sendet" data-tipp="mot ab 5">▼ 5 mm</button></div>
+    <button class="sendet" data-tipp="mot up 5">▲ 5 mm</button><button class="sendet" data-tipp="mot up 1">▲ 1 mm</button>
+    <button class="sendet" data-tipp="mot down 1">▼ 1 mm</button><button class="sendet" data-tipp="mot down 5">▼ 5 mm</button></div>
   <div class="unten"><button data-zurueck>Zurück</button><button class="primaer" data-weiter>Weiter</button></div>
 </section>
 
@@ -251,8 +251,8 @@ function meldung(text,art){
   while(box.children.length>4)box.firstChild.remove();
   setTimeout(()=>el.remove(),art==="fehler"?9000:art==="warn"?7000:4000);
 }
-const RM_FEHLER=/FEHLER|ALARM|Sensorfehler|Ungueltig|Unbekannt/i;
-const RM_WARN=/abgebrochen|abgelehnt|verweigert|nicht |erst |kein|zuerst|Hinweis|Warn|faehrt/i;
+const RM_FEHLER=/ERROR|ALARM|sensor fault|invalid|unknown/i;
+const RM_WARN=/aborted|refused|\b(not|no|first)\b|Note:|warn|Drive (still )?moving/i;
 function logAufnehmen(neu){
   const s=logRest+neu,k=s.lastIndexOf("\n");
   if(k<0){logRest=s;return;}
@@ -420,7 +420,7 @@ $("aSetzen").onclick=()=>ablauf(async()=>{
   if(fehler){$(fehler).focus();throw new Error(T("Wert prüfen: {0}",$(fehler).labels[0].textContent));}
   if(w.ena===0&&!confirm(T("Ohne ENA hängt der Not-Aus allein an der Treiberversorgung. Trotzdem ohne ENA fortfahren?")))return;
   const spmm=Math.round(w.spmm*1000)/1000;
-  for(const c of ["mp spmm "+spmm,"mp hub "+w.hub,"mp fmax "+Math.round(w.fmax*1000),"mp ena "+w.ena,"mp alm "+w.alm])
+  for(const c of ["mp spmm "+spmm,"mp stroke "+w.hub,"mp fmax "+Math.round(w.fmax*1000),"mp ena "+w.ena,"mp alm "+w.alm])
     if(!await befehl(c))return;
   await warteBis(d=>Math.abs(d.mot.spmm-spmm)<0.01&&Math.abs(d.mot.hub-w.hub)<0.01&&d.mot.enam===w.ena&&d.mot.alm_m===w.alm,
     3000,T("Werte wurden nicht übernommen – Meldung prüfen."));
@@ -441,7 +441,7 @@ function fahrSperre(){                                        // Grund, warum hi
 }
 $("pRichtung").onclick=()=>ablauf(async()=>{
   lokal.richtungOk=false;lokal.frage=false;lokal.wegGefahren=false;lokal.wegOk=false;$("p1t").textContent="";
-  await fahren("mot auf 2");
+  await fahren("mot up 2");
   lokal.frage=true;
 });
 $("pOben").onclick=()=>{lokal.frage=false;lokal.richtungOk=true;$("p1t").innerHTML='<span class="ok">'+T("Richtung stimmt.")+'</span>';zeigen();};
@@ -454,7 +454,7 @@ $("pUnten").onclick=()=>ablauf(async()=>{
 });
 $("pNicht").onclick=()=>{lokal.frage=false;
   $("p1t").innerHTML='<span class="warn">'+T("Keine Bewegung: Treiberversorgung und Not-Aus prüfen, Motorstecker, Verdrahtung PUL/DIR und die Einstellung ENA (Schritt 4).")+'</span>';zeigen();};
-$("pWeg").onclick=()=>ablauf(async()=>{lokal.wegOk=false;await fahren("mot auf 10");lokal.wegGefahren=true;$("pGemessen").value="10";$("pGemessen").focus();});
+$("pWeg").onclick=()=>ablauf(async()=>{lokal.wegOk=false;await fahren("mot up 10");lokal.wegGefahren=true;$("pGemessen").value="10";$("pGemessen").focus();});
 $("pWegOk").onclick=()=>ablauf(async()=>{
   const g=zahl("pGemessen");
   if(!(g>=1&&g<=50)){$("pGemessen").focus();return;}
@@ -468,7 +468,7 @@ $("pWegOk").onclick=()=>ablauf(async()=>{
   $("p2t").innerHTML='<span class="warn">'+T("Schritte pro mm korrigiert – bitte erneut 10 mm fahren und messen.")+'</span>';
 });
 $("pBestaetigen").onclick=()=>ablauf(async()=>{
-  if(!await befehl("einr antrieb ok"))return;
+  if(!await befehl("setup drive ok"))return;
   await warteBis(d=>!!(d.cfg.einr&EINR_GEPRUEFT),3000,T("Bestätigung wurde nicht übernommen."));
   await befehl("s");
 });
@@ -496,11 +496,11 @@ $("hStart").onclick=()=>ablauf(async()=>{
   const r=zahl("hRueck");
   if(!(r>=0&&r<=45)){$("hRueck").focus();return;}
   if(Math.abs(r-D.mot.kr)>0.004){
-    if(!await befehl("mp kalrueck "+r))return;
+    if(!await befehl("mp calreturn "+r))return;
     await warteBis(d=>Math.abs(d.mot.kr-r)<0.01,3000,T("Rückstellweg wurde nicht übernommen."));
   }
   lokal.hubVersucht=true;
-  const g=await fahren("mot kal",240000);
+  const g=await fahren("mot cal",240000);
   try{await warteBis(d=>!!d.mot.akt,1500,"");}catch(e){}     // Ergebnis meldet Kern 0 erst nach dem Stillstand
   if(D.mot.akt)await befehl("s");                              // Rückstellweg und Ergebnis speichern
   else meldung(T("Hub-Kalibrierung abgebrochen: {0}",TF(g)),"warn");
@@ -519,14 +519,14 @@ function hubZeigen(){
   let e="";
   if(m.akt)e='<span class="ok">'+T("Kalibriert: Kontakt {0} mm unter dem Start, Endpunkt +{1} Schritte bei {2} kg.",f(m.kt/m.spmm,3),m.ke,f(m.kk/1000,2))+'</span>';
   else if(!lokal.hubVersucht)e="";
-  else if(m.stopp==="kein Kontakt im Hub gefunden")e='<span class="warn">'+T("Kein Kontakt innerhalb von {0} mm: Presskopf mit ▼ näher an die Matrize fahren oder den Hub in Schritt 4 vergrößern.",f(m.hub,1))+'</span>';
-  else if(m.stopp==="Maximalkraft erreicht")e='<span class="warn">'+T("Maximalkraft vor dem Kontakt: Tara prüfen (Schritt 3), Antrieb mit ▲ entlasten.")+'</span>';
+  else if(m.stopp==="no contact found within the stroke")e='<span class="warn">'+T("Kein Kontakt innerhalb von {0} mm: Presskopf mit ▼ näher an die Matrize fahren oder den Hub in Schritt 4 vergrößern.",f(m.hub,1))+'</span>';
+  else if(m.stopp==="maximum force reached")e='<span class="warn">'+T("Maximalkraft vor dem Kontakt: Tara prüfen (Schritt 3), Antrieb mit ▲ entlasten.")+'</span>';
   $("hErg").innerHTML=e;
 }
 
 // ---------- 6 Fertig ----------
 $("fAbschliessen").onclick=()=>ablauf(async()=>{
-  if(!await befehl("einr fertig"))return;
+  if(!await befehl("setup done"))return;
   await warteBis(d=>!!(d.cfg.einr&EINR_FERTIG),3000,T("Noch nicht vollständig – siehe Meldung."));
   await befehl("s");
   ssSchreiben("wz_einr_spaeter","");

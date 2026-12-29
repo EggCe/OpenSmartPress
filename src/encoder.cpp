@@ -51,32 +51,32 @@ static void reportPosition(const char *title) {
   const uint32_t f = error;
   const int32_t m = drive::status().position - motorStart;
   const uint8_t s = level();
-  msg.printf("# Geber%s%s: A=%u B=%u, %ld Zaehlschritte (= %.2f Striche), Fehler %lu, Motor %ld Schritte",
+  msg.printf("# Encoder%s%s: A=%u B=%u, %ld counts (= %.2f lines), errors %lu, motor %ld steps",
               title[0] ? " " : "", title, s & 1u, (s >> 1) & 1u, (long)z, z / 4.0, (unsigned long)f, (long)m);
-  if (m != 0) msg.printf(", %.3f Zaehlschritte/Motorschritt", (double)z / (double)m);
+  if (m != 0) msg.printf(", %.3f counts/motor step", (double)z / (double)m);
   msg.println();
   reported = z;
   reportedErrors = f;
 }
 
 void encoderCommand(const char *a1) {
-  if (a1 && strcmp(a1, "aus") == 0) {
-    if (!active) { msg.println(F("# Geber: nicht aktiv.")); return; }
-    reportPosition("Ende");
+  if (a1 && strcmp(a1, "off") == 0) {
+    if (!active) { msg.println(F("# Encoder: not active.")); return; }
+    reportPosition("end");
     active = false;
     return;
   }
   if (a1 && strcmp(a1, "0") == 0) {
-    if (!active) { msg.println(F("# Geber: nicht aktiv ('enc' startet).")); return; }
+    if (!active) { msg.println(F("# Encoder: not active ('enc' starts it).")); return; }
     zeroRequest = true;
     motorStart = drive::status().position;
     reported = 0;
     reportedErrors = 0;
-    msg.println(F("# Geber: Zaehler auf 0."));
+    msg.println(F("# Encoder: counter set to 0."));
     return;
   }
-  if (a1) { msg.println(F("# Aufruf: enc | enc 0 | enc aus")); return; }
-  if (active) { reportPosition("Stand"); return; }
+  if (a1) { msg.println(F("# Usage: enc | enc 0 | enc off")); return; }
+  if (active) { reportPosition("now"); return; }
 
   // Start: without an internal pull-down. RP2350 erratum E9: an enabled pull-down can hold the pin at
   // approx. 2 V after a HIGH level. The LOW level comes from the divider's 20k resistor to GND;
@@ -95,11 +95,11 @@ void encoderCommand(const char *a1) {
   active = true;
   lastReportMs = millis();
   const uint8_t s = level();
-  msg.printf("# Geber-Test: EA+ -> GP%u, EB+ -> GP%u (je ueber 10k, 20k nach GND), GND -> EGND\n",
+  msg.printf("# Encoder test: EA+ -> GP%u, EB+ -> GP%u (each through 10k, 20k to GND), GND -> EGND\n",
               PIN_ENCODER_A, PIN_ENCODER_B);
-  msg.printf("#   Pegel jetzt: A=%u B=%u. Welle langsam genau 1 Umdrehung drehen:\n", s & 1u, (s >> 1) & 1u);
-  msg.println(F("#   Zaehlschritte = 4 x Strichzahl. 'enc 0' = Null, 'enc' = Stand, 'enc aus' = Ende."));
-  msg.println(F("#   Bei 'mot s <n>' zeigt das Verhaeltnis Zaehlschritte/Motorschritt, ob Encoder und Treiber zusammenpassen."));
+  msg.printf("#   Levels now: A=%u B=%u. Turn the shaft slowly by exactly 1 revolution:\n", s & 1u, (s >> 1) & 1u);
+  msg.println(F("#   counts = 4 x line count. 'enc 0' = zero, 'enc' = show, 'enc off' = stop."));
+  msg.println(F("#   During 'mot s <n>' the ratio counts/motor step shows whether encoder and driver match."));
 }
 
 void encoderStep() {

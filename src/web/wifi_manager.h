@@ -2,13 +2,13 @@
  * wifi_manager.h - WLAN connection, mDNS and setup hotspot (core 0 only; arduino-pico without FreeRTOS)
  *
  * Credentials: /wlan.bin in LittleFS (settings.h, WifiCredentials), set through the page /wlan,
- * the setup hotspot or the commands 'wlan netz/pw/name/ok'. If /wlan.bin is missing, the values from
+ * the setup hotspot or the commands 'wifi ssid/pw/name/ok'. If /wlan.bin is missing, the values from
  * wlan_zugang.h apply, provided that file exists in the sketch folder (development).
  *
  * Setup hotspot (open WLAN "OpenSmartPress-XXXX", XXXX = end of the MAC address):
  *   - on if there are no credentials, if the network could not be reached for 2 minutes since power-on
  *     or since the credentials were changed, if START and STOP are held while switching on, or by
- *     'wlan hotspot' or the button on the page /wlan,
+ *     'wifi hotspot' or the button on the page /wlan,
  *   - a DNS server answers every name with its own address; through the hotspot only the page /wlan
  *     can be reached (everything else is redirected there, so phones open it by themselves),
  *   - off 60 s after the connection to the configured network is up, or by button/command.
@@ -25,7 +25,7 @@
 #include <Arduino.h>
 #include <IPAddress.h>
 
-extern bool wifiOn;            // false after 'wlan aus'
+extern bool wifiOn;            // false after 'wifi off'
 
 void wifiStart(bool configure);   // configure = open the hotspot immediately (buttons while switching on)
 void wifiStep();            // from loop(): due actions, check the connection every 500 ms
@@ -33,7 +33,7 @@ void wifiTurnOff();        // only in the next wifiStep() (the command can come 
 void wifiTurnOn();
 void wifiInfo();
 long wifiRssi();               // 0 if not connected
-void wifiCommand(char *remaining);   // command 'wlan ...' without the word "wlan", case preserved
+void wifiCommand(char *remaining);   // command 'wifi ...' without the word "wlan", case preserved
 
 // ----- Setup (page /wlan, wifi_web.cpp) -----
 struct WifiState {

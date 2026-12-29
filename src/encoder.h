@@ -10,6 +10,6 @@
 
 #include <Arduino.h>
 
-void encoderCommand(const char *a1);   // command 'enc' (core 0): enc | enc 0 | enc aus
+void encoderCommand(const char *a1);   // command 'enc' (core 0): enc | enc 0 | enc off
 void encoderStep();                // from loop(): report the count when it changes
 void encoderCore1Step();           // from loop1(): poll the pins and count

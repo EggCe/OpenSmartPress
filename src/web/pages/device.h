@@ -118,11 +118,11 @@ static const char WEBUI_HTML[] = R"WEBUI(<!doctype html>
     <div><div class="etikett">Letzte Hub-Kalibrierung</div><div class="motkal" id="motKal">–</div></div>
   </div>
   <div class="knoepfe">
-    <button data-c="mot kal" title="Fährt langsam auf die Matrize, merkt sich den Endpunkt (Weg 0) und fährt zurück – ohne Patrone">Hub kalibrieren</button>
-    <button data-c="mot auf 5">▲ 5 mm</button>
-    <button data-c="mot auf 1">▲ 1 mm</button>
-    <button data-c="mot ab 1">▼ 1 mm</button>
-    <button data-c="mot ab 0.1">▼ 0,1 mm</button>
+    <button data-c="mot cal" title="Fährt langsam auf die Matrize, merkt sich den Endpunkt (Weg 0) und fährt zurück – ohne Patrone">Hub kalibrieren</button>
+    <button data-c="mot up 5">▲ 5 mm</button>
+    <button data-c="mot up 1">▲ 1 mm</button>
+    <button data-c="mot down 1">▼ 1 mm</button>
+    <button data-c="mot down 0.1">▼ 0,1 mm</button>
     <button id="sfOeffnen" title="Belastet die Zelle schrittweise bis zur Zielkraft und zurück: Steifigkeit, Linearität, Hysterese – ohne Patrone">Steifigkeit prüfen …</button>
     <button class="stopp" data-c="x" title="Taste Esc">STOPP</button>
   </div>
@@ -260,9 +260,9 @@ function meldung(text,art){
   while(box.children.length>4)box.firstChild.remove();
   setTimeout(()=>el.remove(),art==="fehler"?9000:art==="warn"?6000:4000);
 }
-// Die Firmware meldet auf Deutsch: die Muster prüfen die Originaltexte
-const RM_FEHLER=/FEHLER|ALARM|Sensorfehler|Ungueltig|Unbekannt/i;
-const RM_WARN=/abgebrochen|abgelehnt|verweigert|nicht |erst |kein|zuerst|Hinweis|Warn|faehrt/i;
+// Die Firmware meldet auf Englisch: die Muster prüfen die Originaltexte
+const RM_FEHLER=/ERROR|ALARM|sensor fault|invalid|unknown/i;
+const RM_WARN=/aborted|refused|\b(not|no|first)\b|Note:|warn|Drive (still )?moving/i;
 let logGeladen=false;                                         // erste Antwort = alter Verlauf: keine Meldungen
 function rueckmeldung(zeilen){
   if(!logGeladen)return;
@@ -397,7 +397,7 @@ function motZeigen(){
 // Läuft ganz im Browser mit 'mot s <n>' und 'mp fmax'; Position in Schritten aus /daten (mot.pos),
 // Kraft = Mittel der Graphpunkte (Pico-Zeitstempel) nach der Beruhigungszeit.
 const sf={lauf:false,abbruch:false,belastet:false,fmaxAlt:null,punkte:[],erg:null,text:"",ziel:20000};
-const SF_ZIEL="Ziel erreicht",SF_KRAFT="Maximalkraft erreicht";      // Stoppgründe der Firmware (deutsch)
+const SF_ZIEL="target reached",SF_KRAFT="maximum force reached";      // Stoppgründe der Firmware (stopText() in Drive.cpp)
 const sfSchlaf=ms=>new Promise(r=>setTimeout(r,ms));
 function sfFehler(text){const e=new Error(text);e.sf=true;return e;}
 // nächste /daten-Antwort; mitAbbruch: STOPP und Verbindungsverlust beenden das Warten
@@ -455,7 +455,7 @@ async function sfStarten(){
   try{
     if(!letzt.mot.ref){
       sfText(T("Hub wird kalibriert …"));
-      await sfBefehl("mot kal");
+      await sfBefehl("mot cal");
       await sfBis(d=>d.mot.lauf,3000,T("Hub-Kalibrierung nicht gestartet – Meldung im Protokoll prüfen."));
       await sfBis(d=>!d.mot.lauf,180000,T("Hub-Kalibrierung dauert zu lange."));
       if(!letzt.mot.ref)throw sfFehler(T("Hub-Kalibrierung fehlgeschlagen – Protokoll prüfen."));
@@ -647,7 +647,7 @@ $("sfCsv").onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 };
 // Belastungsast für die Nachgiebigkeitskorrektur der Pressseite (localStorage wz_nachgiebigkeit, Format siehe press.h)
-// Außerdem die Nachgiebigkeit (1 / Steigung der Geraden) als Ausgleich beim Setzen auf dem Pico speichern ('mp nachg', 's')
+// Außerdem die Nachgiebigkeit (1 / Steigung der Geraden) als Ausgleich beim Setzen auf dem Pico speichern ('mp compl', 's')
 $("sfUebernehmen").onclick=async()=>{
   const punkte=sf.punkte.filter(p=>p.ph==="belasten").map(p=>[+p.x.toFixed(5),+p.kr.toFixed(2)]);
   if(punkte.length<3)return;
@@ -656,7 +656,7 @@ $("sfUebernehmen").onclick=async()=>{
   catch(e){meldung(T("Speichern im Browser nicht möglich."),"fehler");}
   const k=sf.erg?sf.erg.k*0.00980665:0,n=k>0?1000/k:0;      // N/mm -> µm/N
   if(!(n>0&&n<=50)){meldung(T("Nachgiebigkeit außerhalb 0–50 µm/N – Ausgleich beim Setzen nicht gesetzt."),"fehler");return;}
-  if(await befehl("mp nachg "+n.toFixed(3))&&await befehl("s"))
+  if(await befehl("mp compl "+n.toFixed(3))&&await befehl("s"))
     meldung(T("Nachgiebigkeitsausgleich beim Setzen: {0} µm/N auf dem Pico gespeichert.",n.toLocaleString(LOC(),{maximumFractionDigits:3})));
 };
 window.addEventListener("resize",sfZeichnen);

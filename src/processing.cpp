@@ -50,7 +50,7 @@ static void monitorLoad(int32_t raw) {
     if (!adcClip) { adcClip = true; immediately = true; }
   } else if (adcClip && now - clipLastMs > 500) {
     adcClip = false;
-    msg.println(F("# ADC nicht mehr uebersteuert."));
+    msg.println(F("# ADC no longer clipped."));
   }
 
   // --- Load (unfiltered single value, so that the warning comes immediately) ---
@@ -63,7 +63,7 @@ static void monitorLoad(int32_t raw) {
   else                                                              newVal = 0;
 
   if (newVal > warnLevel) immediately = true;
-  if (newVal == 0 && warnLevel > 0) msg.println(F("# Last wieder unter 100 % Nennlast."));
+  if (newVal == 0 && warnLevel > 0) msg.println(F("# Load below 100 % of the rated load again."));
   if (newVal != warnLevel) {
     // Pico 2 W: the LED is on the WLAN chip, switching is slow -> only when the state changes
     digitalWrite(LED_BUILTIN, newVal > 0 ? HIGH : LOW);
@@ -76,14 +76,14 @@ static void monitorLoad(int32_t raw) {
   lastWarningMs = now;
 
   if (adcClip) {
-    msg.printf("# !!! ADC UEBERSTEUERT (Rohwert %ld) - Bruecke/Verdrahtung pruefen (Aderbruch, Kurzschluss)!\n", (long)raw);
+    msg.printf("# !!! ADC CLIPPED (raw value %ld) - check bridge/wiring (broken wire, short circuit)!\n", (long)raw);
     return;   // the load value is invalid then anyway
   }
-  const char *note = cfg.calibrated ? "" : " [Faktor unkalibriert]";
+  const char *note = cfg.calibrated ? "" : " [factor not calibrated]";
   if (warnLevel == 2) {
-    msg.printf("# !!!!!! UEBERLAST: %.2f kg >= 120 %% Nennlast - SOFORT ENTLASTEN !!!!!!%s\n", load / 1000.0, note);
+    msg.printf("# !!!!!! OVERLOAD: %.2f kg >= 120 %% of the rated load - REMOVE THE LOAD NOW !!!!!!%s\n", load / 1000.0, note);
   } else {
-    msg.printf("# ! Warnung: %.2f kg >= 100 %% Nennlast%s\n", load / 1000.0, note);
+    msg.printf("# ! Warning: %.2f kg >= 100 %% of the rated load%s\n", load / 1000.0, note);
   }
 }
 
@@ -109,9 +109,9 @@ static void checkTimeout() {
   if (timeoutActive && now - lastTimeoutReportMs < 2000) return;
   timeoutActive = true;
   lastTimeoutReportMs = now;
-  msg.printf("# FEHLER: DRDY-Timeout - seit %lu ms kein Messwert (DRDY-Leitung/Versorgung pruefen, ggf. 'init').\n",
+  msg.printf("# ERROR: DRDY timeout - no sample for %lu ms (check DRDY line/supply, try 'init').\n",
               (unsigned long)(now - lastMeasurementMs));
-  abortJob("DRDY-Timeout");
+  abortJob("DRDY timeout");
 }
 
 void fetchSamples() {
@@ -132,7 +132,7 @@ void fetchSamples() {
     lastMeasurementMs = millis();
     if (timeoutActive) {
       timeoutActive = false;
-      msg.println(F("# Messwerte kommen wieder."));
+      msg.println(F("# Samples are arriving again."));
     }
   } else if (!compareDue()) {
     checkTimeout();

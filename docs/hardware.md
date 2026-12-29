@@ -180,6 +180,6 @@ Consequences for this setup:
 - **Path resolution:** At 5 mm pitch and 4000 ppr (800 steps/mm) one step is 1.25 µm, much finer than the
   repeatability (20–50 µm) – path values in the press curves are accurate to about ± 0.05 mm, plus the
   elastic deformation of frame and load cell under load.
-- **Speed:** rapid traverse (`vanfahrt`, `vrueck`, `vfahrt`) and `vpress` at most 100 mm/s.
+- **Speed:** rapid traverse (`vapproach`, `vreturn`, `vjog`) and `vpress` at most 100 mm/s.
 - Ball screws are not self-locking: without motor current (ENA off, emergency stop, driver alarm) the
   carriage can run down under its own weight or residual force when mounted vertically.

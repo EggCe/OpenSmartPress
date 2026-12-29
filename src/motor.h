@@ -19,7 +19,7 @@ bool motorEndpointCurrent();                                  // stroke calibrat
 float motorCompliance();                                  // compliance compensation in µm/N (0 = off)
 int32_t motorPressEndMax();                                 // furthest travel when seating (steps, with compensation)
 bool motorSimulation();                                       // simulation without a motor active
-void motorSetSimulation(bool an);                          // command 'sim an|aus'
+void motorSetSimulation(bool an);                          // command 'sim on|aus'
 void motorSimParameter(const char *name, const char *value);    // command 'sim <name> <value>' or 'sim par'
 
 // Parameters of the force model (RAM only; the press page remembers them in the browser)
