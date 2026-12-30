@@ -416,6 +416,7 @@ Simulation wird nicht geprüft.
 | `contact` | Laständerung, die als Kontakt gilt (g) | 100 |
 | `fmax` | Maximalkraft, Abwärtsfahrt stoppt sofort (g, höchstens 50 000) | 50 000 |
 | `compl` | Nachgiebigkeitsausgleich beim Setzen (µm/N, 0 = aus, höchstens 50), siehe [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) | 0 |
+| `diestop` | 1 = setzen, bis der Anschlag der Matrize erkannt wird, 0 = bis zum berechneten Endpunkt; braucht `compl`, siehe [Setzen bis zum Anschlag](#setzen-bis-zum-anschlag) | 0 |
 
 Die Schrittfrequenz liegt zwischen 16 Hz und 20 kHz. Ein Mikroschritt von 1600–3200 pro Umdrehung genügt beim
 Closed-Loop-Treiber.
@@ -621,7 +622,7 @@ Unter Einstellungen stehen diese Werte in der Karte **Setzablauf**, in drei Grup
 
 | Gruppe | Felder (Befehl) |
 |---|---|
-| Weg | Setzen ab (`mp approach`), Rückstellweg nach Kalibrieren (`mp calreturn`) – beide in mm über dem Endpunkt; Nachgiebigkeitsausgleich (`mp compl`) in µm/N |
+| Weg | Setzen ab (`mp approach`), Rückstellweg nach Kalibrieren (`mp calreturn`) – beide in mm über dem Endpunkt; Nachgiebigkeitsausgleich (`mp compl`) in µm/N; Setzen bis zum Anschlag (`mp diestop`) |
 | Geschwindigkeit | Eilgang zur Patrone (`mp vapproach`), Setzgeschwindigkeit (`mp vpress`), Rückfahrt (`mp vreturn`) in mm/s |
 | Kraft und Zeit | Kontakt ab (`mp contact`), Maximalkraft (`mp fmax`) in der gewählten Krafteinheit (der Pico rechnet in Gramm), Haltezeit (`mp hold`) in ms |
 
@@ -635,11 +636,25 @@ Setztiefe folgt der Setzkraft. Mit `mp compl <µm/N>` (Feld „Nachgiebigkeitsau
 Messwert nach: Das Setzen endet, wo Motorposition − (Kraft − Kraft beim Kalibrieren) × Nachgiebigkeit den
 kalibrierten Endpunkt erreicht, also an derselben wahren Lage des Presskopfs wie beim Kalibrieren. Steht der
 Presskopf davor auf einem Anschlag der Matrize, steigt die Kraft so steil wie am Rahmen, und das Setzen endet mit
-„Anschlag der Matrize“: bis 0,1 mm vor dem Endpunkt ab der halben Rahmensteifigkeit über 0,02 mm, bis 0,5 mm davor ab
-70 % über 0,08 mm. Die Maximalkraft stoppt
+„Anschlag der Matrize“: ab 0,5 mm vor dem Endpunkt bei 70 % der Rahmensteifigkeit über 0,08 mm. Die Maximalkraft stoppt
 weiterhin jede Fahrt. Die Kurve behält den Motorweg und endet mit Ausgleich deshalb hinter 0 (positiver Weg); „Nachgiebigkeit abziehen“
 unter Einstellungen › Auswertung zeigt den wahren Weg. `over` (Überlauf der Kalibrierung) kann auf dem Standard von
 10 Schritten bleiben. 0 = aus (Setzen bis zur kalibrierten Motorposition wie bisher).
+
+### Setzen bis zum Anschlag
+
+Bei einer Handmatrize, deren Kappe auf dem Matrizenkörper aufsitzt, legt die Matrize selbst die Setztiefe fest:
+Weiterdrücken erhöht nur die Kraft. Für solche Matrizen „Setzen bis zum Anschlag“ einschalten (`mp diestop 1`, dann
+`s`). Die Presse hält dann nicht am berechneten Endpunkt, sondern fährt weiter, bis der Anschlag erkannt wird, höchstens
+0,5 mm über den Endpunkt hinaus. Dafür ist der Nachgiebigkeitsausgleich nötig (`mp compl`, Wert aus der
+Steifigkeitsprüfung, typisch 2,6–3,0 µm/N); ohne ihn bleibt START gesperrt. Ein zu hoher Wert macht die Erkennung
+empfindlicher und kann Fehlalarme auslösen.
+
+Endet die Pressung ohne erkannten Anschlag (Reserveweg aufgebraucht oder Maximalkraft), wird die Patrone als
+**„Nicht aufgesessen“** markiert und zählt nicht in der Statistik. Dann von Hand prüfen. Noch einmal pressen ist kein
+Beweis: Das Geschoss sitzt schon fest, die Kraft steigt deshalb so steil wie am Anschlag. Erkannt wird der Anschlag erst
+nach etwa 20–25 N Kraftanstieg, die Endkraft ist also höher als beim Halt am Endpunkt; `fmax` muss deutlich darüber
+liegen. Für Matrizen ohne mechanischen Anschlag nicht verwenden: Das Geschoss säße dort bis zu 0,5 mm zu tief.
 
 Geänderte Felder sind gelb markiert, Werte außerhalb des erlaubten Bereichs rot (dann ist „Übernehmen“ gesperrt).
 „Übernehmen“ (oder Enter im Feld) sendet nur die geänderten Werte, „Verwerfen“ setzt sie auf die Werte des Pico

@@ -140,7 +140,7 @@ function status(){
   const L=BATCHES.get(active);
   return {t:0,ready:0,reason:"",state:"ready",busy:0,alarm:0,fw:"",fwd:"",ok:1,rate:0,cal:1,job:0,ref:0,sim:0,setup:3,
     pos:null,force:0,load:0,end:{cur:0,depth:null,end:null,force:null},
-    par:{approach:5,vpress:1,vapproach:5,vreturn:5,calreturn:0,hold:0,compliance:0,fmax:500,contact:2,vjog:5,spmm:0},
+    par:{approach:5,vpress:1,vapproach:5,vreturn:5,calreturn:0,hold:0,compliance:0,diestop:0,fmax:500,contact:2,vjog:5,spmm:0},
     simp:{tool:0,path:0,fmin:0,fmax:0,noise:0,crack:0,peak:0,pathmax:45},
     batch:L?{id:L.r.lid,name:L.r.name,n:entries(L)}:null,storage:storageInfo(),raw:null,
     press:{running:0,id:0,s:0,d:0,from:0,p:[]},ln:0};

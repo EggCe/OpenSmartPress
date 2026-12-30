@@ -4,10 +4,11 @@
  * Once the press head sits on the die, only the frame gives: the force rises as steeply as the frame
  * stiffness (1 / compliance). The compensated target then recedes downwards exactly as fast as the motor
  * moves - the remaining travel no longer shrinks. Without die stop detection the move ends only at the
- * maximum force. Hence two checks (force rise over a path window):
- *   short: 0.02 mm, half the frame stiffness, only within 0.1 mm before the target (fast)
- *   long:  0.08 mm, 70 % of the frame stiffness, already within 0.5 mm before the target. The long window
- *          reliably tells the stop from stick-slip while seating (checked on 45 recorded rounds, tests/host).
+ * maximum force. Hence the force rise over a path window: 0.08 mm, 70 % of the frame stiffness, within
+ * 0.5 mm before the target. This tells the stop from stick-slip while seating (checked on 45 recorded rounds,
+ * tests/host).
+ * Do not shorten the window: an additional 0.02 mm window (3.3 N at 3 um/N) took the normal force ripple of
+ * 2-4 N for the stop and ended all 47 presses of a session 0.02-0.09 mm before the target (2026-12-30).
  *
  * check() runs in the ADC interrupt (core 1): integers only, everything inline. No Arduino dependency,
  * so that tests/host can check it on a PC.
@@ -38,9 +39,6 @@ struct DieStopGuard {
     g.range = (int32_t)lround(rangeMm * stepsPerMm);
     return g;
   }
-  static Limit limitShort(double stepsPerCount, double stepsPerMm) {
-    return limit(stepsPerCount, stepsPerMm, 0.02, 0.5, 0.1, 32);
-  }
   static Limit limitLong(double stepsPerCount, double stepsPerMm) {
     return limit(stepsPerCount, stepsPerMm, 0.08, 0.7, 0.5, N - 8);
   }
@@ -52,8 +50,7 @@ struct DieStopGuard {
   void start(int32_t position) { pos = position; count = 0; }
 
   // New sample: position p, load m, remaining travel to the compensated target. true = die stop detected
-  inline __attribute__((always_inline)) bool check(int32_t p, int32_t m, int32_t remaining, const Limit &shortLimit,
-                                                    const Limit &longLimit) {
+  inline __attribute__((always_inline)) bool check(int32_t p, int32_t m, int32_t remaining, const Limit &longLimit) {
     if (p > pos) {                      // new position(s): enter the load
       int32_t q = pos;
       if (p - q > N) q = p - N;
@@ -61,7 +58,7 @@ struct DieStopGuard {
       count += p - pos;
       pos = p;
     }
-    return steep(p, m, remaining, shortLimit) || steep(p, m, remaining, longLimit);
+    return steep(p, m, remaining, longLimit);
   }
 
  private:

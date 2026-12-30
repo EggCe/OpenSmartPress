@@ -17,6 +17,7 @@ void motorParameter(const char *name, const char *value);      // command 'mp'
 double motorMaxForceG();                                      // effective maximum force (<= rated load)
 bool motorEndpointCurrent();                                  // stroke calibrated since power-on
 float motorCompliance();                                  // compliance compensation in µm/N (0 = off)
+bool motorDieStopMode();                                  // seat until the die stop is detected ('mp diestop 1')
 int32_t motorPressEndMax();                                 // furthest travel when seating (steps, with compensation)
 bool motorSimulation();                                       // simulation without a motor active
 void motorSetSimulation(bool an);                          // command 'sim on|aus'

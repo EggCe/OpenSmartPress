@@ -146,9 +146,11 @@ values, `ads.sampleRate()` returns the actual rate (× fCLKIN/7.68 MHz), `ads.ra
   `PRESS_DONE`/`PRESS_ERROR`. Compliance compensation (`mp compl` µm/N in `Settings::compliance1000`, 0 = off):
   core 0 sends `Param::comp*`/`block*`/`pressEndMax` (`setCompensation()` in `motor.cpp`); `sampleIsr()` stops
   `PR_PRESSING` where `pos − (load − calForce) × compliance ≥ pressEnd` (`StopReason::TARGET`) or on a frame-steep force
-  rise before it (`StopReason::DIE_STOP`, `drivers/DieStopGuard.h`: 0.02 mm window within 0.1 mm, 0.08 mm window within
-  0.5 mm; at the stop the compensated target recedes as fast as the motor moves, so without it only max force ends the
-  move). The recording range runs to `motorPressEndMax()`. During pressing/holding `sampleIsr()` pushes `{t, pos, load counts, phase}` into an
+  rise before it (`StopReason::DIE_STOP`, `drivers/DieStopGuard.h`: 0.08 mm window within 0.5 mm, no shorter one: force
+  ripple triggered it; at the stop the compensated target recedes as fast as the motor moves, so without it only max force ends the
+  move). `mp diestop 1` (`OPTION_DIE_STOP` in `Settings::setupFlags`, needs `compl`) ignores the target and goes on to the
+  detected stop, at most `DIE_STOP_RESERVE_MM` beyond it (`Param::pressBeyond`); any other end is saved as
+  `PRESS_NOT_SEATED`. The recording range runs to `motorPressEndMax()`. During pressing/holding `sampleIsr()` pushes `{t, pos, load counts, phase}` into an
   SPSC ring (`getRecorded()`), so force and position come from the same ISR.
 - **Core 0** (`src/press.cpp`): start checks (`pressReady()` — includes "stroke calibrated this power cycle",
   `motorEndpointCurrent()`), bins samples into ≤ `PRESS_POINTS_MAX` path segments, computes per-press statistics

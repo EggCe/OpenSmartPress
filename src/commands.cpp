@@ -58,7 +58,7 @@ static void showHelp() {
   msg.println(F("#      mot down|up <mm>   jog; 'mot s <n>' = n steps (+ down)"));
   msg.println(F("#      mot zero|on|off    set position 0 / motor current on / off"));
   msg.println(F("#      mot stop           stop (also 'x' and the STOP button)"));
-  msg.println(F("#      mp [name value]    show or set drive and press parameters (approach, vpress, vapproach, vreturn, hold, calreturn, compl ...)"));
+  msg.println(F("#      mp [name value]    show or set drive and press parameters (approach, vpress, vapproach, vreturn, hold, calreturn, compl, diestop ...)"));
   msg.println(F("#      setup              state of the setup (assistant: web page /setup)"));
   msg.println(F("#      setup drive ok     mark direction and travel of the drive as checked (otherwise no 'mot cal'/pressing)"));
   msg.println(F("#      setup done | reset complete / reset the setup (then 's')"));

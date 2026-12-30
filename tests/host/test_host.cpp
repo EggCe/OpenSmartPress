@@ -327,18 +327,17 @@ enum class EndKind { CURVE, TARGET, DIE_STOP };
 struct PressRun { EndKind end; int32_t pos; double forceN; };
 // force[i] = N at position start + i; umN = compliance, refN = force at the calibrated endpoint
 static PressRun runPress(const std::vector<double> &force, int32_t start, int32_t calEnd, double spmm, double umN,
-                         double refN) {
+                         double refN, double beyondMm = 0.0) {
   const double countsPerN = 1190.0;                              // counts per N (11.67 counts/g)
   const double stepsPerCountNm = umN * 1e-3 * spmm / countsPerN;
-  const DieStopGuard::Limit shortLimit = DieStopGuard::limitShort(stepsPerCountNm, spmm);
   const DieStopGuard::Limit longLimit = DieStopGuard::limitLong(stepsPerCountNm, spmm);
   static DieStopGuard w;
   w.start(start - 1);
   for (size_t i = 0; i < force.size(); i++) {
     const int32_t p = start + (int32_t)i, m = (int32_t)lround(force[i] * countsPerN);
     const int32_t remaining = calEnd + (int32_t)floor((m - refN * countsPerN) * stepsPerCountNm) - p;
-    if (remaining <= 0) return {EndKind::TARGET, p, force[i]};
-    if (w.check(p, m, remaining, shortLimit, longLimit)) return {EndKind::DIE_STOP, p, force[i]};
+    if (remaining + (int32_t)lround(beyondMm * spmm) <= 0) return {EndKind::TARGET, p, force[i]};
+    if (w.check(p, m, remaining, longLimit)) return {EndKind::DIE_STOP, p, force[i]};
   }
   return {EndKind::CURVE, start + (int32_t)force.size() - 1, force.back()};
 }
@@ -363,9 +362,34 @@ static void testDieStop() {
   n = 100.0;
   for (int32_t p = -2000; p < 1500; p++) { n += 80.0 / spmm; f.push_back(n); }
   CHECK(runPress(f, -2000, 45, spmm, 2.6, 20.0).end == EndKind::TARGET);
+  // Seating until the die stop: a stop 0.2 mm beyond the target is reached, without a stop it ends at the reserve
+  f.clear();
+  n = 100.0;
+  dieStopAt = 0;
+  for (int32_t p = -2000; p < 2500; p++) {
+    const double remaining = 45 + (n - 20.0) * 2.6e-3 * spmm - p;
+    if (!dieStopAt && remaining <= -0.2 * spmm) dieStopAt = p;
+    n += (dieStopAt ? 500.0 : 10.0) / spmm;
+    f.push_back(n);
+  }
+  CHECK(runPress(f, -2000, 45, spmm, 2.6, 20.0).end == EndKind::TARGET);
+  const PressRun u = runPress(f, -2000, 45, spmm, 2.6, 20.0, 0.5);
+  CHECK(u.end == EndKind::DIE_STOP && u.pos > dieStopAt && u.pos <= dieStopAt + 65);
+  f.assign(4500, 158.0);
+  const PressRun o = runPress(f, -2000, 45, spmm, 2.6, 72.3, 0.5);
+  CHECK(o.end == EndKind::TARGET);
+  CHECK(o.pos == 45 + (int32_t)floor((158.0 - 72.3) * 2.6e-3 * spmm) + 400);
+
+  // Force ripple while seating (4 N rise over 0.02 mm every 0.1 mm, as recorded on 2026-12-30) is no die stop
+  f.clear();
+  for (int32_t p = -2000; p < 1500; p++) {
+    const int32_t k = (p + 2000) % 80;
+    f.push_back(158.0 + (k < 16 ? 4.0 * k / 16 : 4.0 * (80 - k) / 64));
+  }
+  CHECK(runPress(f, -2000, 45, spmm, 3.0, 72.3).end == EndKind::TARGET);
   // the windows stay within the ring at every resolution
   for (double s : {1.0, 320.0, 800.0, 100000.0})
-    CHECK(DieStopGuard::limitLong(1e-3, s).window < DieStopGuard::N && DieStopGuard::limitShort(1e-3, s).window >= 2);
+    CHECK(DieStopGuard::limitLong(1e-3, s).window < DieStopGuard::N && DieStopGuard::limitLong(1e-3, s).window >= 2);
 }
 
 // 45 real presses: 14 ran past the die stop up to the maximum force (50 kg), 31 ended correctly.
@@ -412,6 +436,9 @@ static void testDieStopRecorded() {
       }
       const int32_t start = (int32_t)lround((startMm - 0.5 * pointMm) * spmm);
       const PressRun e = runPress(f, start, calEnd, spmm, umN, calEnd / spmm / (umN * 1e-3));
+      // Seating until the die stop (reserve 0.5 mm): real stops are found, normal seating raises no false alarm
+      const PressRun s = runPress(f, start, calEnd, spmm, umN, 72.3, 0.5);
+      CHECK(s.end == (b[16] == 3 ? EndKind::DIE_STOP : EndKind::CURVE));
       if (b[16] == 3) {                                     // ended at the maximum force
         force++;
         CHECK(e.end == EndKind::DIE_STOP);

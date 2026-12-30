@@ -405,7 +405,7 @@ Stopp jederzeit mit `x`, der Esc-Taste im Browser, dem STOPP-Knopf oder dem STOP
 | `mot down <mm>` / `mot up <mm>` / `mot s <n>` | Tippbetrieb |
 | `mot zero` / `mot on` / `mot off` | Position 0 setzen, Motorstrom ein/aus |
 | `mot stop` | anhalten (auch `x` und STOPP-Taster) |
-| `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsearch vjog acc stroke over contact fmax calreturn approach vpress vapproach vreturn hold compl` |
+| `mp` / `mp <name> <wert>` | Parameter anzeigen/setzen: `spmm dir inv ena alm vsearch vjog acc stroke over contact fmax calreturn approach vpress vapproach vreturn hold compl diestop` |
 | `setup` | Stand der Einrichtung (WLAN, Waage, Antrieb, Antrieb geprüft, Hub, abgeschlossen) |
 | `setup drive ok` | Richtung und Weg des Antriebs als geprüft markieren (nötig für `mot cal` und Setzen; danach `s`) |
 | `setup done` / `setup reset` | Einrichtung abschließen (nur wenn alles erledigt ist) / zurücksetzen (Assistent und Antriebsprüfung neu); danach `s` |
@@ -428,6 +428,9 @@ Bei der ersten Inbetriebnahme führt der Einrichtungs-Assistent (Einstellungen �
    Durchbiegung des Rahmens bei der aktuellen Kraft tiefer (Nachgiebigkeit × (Kraft − Kraft beim Kalibrieren)), damit
    jede Patrone bis zum Endpunkt der Matrize gesetzt wird; ein Anschlag der Matrize (Kraft steigt so steil wie am
    Rahmen) beendet das Setzen früher.
+   Für Matrizen, deren Kappe das Setzen mechanisch beendet, setzt **`mp diestop 1`** bis zu diesem erkannten Anschlag (bis
+   0,5 mm hinter den Endpunkt); eine Pressung ohne erkannten Anschlag bekommt den Status „not seated“ (nicht aufgesessen)
+   und zählt nicht in der Statistik.
 
 Jede Pressung wird als Kurve **Kraft über Weg** gezeichnet und sofort im Flash gespeichert (ca. 200 Pressungen).
 Alle Pressungen einer Sitzung liegen übereinander; ein Klick auf eine Kurve oder Tabellenzeile zeigt Spitzenkraft,

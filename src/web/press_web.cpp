@@ -72,7 +72,7 @@ static void webPressStatus() {
   jsonf("\"fw\":\"%s\",\"fwd\":\"%s\",", FW_VERSION, fwDate());
   jsonf("\"ok\":%u,\"rate\":%g,\"cal\":%u,\"job\":%u,\"ref\":%u,\"sim\":%u,\"setup\":%u,",
         adsOk ? 1u : 0u, (double)ads.sampleRate(), (unsigned)cfg.calibrated, jobRunning() ? 1u : 0u,
-        s.referenced ? 1u : 0u, motorSimulation() ? 1u : 0u, (unsigned)cfg.setupFlags);
+        s.referenced ? 1u : 0u, motorSimulation() ? 1u : 0u, (unsigned)(cfg.setupFlags & (SETUP_DRIVE_CHECKED | SETUP_DONE)));
   jsonNumber("pos", mot.stepsPerMm > 0.0f ? (float)(s.position / spmm) : NAN, 3);
   jsonNumber("force", adsOk ? (float)(toGrams(filterMean()) * N_PER_GRAM) : NAN, 2);
   jsonNumber("load", (float)(s.loadCounts / absFactor * N_PER_GRAM), 2);
@@ -88,6 +88,7 @@ static void webPressStatus() {
   jsonNumber("calreturn", mot.calReturn100 * 0.01f, 2);
   jsonf("\"hold\":%lu,", (unsigned long)pres.holdMs);
   jsonNumber("compliance", motorCompliance(), 3);
+  jsonf("\"diestop\":%u,", motorDieStopMode() ? 1u : 0u);
   jsonNumber("fmax", (float)(motorMaxForceG() * N_PER_GRAM), 1);
   jsonNumber("contact", mot.contactG * N_PER_GRAM, 2);
   jsonNumber("vjog", mot.vJogMmS, 2);
@@ -325,7 +326,7 @@ static const char *decimalComma(char *buf, size_t n, float v, uint8_t decimals) 
 }
 
 static const char *statusText(uint8_t s) {
-  return s == PRESS_OK ? "OK" : s == PRESS_APPROACH_FORCE ? "force during approach" : s == PRESS_DELETED ? "deleted" : "aborted";
+  return s == PRESS_OK ? "OK" : s == PRESS_APPROACH_FORCE ? "force during approach" : s == PRESS_DELETED ? "deleted" : s == PRESS_NOT_SEATED ? "not seated" : "aborted";
 }
 
 // Read all presses of a batch one after another

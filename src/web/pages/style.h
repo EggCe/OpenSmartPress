@@ -120,7 +120,7 @@ textarea{padding:8px 10px}
 select:focus,input:focus,textarea:focus{border-color:var(--accent2);box-shadow:0 0 0 3px var(--glow)}
 input[type=number]{width:96px;text-align:right}
 input[type=checkbox]{accent-color:var(--accent2);width:18px;height:18px;margin:0}
-input.changed{border:2px solid var(--warn)}
+input.changed,select.changed{border:2px solid var(--warn)}
 input.invalid{border:2px solid var(--error);box-shadow:0 0 0 3px rgba(var(--errorRgb),.18)}
 button{background:transparent;color:var(--text);border:1px solid var(--border2);border-radius:10px;min-height:40px;padding:0 16px;
 font:inherit;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}

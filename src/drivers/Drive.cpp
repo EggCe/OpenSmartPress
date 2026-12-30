@@ -104,7 +104,8 @@ static volatile bool      compActive = false;
 static DieStopGuard   dieStop;
 
 // Simulation (core 1; the model is read in the ADC interrupt)
-static const float SIM_TOOL_G_PER_STEP = 20.0f;   // stiffness of the virtual tool
+static const float SIM_TOOL_G_PER_MM = 50000.0f;   // stiffness of the virtual tool (approx. 490 N/mm as on the real frame)
+static float simToolPerStep = 0.0f;               // the same in g per step
 static int32_t     simTool = 0;                      // position of the upper edge of the tool (steps)
 static int32_t     simTop = 0;                          // upper edge of the workpiece
 static float       simInvPath = 1.0f;                     // 1 / (simTool - simTop)
@@ -191,7 +192,7 @@ static int32_t __not_in_flash_func(simLoad)() {
     if (x > simCrackX) s *= 1.0f - 0.15f / (1.0f + 80.0f * (x - simCrackX));
     g += simFpeak * s;
   }
-  if (p > simTool) g += SIM_TOOL_G_PER_STEP * (float)(p - simTool);
+  if (p > simTool) g += simToolPerStep * (float)(p - simTool);
   g += P.simNoiseG * (simRandomF() + simRandomF() - 1.0f);
   const float c = g * P.countsPerGram;
   return (int32_t)(c >= 0.0f ? c + 0.5f : c - 0.5f);          // rounded, without lroundf() from flash
@@ -202,7 +203,7 @@ static void simInsertPart() {
   float height = P.simHeightMm * P.stepsPerMm * (0.97f + 0.06f * simRandomF());
   // never beyond the approach point, otherwise the rapid move already hits the workpiece
   if (P.pressApproach < 0 && height > -0.98f * (float)P.pressApproach) height = -0.98f * (float)P.pressApproach;
-  float fmax = P.simFmaxG - 500.0f;                      // room for tool contact (approx. 16 steps) and noise
+  float fmax = P.simFmaxG - 1000.0f;                     // room for tool contact (approx. 16 steps) and noise
   if (fmax < P.simFminG) fmax = P.simFminG;
   const float fpeak = P.simFminG + (fmax - P.simFminG) * simRandomF();
   // a fraction simCrackFraction of the presses gets a crack between 30 and 80 % of the path
@@ -230,6 +231,7 @@ static void applyParameters(const Param &newVal) {
   if (newVal.simulation != P.simulation) loadFilter.set(newVal.simulation ? 0 : (sensorRaw - newVal.tare) * newVal.sign);
   else if (!newVal.simulation && samplesSeen) loadFilter.changeReference(P.tare, P.sign, newVal.tare, newVal.sign);
   loadMean = loadFilter.mean();
+  simToolPerStep = newVal.stepsPerMm > 0.0f ? SIM_TOOL_G_PER_MM / newVal.stepsPerMm : 0.0f;
   P = newVal;
   restore_interrupts(irq);
   if (!initOk) return;
@@ -687,8 +689,8 @@ static inline __attribute__((always_inline)) void checkCompensation(int32_t m) {
   const int32_t p = pos;
   const int32_t comp = (int32_t)(((int64_t)(m - P.compRef) * P.compQ20) >> 20);
   const int32_t remaining = P.pressEnd + comp - p;              // steps to the compensated target
-  if (remaining <= 0) { halt(StopReason::TARGET); return; }
-  if (dieStop.check(p, m, remaining, P.blockShort, P.blockLong)) halt(StopReason::DIE_STOP);
+  if (remaining + P.pressBeyond <= 0) { halt(StopReason::TARGET); return; }   // seat until the die stop: with reserve
+  if (dieStop.check(p, m, remaining, P.blockLong)) halt(StopReason::DIE_STOP);
 }
 
 void __not_in_flash_func(sampleIsr)(uint32_t tMicros, int32_t counts) {

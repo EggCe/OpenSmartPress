@@ -21,6 +21,8 @@ Sprachprüfung laufen durch; auf echter Hardware ist noch nichts geprüft.
 - [ ] Motor stoppt bei Kontakt bzw. Maximalkraft (Kraftüberwachung im ADC-Interrupt)
 - [ ] Nachgiebigkeitsausgleich: Setzen auf den Anschlag der Matrize endet mit „Anschlag der Matrize“ statt bei der
       Maximalkraft (zuerst mit kleinem `mp fmax`); normale Patronen enden weiter am Ziel
+- [ ] `mp diestop 1`: Patronen enden mit „die stop“, lassen sich danach nicht mehr nachdrücken; ohne erkannten
+      Anschlag „Nicht aufgesessen“
 - [ ] Direkt nach einer neuen Tara mit anderer Last `mot cal`: Kontakt erst am Werkzeug, nicht in der Luft
 - [ ] Pressung mit `sim on`, Sitzung speichern (Flash-Schreiben bei angehaltenem Kern 1),
       auf der Pressseite wird die Rohdaten-CSV angeboten (Puffer jetzt 16384 Werte)

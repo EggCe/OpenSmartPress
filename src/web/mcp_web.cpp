@@ -92,7 +92,7 @@ static const char TOOLS[] = R"J({"tools":[
 "inputSchema":{"type":"object","properties":{},"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}},
 {"name":"batch_overview","title":"Statistics of a batch",
-"description":"Statistics per press of a batch, in pages (from, max; next_nr for the next page, null = end). Fields per press: nr, time_unix, status (OK / aborted / force during approach), end_reason, contact, simulated, contactMm, endMm, depthMm (press depth), fmaxN and fmaxMm (highest force and the path there), fendN (force at the end point), fholdN (after the hold time), fmeanN / fsigmaN / fminN / frangeN (from contact to end point; fmeanN = neck tension), workJ, pressTimeS, cycleTimeS, samples, lost, points, tare, factor, sps, vPressMmS, approachMm, holdMs. extra = data of the press page, stored with German keys: lad (load data: kaliber cartridge, geschoss bullet, huelse case, pulver powder, ladung charge, zuender primer, ...), sort (sorting: kw metric, modus mode, soll target, a/b limits), nh (next case), ve (velocity unit), p = per press number {h case, v v0/MV, c CBTO, f flyer, b remark}, stand (range data).",
+"description":"Statistics per press of a batch, in pages (from, max; next_nr for the next page, null = end). Fields per press: nr, time_unix, status (OK / aborted / force during approach / not seated = no die stop detected although seating to the die stop is on), end_reason, contact, simulated, contactMm, endMm, depthMm (press depth), fmaxN and fmaxMm (highest force and the path there), fendN (force at the end point), fholdN (after the hold time), fmeanN / fsigmaN / fminN / frangeN (from contact to end point; fmeanN = neck tension), workJ, pressTimeS, cycleTimeS, samples, lost, points, tare, factor, sps, vPressMmS, approachMm, holdMs. extra = data of the press page, stored with German keys: lad (load data: kaliber cartridge, geschoss bullet, huelse case, pulver powder, ladung charge, zuender primer, ...), sort (sorting: kw metric, modus mode, soll target, a/b limits), nh (next case), ve (velocity unit), p = per press number {h case, v v0/MV, c CBTO, f flyer, b remark}, stand (range data).",
 "inputSchema":{"type":"object","properties":{"batch":{"type":"integer","minimum":1,"description":"batch id from list_batches; missing = active batch"},"from":{"type":"integer","minimum":1,"description":"first press number, default 1"},"max":{"type":"integer","minimum":1,"maximum":500,"description":"at most this many presses, default 100"},"extra":{"type":"boolean","description":"also send the extra data of the press page, default true"}},"additionalProperties":false},
 "annotations":{"readOnlyHint":true,"openWorldHint":false}},
 {"name":"press_curve","title":"Force-path curve of a press",
@@ -146,7 +146,7 @@ static const char *sensorText(uint8_t s) {
 }
 
 static const char *statusText(uint8_t s) {
-  return s == PRESS_OK ? "OK" : s == PRESS_APPROACH_FORCE ? "force during approach" : s == PRESS_DELETED ? "deleted"
+  return s == PRESS_OK ? "OK" : s == PRESS_APPROACH_FORCE ? "force during approach" : s == PRESS_DELETED ? "deleted" : s == PRESS_NOT_SEATED ? "not seated"
                                                                                                   : "aborted";
 }
 
@@ -289,7 +289,8 @@ static void toolConfiguration() {
         (double)mot.strokeMm, mot.contactG * N, mot.maxForceG * N, motorMaxForceG() * N);
   jsonf("\"overtravel_steps\":%ld,\"dir_down\":%u,\"inverted\":%u,\"ena_mode\":%u,\"alm_mode\":%u,\"cal_return_mm\":%.2f,",
         (long)mot.overSteps, mot.dirDown, mot.inverted, mot.enaMode, mot.almMode, mot.calReturn100 * 0.01);
-  number("compliance_compensation_um_per_N", motorCompliance(), 3, false);
+  number("compliance_compensation_um_per_N", motorCompliance(), 3);
+  jsonf("\"seat_to_die_stop\":%s", yesNo(motorDieStopMode()));
   jsonf("},");
 
   jsonf("\"stroke_calibration\":{\"valid\":%s,\"since_power_on\":%s,\"ended_by\":\"%s\",", yesNo(mot.calValid),

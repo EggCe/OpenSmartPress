@@ -33,7 +33,7 @@ struct Settings {
   uint8_t  calibrated;    // 1 = factor comes from calibration/input
   uint8_t  drateCode;     // DRATE register
   uint8_t  mode;         // output mode
-  uint8_t  setupFlags;   // first start-up: bits SETUP_* (0 in older blocks = nothing done)
+  uint8_t  setupFlags;   // first start-up: bits SETUP_*, plus OPTION_DIE_STOP (0 in older blocks = nothing done)
   uint16_t compliance1000;     // compliance of frame + die in 0.001 µm/N for the compensation when seating
                           // ('mp compl', 0 = off; 0 in older blocks)
   uint32_t crc;
@@ -45,6 +45,9 @@ constexpr uint8_t SETUP_DRIVE_CHECKED = 0x01;   // direction and travel per mm c
                                                   // without it: no 'mot cal', no pressing (except simulation).
                                                   // 'mp spmm/dir/inv' with a new value clears the bit.
 constexpr uint8_t SETUP_DONE           = 0x02;   // setup assistant completed ('setup done')
+
+// Same byte, no setup step: seat until the die stop is detected ('mp diestop'), needs a compliance ('mp compl')
+constexpr uint8_t OPTION_DIE_STOP      = 0x04;
 
 // Drive settings in flash (separate block from address 64, 64 bytes)
 struct MotorSettings {

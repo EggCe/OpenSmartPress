@@ -72,8 +72,8 @@ struct Param {
   int32_t  compQ20  = 0;      // compliance in steps per count x 2^20 (0 = off)
   int32_t  compRef  = 0;      // load at the calibrated endpoint (counts above tare)
   int32_t  pressEndMax = 0;      // furthest travel while pressing (pressEnd + largest compensation)
-  DieStopGuard::Limit blockShort;   // die stop detection: short window close to the target ...
-  DieStopGuard::Limit blockLong;   // ... and long window starting further before it
+  int32_t  pressBeyond = 0;      // > 0: seat until the die stop - halt at the target only this many steps beyond it
+  DieStopGuard::Limit blockLong;   // die stop detection while pressing
   // Simulation without motor and load: the force is calculated from the position in the ADC interrupt
   uint8_t  simulation     = 0;
   float    countsPerGram = 16.1f; // |factor|, converts the simulated force to counts

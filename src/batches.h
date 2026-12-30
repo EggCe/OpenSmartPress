@@ -37,7 +37,8 @@ enum PressStatus : uint8_t {
   PRESS_OK = 0,           // pressed to the endpoint or maximum force and returned
   PRESS_ABORTED = 1,      // aborted (stop, button, alarm, samples)
   PRESS_APPROACH_FORCE = 2, // maximum force already in the rapid move (approach point too low?)
-  PRESS_DELETED = 3      // deleted: only a tombstone in the index, curve removed
+  PRESS_DELETED = 3,     // deleted: only a tombstone in the index, curve removed
+  PRESS_NOT_SEATED = 4   // 'mp diestop 1': ended without a detected die stop, returned normally
 };
 
 // Header of a press (128 bytes). Paths in mm relative to the tool endpoint (+ = deeper).

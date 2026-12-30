@@ -189,7 +189,7 @@ static void webData() {
         cfg.calibrated);
   jsonf("\"filter\":%g,\"filter_actual\":%.4f,\"mode\":%u,\"pga\":%u,\"rated\":%.0f,\"graph_n\":%lu,\"setup\":%u},",
         cfg.filterMs / 1000.0, cfg.filterMs ? filterSeconds() : 0.0, cfg.mode, ads.gain(),
-        RATED_LOAD_G, (unsigned long)graphLength, cfg.setupFlags);
+        RATED_LOAD_G, (unsigned long)graphLength, cfg.setupFlags & (SETUP_DRIVE_CHECKED | SETUP_DONE));
   jsonf("\"ok\":%u,\"cont\":%u,\"w\":%.2f,\"job\":%u,\"lost\":%lu,\"ringmax\":%lu,\"rssi\":%ld,\"ws\":%g,",
         adsOk ? 1 : 0, ads.isContinuous() ? 1 : 0, filterMean(), jobRunning() ? 1 : 0,
         (unsigned long)ads.overruns(), (unsigned long)ads.ringMaximum(), wifiRssi(), webStatSec);

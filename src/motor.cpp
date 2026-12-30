@@ -93,6 +93,8 @@ float motorCompliance() {
   return n <= COMPLIANCE_MAX_UM_N ? n : COMPLIANCE_MAX_UM_N;
 }
 
+bool motorDieStopMode() { return (cfg.setupFlags & OPTION_DIE_STOP) != 0; }
+
 // Compliance compensation when seating: the frame (spindle, load cell, die) springs back under the seating
 // force, by 0.65 mm at 2.6 µm/N and 250 N. During calibration calForceG acted at the endpoint, so the target
 // is lowered by (force - calForceG) x compliance; core 1 recalculates this for every sample. In addition the
@@ -101,6 +103,7 @@ float motorCompliance() {
 static void setCompensation(drive::Param &p) {
   p.compQ20 = 0;
   p.pressEndMax = mot.calEnd;
+  p.pressBeyond = 0;
   const double absFactor = fabs((double)cfg.factor);
   const double compliance = motorCompliance();
   if (!(compliance > 0.0) || !(absFactor > 0.0) || !(mot.stepsPerMm > 0.0f) || !mot.calValid) return;
@@ -111,7 +114,10 @@ static void setCompensation(drive::Param &p) {
   p.compRef = (int32_t)lround(mot.calForceG * absFactor);
   const long extra = lround((double)(p.maxCounts - p.compRef) * stepsPerCountNm) + 1;
   if (extra > 0) p.pressEndMax = mot.calEnd + (int32_t)extra;
-  p.blockShort = DieStopGuard::limitShort(stepsPerCountNm, mot.stepsPerMm);
+  if (motorDieStopMode()) {                       // seat until the die stop: the calculated end point is not the end
+    p.pressBeyond = (int32_t)lroundf(DIE_STOP_RESERVE_MM * mot.stepsPerMm);
+    p.pressEndMax += p.pressBeyond;
+  }
   p.blockLong = DieStopGuard::limitLong(stepsPerCountNm, mot.stepsPerMm);
 }
 
@@ -394,6 +400,8 @@ void motorParameter(const char *name, const char *value) {
     msg.printf("#  hold      %10lu  ms hold time at the endpoint\n", (unsigned long)pres.holdMs);
     msg.printf("#  compl     %10.3f  um/N compliance compensation when seating (stiffness check, 0 = off, max. %.0f)\n",
                 motorCompliance(), COMPLIANCE_MAX_UM_N);
+    msg.printf("#  diestop   %10u  1 = seat until the die stop is detected (needs compl), 0 = to the end point\n",
+                motorDieStopMode() ? 1u : 0u);
     msg.printf("#  vapproach %10.2f  mm/s pressing: approach down to the approach point\n", pres.vApproachMmS);
     msg.printf("#  vreturn   %10.2f  mm/s pressing: return\n", pres.vReturnMmS);
     if (mot.stepsPerMm > 0.0f) {
@@ -426,6 +434,10 @@ void motorParameter(const char *name, const char *value) {
   else if (strcmp(name, "hold") == 0)    { ok = ok && w >= 0.0f && w <= 60000.0f; if (ok) pres.holdMs = (uint32_t)lroundf(w); }
   else if (strcmp(name, "vapproach") == 0) { ok = ok && w >= PRESS_V_MIN_MMS && w <= PRESS_V_MAX_MMS; if (ok) pres.vApproachMmS = w; }
   else if (strcmp(name, "compl") == 0)   { ok = ok && w >= 0.0f && w <= COMPLIANCE_MAX_UM_N; if (ok) cfg.compliance1000 = (uint16_t)lroundf(w * 1000.0f); }
+  else if (strcmp(name, "diestop") == 0) {
+    ok = ok && (w == 0.0f || w == 1.0f);
+    if (ok) cfg.setupFlags = (uint8_t)(w == 1.0f ? cfg.setupFlags | OPTION_DIE_STOP : cfg.setupFlags & ~OPTION_DIE_STOP);
+  }
   else if (strcmp(name, "vreturn") == 0)  { ok = ok && w >= PRESS_V_MIN_MMS && w <= PRESS_V_MAX_MMS; if (ok) pres.vReturnMmS = w; }
   else { msg.printf("# Unknown parameter '%s' ('mp' shows all).\n", name); return; }
   if (!ok) { msg.printf("# Invalid value for '%s' ('mp' shows the parameters).\n", name); return; }

@@ -172,7 +172,7 @@ body:not(.dev) .onlyDev{display:none!important}
 .pgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 28px}
 .pgr .caption{margin-bottom:10px}
 .pfield{display:grid;grid-template-columns:minmax(0,1fr) 96px 40px;gap:8px 10px;align-items:center}
-.pfield input[type=number]{width:100%}
+.pfield input[type=number],.pfield select{width:100%;min-width:0}
 .pfield span{color:var(--quiet);font-size:13px;white-space:nowrap}
 .linkcard{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
 .linkcard p{margin:4px 0 0;color:var(--text2);max-width:640px}
@@ -434,6 +434,8 @@ body:not(.dev) .onlyDev{display:none!important}
         <input type="number" id="pCalReturn" min="0" max="45" step="0.5"><span>mm</span>
         <label for="pCompl" title="The frame springs back under the seating force. With this value the press head travels deeper by compliance × (seating force − force during calibration), so every cartridge is seated down to the die end point; a die stop ends seating. Value from the stiffness test. 0 = off">Compliance compensation</label>
         <input type="number" id="pCompl" min="0" max="50" step="0.001"><span>µm/N</span>
+        <label for="pDieStop" title="For dies whose cap ends the seating mechanically: press until the die stop is detected instead of stopping at the calculated end point (up to 0.5 mm further). Without a detected stop the cartridge is marked “Not seated”. Needs the compliance compensation">Seat until the die stop</label>
+        <select id="pDieStop"><option value="0">Off</option><option value="1">On</option></select><span></span>
       </div></div>
     <div class="pgr"><div class="caption">Speed</div>
       <div class="pfield">
@@ -632,7 +634,7 @@ body:not(.dev) .onlyDev{display:none!important}
 const $=id=>document.getElementById(id);
 const FORCE_STEP=0.02;
 const REASONS=["-","End point reached","Contact","Max. force","Alarm from driver","STOP push-button","Stop command","no readings","no contact","Sensor fault","Die stop reached"];
-const STATUS=["completed","Aborted","Force during rapid traverse"];
+const STATUS=["completed","Aborted","Force during rapid traverse","Deleted","Not seated"];   // index = PressStatus (src/batches.h)
 const PRESS_DELETED=3;                                        // tombstone in the index (src/batches.h)   // 0 = finished without abort (says nothing about good/bad)
 let S=null,online=false,ln=null,logRest="",offlineSince=Date.now();
 let batchId=-1,batchCount=0,loadToken=0,fetching=false,batchName="";
@@ -2839,7 +2841,7 @@ $("sim").onchange=async e=>{
 // [field, mp name, value from S.par, display -> Pico unit]; forces: display in the selected unit, Pico in grams
 const G_PER_N=1/0.00980665;
 const PARAM_FIELDS=[["pApproach","approach",p=>p.approach,v=>v],["pCalReturn","calreturn",p=>p.calreturn,v=>v],
-  ["pCompl","compl",p=>p.compliance,v=>v],
+  ["pCompl","compl",p=>p.compliance,v=>v],["pDieStop","diestop",p=>p.diestop,v=>v],
   ["pVapproach","vapproach",p=>p.vapproach,v=>v],["pVpress","vpress",p=>p.vpress,v=>v],["pVreturn","vreturn",p=>p.vreturn,v=>v],
   ["pContact","contact",p=>+toUnit(p.contact).toFixed(E.d+1),v=>Math.round(v/E.f*G_PER_N)],
   ["pFmax","fmax",p=>+toUnit(p.fmax).toFixed(E.d),v=>Math.round(v/E.f*G_PER_N)],
@@ -2873,6 +2875,7 @@ function showParams(unitChanged){
   else if(pending)h.push('<span class="warn">'+T("{0} changed values (marked) – send with “Apply”.",pending)+'</span>');
   const kr2=paramNext("pCalReturn"),on=paramNext("pApproach");
   if(kr2>0&&on>0&&kr2<on)h.push('<span class="warn">'+T("Return distance is below “Seat from”: seating then starts without the approach.")+'</span>');
+  if(paramNext("pDieStop")===1&&!(paramNext("pCompl")>0))h.push('<span class="warn">'+T("Seating until the die stop needs a compliance compensation above 0.")+'</span>');
   h.push(T("Applied values last until restart; permanently with “Save to flash”."));
   $("pInfo").innerHTML=h.join(" ");
 }

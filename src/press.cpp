@@ -79,6 +79,7 @@ bool pressReady(char *reason, size_t n) {
   else if (mot.stepsPerMm <= 0.0f)            g = "Drive not set up ('mp spmm')";
   else if (!(cfg.setupFlags & SETUP_DRIVE_CHECKED) && !motorSimulation()) g = "Drive not checked (setup)";
   else if (!motorEndpointCurrent() || !s.referenced) g = "Stroke not calibrated (needed after every power-on)";
+  else if (motorDieStopMode() && motorCompliance() <= 0.0f) g = "Seating to the die stop needs a compliance ('mp compl')";
   else if (!batchActive())                      g = "No active batch";
   else if (!storageEnoughForPress())          g = "Storage full - export and delete batches";
   else if (jobRunning())                      g = "Job running (tare, calibration, noise test)";
@@ -130,7 +131,7 @@ bool pressStart(const char *source) {
   liveId++;
   msg.printf("# Press %lu started (%s): to %.3f mm%s at %.2f mm/s%s%s.\n",
               (unsigned long)(batchActiveCount() + 1), source, mot.calEnd / spmm,
-              motorCompliance() > 0.0f ? " + compliance compensation" : "", pres.vPressMmS,
+              motorDieStopMode() ? ", on to the die stop" : motorCompliance() > 0.0f ? " + compliance compensation" : "", pres.vPressMmS,
               startStep > s.position ? ", after a rapid approach" : "", motorSimulation() ? " - SIMULATION" : "");
   return true;
 }
@@ -278,11 +279,14 @@ static void finishPress(PressStatus status, drive::StopReason reason, int32_t en
   const bool saved = batchSavePress(k, points, pointCount);
   if (saved) { rawNr = k.nr; rawBatch = batchActive(); }
   const unsigned long nr = saved ? (unsigned long)k.nr : 0UL;
-  if (status == PRESS_OK) {
+  if (status == PRESS_OK || status == PRESS_NOT_SEATED) {
     msg.printf("# Press %lu: Fmax %.1f N at %.3f mm, Fend %.1f N, contact %s, depth %.3f mm, "
                 "work %.3f J, %.2f s (%s)\n", nr, k.fmaxN, k.fmaxMm, k.fendN,
                 contact ? String(k.contactMm, 3).c_str() : "-", k.depthMm, k.workJ, k.pressTimeS,
                 drive::stopText(reason));
+    if (status == PRESS_NOT_SEATED) {
+      msg.printf("# Press %lu NOT seated to the die stop: ended without a detected die stop - check the cartridge.\n", nr);
+    }
   } else {
     msg.printf("# Press %lu ABORTED: %s%s\n", nr, drive::stopText(reason),
                 status == PRESS_APPROACH_FORCE ? " already during the rapid approach - set the approach point ('mp approach') higher" : "");
@@ -293,7 +297,9 @@ static void finishPress(PressStatus status, drive::StopReason reason, int32_t en
 void pressEvent(const drive::Event &e) {
   if (!active) return;
   if (e.type == drive::EventType::PRESS_DONE) {
-    finishPress(PRESS_OK, e.reason, e.a);
+    // Seating to the die stop: every other end (reserve travel used up, maximum force) means "not seated"
+    const bool seated = !motorDieStopMode() || e.reason == drive::StopReason::DIE_STOP;
+    finishPress(seated ? PRESS_OK : PRESS_NOT_SEATED, e.reason, e.a);
   } else {
     const PressStatus st = (e.reason == drive::StopReason::FORCE && e.b == 1) ? PRESS_APPROACH_FORCE : PRESS_ABORTED;
     finishPress(st, e.reason, e.a);

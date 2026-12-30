@@ -67,6 +67,11 @@ constexpr float    CAL_RETURN_MAX_MM      = 45.0f;
 // Compliance compensation when seating ('mp compl' in µm/N, 0 = off): upper limit (stored in 0.001 µm/N, uint16)
 constexpr float    COMPLIANCE_MAX_UM_N        = 50.0f;
 
+// Seating until the die stop ('mp diestop 1'): the move goes on this far beyond the compensated end point; if no
+// die stop is detected by then, the press counts as "not seated". Only the frame takes up this travel once the
+// press head sits on the die, so it costs force, not seating depth.
+constexpr float    DIE_STOP_RESERVE_MM = 0.5f;
+
 // Initial calibration factor as long as nothing has been calibrated:
 // 1.5 mV/V * 5 V = 7.5 mV at 50 kg; 1 count = 9.313 nV  ->  approx. 16.1 counts/g
 constexpr float DEFAULT_FACTOR = 16.1f;
