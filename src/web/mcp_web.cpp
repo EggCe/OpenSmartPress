@@ -290,7 +290,8 @@ static void toolConfiguration() {
   jsonf("\"overtravel_steps\":%ld,\"dir_down\":%u,\"inverted\":%u,\"ena_mode\":%u,\"alm_mode\":%u,\"cal_return_mm\":%.2f,",
         (long)mot.overSteps, mot.dirDown, mot.inverted, mot.enaMode, mot.almMode, mot.calReturn100 * 0.01);
   number("compliance_compensation_um_per_N", motorCompliance(), 3);
-  jsonf("\"seat_to_die_stop\":%s", yesNo(motorDieStopMode()));
+  jsonf("\"seat_to_die_stop\":%s,", yesNo(motorDieStopMode()));
+  number("press_on_force_N", pres.stopForceG * N, 1, false);
   jsonf("},");
 
   jsonf("\"stroke_calibration\":{\"valid\":%s,\"since_power_on\":%s,\"ended_by\":\"%s\",", yesNo(mot.calValid),

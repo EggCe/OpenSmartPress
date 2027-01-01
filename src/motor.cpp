@@ -104,6 +104,7 @@ static void setCompensation(drive::Param &p) {
   p.compQ20 = 0;
   p.pressEndMax = mot.calEnd;
   p.pressBeyond = 0;
+  p.pushCounts = 0;
   const double absFactor = fabs((double)cfg.factor);
   const double compliance = motorCompliance();
   if (!(compliance > 0.0) || !(absFactor > 0.0) || !(mot.stepsPerMm > 0.0f) || !mot.calValid) return;
@@ -117,6 +118,7 @@ static void setCompensation(drive::Param &p) {
   if (motorDieStopMode()) {                       // seat until the die stop: the calculated end point is not the end
     p.pressBeyond = (int32_t)lroundf(DIE_STOP_RESERVE_MM * mot.stepsPerMm);
     p.pressEndMax += p.pressBeyond;
+    p.pushCounts = (int32_t)lround(pres.stopForceG * absFactor);
   }
   p.blockLong = DieStopGuard::limitLong(stepsPerCountNm, mot.stepsPerMm);
 }
@@ -402,6 +404,8 @@ void motorParameter(const char *name, const char *value) {
                 motorCompliance(), COMPLIANCE_MAX_UM_N);
     msg.printf("#  diestop   %10u  1 = seat until the die stop is detected (needs compl), 0 = to the end point\n",
                 motorDieStopMode() ? 1u : 0u);
+    msg.printf("#  stopforce %10u  g press on by this force after the detected die stop (only with diestop 1)\n",
+                (unsigned)pres.stopForceG);
     msg.printf("#  vapproach %10.2f  mm/s pressing: approach down to the approach point\n", pres.vApproachMmS);
     msg.printf("#  vreturn   %10.2f  mm/s pressing: return\n", pres.vReturnMmS);
     if (mot.stepsPerMm > 0.0f) {
@@ -431,9 +435,10 @@ void motorParameter(const char *name, const char *value) {
   else if (strcmp(name, "fmax") == 0)    { ok = ok && w >= 100.0f && w <= RATED_LOAD_G; if (ok) mot.maxForceG = w; }
   else if (strcmp(name, "approach") == 0) { ok = ok && w >= 0.0f && w <= PRESS_PATH_MAX_MM; if (ok) pres.approachMm = w; }
   else if (strcmp(name, "vpress") == 0)  { ok = ok && w >= 0.01f && w <= 20.0f;   if (ok) pres.vPressMmS = w; }
-  else if (strcmp(name, "hold") == 0)    { ok = ok && w >= 0.0f && w <= 60000.0f; if (ok) pres.holdMs = (uint32_t)lroundf(w); }
+  else if (strcmp(name, "hold") == 0)    { ok = ok && w >= 0.0f && w <= 60000.0f; if (ok) pres.holdMs = (uint16_t)lroundf(w); }
   else if (strcmp(name, "vapproach") == 0) { ok = ok && w >= PRESS_V_MIN_MMS && w <= PRESS_V_MAX_MMS; if (ok) pres.vApproachMmS = w; }
   else if (strcmp(name, "compl") == 0)   { ok = ok && w >= 0.0f && w <= COMPLIANCE_MAX_UM_N; if (ok) cfg.compliance1000 = (uint16_t)lroundf(w * 1000.0f); }
+  else if (strcmp(name, "stopforce") == 0) { ok = ok && w >= 0.0f && w <= RATED_LOAD_G; if (ok) pres.stopForceG = (uint16_t)lroundf(w); }
   else if (strcmp(name, "diestop") == 0) {
     ok = ok && (w == 0.0f || w == 1.0f);
     if (ok) cfg.setupFlags = (uint8_t)(w == 1.0f ? cfg.setupFlags | OPTION_DIE_STOP : cfg.setupFlags & ~OPTION_DIE_STOP);

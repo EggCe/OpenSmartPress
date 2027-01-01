@@ -73,6 +73,7 @@ struct Param {
   int32_t  compRef  = 0;      // load at the calibrated endpoint (counts above tare)
   int32_t  pressEndMax = 0;      // furthest travel while pressing (pressEnd + largest compensation)
   int32_t  pressBeyond = 0;      // > 0: seat until the die stop - halt at the target only this many steps beyond it
+  int32_t  pushCounts = 0;       // press-on force after the detected die stop (counts, 0 = halt at the detection)
   DieStopGuard::Limit blockLong;   // die stop detection while pressing
   // Simulation without motor and load: the force is calculated from the position in the ADC interrupt
   uint8_t  simulation     = 0;
@@ -109,7 +110,8 @@ struct Event {
   StopReason       reason = StopReason::NONE;
   int32_t     a = 0, b = 0, c = 0;
   // CAL_DONE:    a = contact depth from the start, b = overtravel, c = force (counts above tare)
-  // PRESS_DONE:  reason = TARGET, FORCE or DIE_STOP (end of pressing), a = position at the end of pressing
+  // PRESS_DONE:  reason = TARGET, FORCE or DIE_STOP (end of pressing), a = position at the end of pressing,
+  //              b = 1: die stop detected (also if the maximum force came before the press-on force)
   // PRESS_ERROR: reason = cause of the abort, a = position, b = 1: returned to the start position
   // SENSOR:      a = SensorGuard::Kind (0 = fine again), b = last raw value
 };

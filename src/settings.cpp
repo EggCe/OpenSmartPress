@@ -96,6 +96,7 @@ void pressDefaults() {
   pres.approachMm = PRESS_PATH_DEFAULT_MM;   // press over 5 mm, rapid above that (adjustable up to PRESS_PATH_MAX_MM)
   pres.vPressMmS = 1.0f;
   pres.holdMs    = 0;
+  pres.stopForceG = STOP_FORCE_DEFAULT_G;
   pres.vApproachMmS = PRESS_V_DEFAULT_MMS;
   pres.vReturnMmS   = PRESS_V_DEFAULT_MMS;
 }
@@ -110,7 +111,7 @@ static bool valid(const PressSettings &e) {
          e.crc == crc32((const uint8_t *)&e, sizeof(e) - sizeof(e.crc)) &&
          isfinite(e.approachMm) && e.approachMm >= 0.0f && e.approachMm <= 45.0f &&
          isfinite(e.vPressMmS) && e.vPressMmS >= 0.01f && e.vPressMmS <= 20.0f &&
-         e.holdMs <= 60000 && speedValid(e.vApproachMmS) && speedValid(e.vReturnMmS);
+         e.holdMs <= 60000 && e.stopForceG <= (uint16_t)RATED_LOAD_G && speedValid(e.vApproachMmS) && speedValid(e.vReturnMmS);
 }
 
 // ===========================================================================

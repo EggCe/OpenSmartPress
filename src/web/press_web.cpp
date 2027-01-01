@@ -89,6 +89,7 @@ static void webPressStatus() {
   jsonf("\"hold\":%lu,", (unsigned long)pres.holdMs);
   jsonNumber("compliance", motorCompliance(), 3);
   jsonf("\"diestop\":%u,", motorDieStopMode() ? 1u : 0u);
+  jsonNumber("stopforce", pres.stopForceG * N_PER_GRAM, 2);
   jsonNumber("fmax", (float)(motorMaxForceG() * N_PER_GRAM), 1);
   jsonNumber("contact", mot.contactG * N_PER_GRAM, 2);
   jsonNumber("vjog", mot.vJogMmS, 2);

@@ -81,7 +81,9 @@ struct PressSettings {
   uint32_t version;
   float    approachMm;       // rapid to this many mm above the tool endpoint, then press speed
   float    vPressMmS;       // press speed
-  uint32_t holdMs;          // hold time at the endpoint
+  uint16_t holdMs;          // hold time at the endpoint (<= 60000)
+  uint16_t stopForceG;      // press-on force after the detected die stop in g ('mp stopforce'; 0 in older blocks,
+                            // there it was the upper half of holdMs)
   float    vApproachMmS;     // approach up to the approach point (0 in older blocks = PRESS_V_DEFAULT_MMS)
   float    vReturnMmS;       // return after pressing (0 in older blocks = PRESS_V_DEFAULT_MMS)
   uint32_t crc;

@@ -402,7 +402,7 @@ Stop at any time with `x`, the Esc key in the browser, the STOP button or the ST
 | `mot down <mm>` / `mot up <mm>` / `mot s <n>` | jog mode (`s` = steps, + = down) |
 | `mot zero` / `mot on` / `mot off` | set position 0, motor current on/off |
 | `mot stop` | stop (also `x` and the STOP push-button) |
-| `mp` / `mp <name> <value>` | show/set parameters: `spmm dir inv ena alm vsearch vjog acc stroke over contact fmax calreturn approach vpress vapproach vreturn hold compl diestop` |
+| `mp` / `mp <name> <value>` | show/set parameters: `spmm dir inv ena alm vsearch vjog acc stroke over contact fmax calreturn approach vpress vapproach vreturn hold compl diestop stopforce` |
 | `setup` | state of the setup (WLAN, scale, drive, drive checked, stroke, completed) |
 | `setup drive ok` | mark direction and travel of the drive as checked (required for `mot cal` and pressing; then `s`) |
 | `setup done` / `setup reset` | complete the setup (only when everything is done) / reset it (assistant again, drive check again); then `s` |
@@ -425,7 +425,7 @@ below it. The setup assistant (Settings › Start setup, `/setup`) walks through
    the frame deflection at the current force (compliance × (force − force at calibration)), so every cartridge is
    seated down to the die end point; a die stop (force rising as steeply as on the frame) ends seating earlier.
    For dies whose cap ends the seating mechanically, **`mp diestop 1`** seats until this stop is detected (up to 0.5 mm
-   beyond the end point); a press without a detected stop gets the status "not seated" and does not count in the statistics.
+   beyond the end point); it then presses on by `mp stopforce <g>` (default 9000 g); a press without a detected stop gets the status "not seated" and does not count in the statistics.
 
 Each press is drawn as a **force over path** curve and saved to flash immediately (about 200 presses).
 All presses of a session are overlaid; clicking a curve or table row shows peak force, final force, contact,

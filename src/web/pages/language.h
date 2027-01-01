@@ -190,6 +190,8 @@ const GERMAN=/*GERMAN*/{
 "On":"An",
 "Deleted":"Gelöscht",
 "Seat until the die stop":"Setzen bis zum Anschlag",
+"Only with “Seat until the die stop”: after the stop is detected the force rises by this much more, so that the cap really sits on the die. Max. force still stops the move":"Nur mit „Setzen bis zum Anschlag“: Nach dem erkannten Anschlag steigt die Kraft noch um diesen Wert, damit die Kappe wirklich aufsitzt. Die Maximalkraft stoppt weiterhin",
+"Press on at the stop":"Nachdrücken am Anschlag",
 "Seating until the die stop needs a compliance compensation above 0.":"Setzen bis zum Anschlag braucht einen Nachgiebigkeitsausgleich über 0.",
 "From the start position to “Seat from”":"Von der Startposition bis „Setzen ab“",
 "Rapid to the cartridge":"Eilgang zur Patrone",

@@ -72,6 +72,10 @@ constexpr float    COMPLIANCE_MAX_UM_N        = 50.0f;
 // press head sits on the die, so it costs force, not seating depth.
 constexpr float    DIE_STOP_RESERVE_MM = 0.5f;
 
+// Press-on force after the detected die stop ('mp stopforce', default for new settings). Together with the approx.
+// 20 N until the detection approx. 110 N on the stop; 100-128 N were enough in the test on 2027-01-01.
+constexpr uint16_t STOP_FORCE_DEFAULT_G = 9000;
+
 // Initial calibration factor as long as nothing has been calibrated:
 // 1.5 mV/V * 5 V = 7.5 mV at 50 kg; 1 count = 9.313 nV  ->  approx. 16.1 counts/g
 constexpr float DEFAULT_FACTOR = 16.1f;

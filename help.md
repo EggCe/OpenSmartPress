@@ -419,6 +419,7 @@ fine for 0.5 s. Not checked in simulation.
 | `fmax` | maximum force, downward move stops immediately (g, at most 50 000) | 50 000 |
 | `compl` | compliance compensation when seating (µm/N, 0 = off, at most 50), see [Compliance compensation](#compliance-compensation) | 0 |
 | `diestop` | 1 = seat until the die stop is detected, 0 = to the calculated end point; needs `compl`, see [Seating until the die stop](#seating-until-the-die-stop) | 0 |
+| `stopforce` | with `diestop 1`: press on by this force (g) after the detected stop; 0 = halt at the detection (also after an update from older firmware) | 9000 |
 
 The step frequency is between 16 Hz and 20 kHz. Microstepping of 1600–3200 per revolution is sufficient with the
 closed-loop driver.
@@ -623,7 +624,7 @@ Under Settings these values are in the **Seating sequence** card, in three group
 
 | Group | Fields (command) |
 |---|---|
-| Path | Seat from (`mp approach`), Retract after calibration (`mp calreturn`) – both in mm above the end point; Compliance compensation (`mp compl`) in µm/N; Seat until the die stop (`mp diestop`) |
+| Path | Seat from (`mp approach`), Retract after calibration (`mp calreturn`) – both in mm above the end point; Compliance compensation (`mp compl`) in µm/N; Seat until the die stop (`mp diestop`); Press on at the stop (`mp stopforce`) |
 | Speed | Rapid to the cartridge (`mp vapproach`), Seating speed (`mp vpress`), Return (`mp vreturn`) in mm/s |
 | Force and time | Contact at (`mp contact`), Max. force (`mp fmax`) in the selected force unit (the Pico calculates in grams), Hold time (`mp hold`) in ms |
 
@@ -652,8 +653,14 @@ START stays locked. A value that is too high makes the detection more sensitive 
 
 If the press ends without a detected stop (reserve travel used up or maximum force), the cartridge is marked
 **"Not seated"** and does not count in the statistics. Check it by hand. Pressing it again is no proof: the bullet is
-already stuck, so the force rises as steeply as on the die stop. The stop is recognised only after the force has risen
-by about 20–25 N, so the final force is higher than when stopping at the end point; `fmax` must be well above that.
+already stuck, so the force rises as steeply as on the die stop.
+
+Touching the stop is not enough for the cap to sit firmly. After the detection (about 20 N above the seating force) the
+press therefore goes on by **"Press on at the stop"** (`mp stopforce <g>`, default 9000 g ≈ 88 N), holds and returns. If
+the force stops rising steeply meanwhile, the bullet had only been stuck and the search for the stop goes on. `fmax` must
+be above seating force + 20 N + this force; if the maximum force comes first, the log says so. The analysis leaves out the
+steep rise at the stop by itself, even if it is longer than "Exclude end stop".
+
 Do not use this mode for dies without a mechanical stop: there the bullet would be seated up to 0.5 mm too deep.
 
 Changed fields are marked yellow, values outside the allowed range red ("Apply" is then disabled). "Apply" (or

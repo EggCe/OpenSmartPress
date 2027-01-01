@@ -7,8 +7,11 @@
  * maximum force. Hence the force rise over a path window: 0.08 mm, 70 % of the frame stiffness, within
  * 0.5 mm before the target. This tells the stop from stick-slip while seating (checked on 45 recorded rounds,
  * tests/host).
- * Do not shorten the window: an additional 0.02 mm window (3.3 N at 3 um/N) took the normal force ripple of
- * 2-4 N for the stop and ended all 47 presses of a session 0.02-0.09 mm before the target (2026-12-30).
+ *
+ * Touching the stop is not enough: with only 1-4 N (session 2026-12-30, 0.02 mm window) or 16-24 N (2027-01-01)
+ * on the stop the cartridges could still be pushed down by hand, with 100-128 N they could not. seat() therefore
+ * goes on by an adjustable force after the detection ('mp stopforce'). If the force stops rising steeply meanwhile,
+ * the bullet had only been stuck: the search for the stop goes on.
  *
  * check() runs in the ADC interrupt (core 1): integers only, everything inline. No Arduino dependency,
  * so that tests/host can check it on a PC.
@@ -47,7 +50,10 @@ struct DieStopGuard {
   int32_t pos    = 0;                   // last position entered
   int32_t count = 0;                   // positions entered since start()
 
-  void start(int32_t position) { pos = position; count = 0; }
+  bool    pushing = false;              // stop detected, pressing on to 'goal'
+  int32_t goal   = 0;                   // load at which the press-on force is reached
+
+  void start(int32_t position) { pos = position; count = 0; pushing = false; }
 
   // New sample: position p, load m, remaining travel to the compensated target. true = die stop detected
   inline __attribute__((always_inline)) bool check(int32_t p, int32_t m, int32_t remaining, const Limit &longLimit) {
@@ -59,6 +65,21 @@ struct DieStopGuard {
       pos = p;
     }
     return steep(p, m, remaining, longLimit);
+  }
+
+  // Seating: true = die stop detected and the load has risen by another 'extra' counts (0 = halt at the detection)
+  inline __attribute__((always_inline)) bool seat(int32_t p, int32_t m, int32_t remaining, const Limit &g, int32_t extra) {
+    const bool hit = check(p, m, remaining, g);
+    if (!pushing) {
+      if (!hit) return false;
+      if (extra <= 0) return true;
+      goal = m + extra;
+      pushing = true;
+      return false;
+    }
+    if (m >= goal) return true;
+    if (m - load[(p - g.window) & (N - 1)] < g.counts / 2) pushing = false;
+    return false;
   }
 
  private:

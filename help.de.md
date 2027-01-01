@@ -417,6 +417,7 @@ Simulation wird nicht geprüft.
 | `fmax` | Maximalkraft, Abwärtsfahrt stoppt sofort (g, höchstens 50 000) | 50 000 |
 | `compl` | Nachgiebigkeitsausgleich beim Setzen (µm/N, 0 = aus, höchstens 50), siehe [Nachgiebigkeitsausgleich](#nachgiebigkeitsausgleich) | 0 |
 | `diestop` | 1 = setzen, bis der Anschlag der Matrize erkannt wird, 0 = bis zum berechneten Endpunkt; braucht `compl`, siehe [Setzen bis zum Anschlag](#setzen-bis-zum-anschlag) | 0 |
+| `stopforce` | mit `diestop 1`: nach dem erkannten Anschlag um diese Kraft (g) nachdrücken; 0 = beim Erkennen halten (auch nach dem Update von älterer Firmware) | 9000 |
 
 Die Schrittfrequenz liegt zwischen 16 Hz und 20 kHz. Ein Mikroschritt von 1600–3200 pro Umdrehung genügt beim
 Closed-Loop-Treiber.
@@ -622,7 +623,7 @@ Unter Einstellungen stehen diese Werte in der Karte **Setzablauf**, in drei Grup
 
 | Gruppe | Felder (Befehl) |
 |---|---|
-| Weg | Setzen ab (`mp approach`), Rückstellweg nach Kalibrieren (`mp calreturn`) – beide in mm über dem Endpunkt; Nachgiebigkeitsausgleich (`mp compl`) in µm/N; Setzen bis zum Anschlag (`mp diestop`) |
+| Weg | Setzen ab (`mp approach`), Rückstellweg nach Kalibrieren (`mp calreturn`) – beide in mm über dem Endpunkt; Nachgiebigkeitsausgleich (`mp compl`) in µm/N; Setzen bis zum Anschlag (`mp diestop`); Nachdrücken am Anschlag (`mp stopforce`) |
 | Geschwindigkeit | Eilgang zur Patrone (`mp vapproach`), Setzgeschwindigkeit (`mp vpress`), Rückfahrt (`mp vreturn`) in mm/s |
 | Kraft und Zeit | Kontakt ab (`mp contact`), Maximalkraft (`mp fmax`) in der gewählten Krafteinheit (der Pico rechnet in Gramm), Haltezeit (`mp hold`) in ms |
 
@@ -652,9 +653,16 @@ empfindlicher und kann Fehlalarme auslösen.
 
 Endet die Pressung ohne erkannten Anschlag (Reserveweg aufgebraucht oder Maximalkraft), wird die Patrone als
 **„Nicht aufgesessen“** markiert und zählt nicht in der Statistik. Dann von Hand prüfen. Noch einmal pressen ist kein
-Beweis: Das Geschoss sitzt schon fest, die Kraft steigt deshalb so steil wie am Anschlag. Erkannt wird der Anschlag erst
-nach etwa 20–25 N Kraftanstieg, die Endkraft ist also höher als beim Halt am Endpunkt; `fmax` muss deutlich darüber
-liegen. Für Matrizen ohne mechanischen Anschlag nicht verwenden: Das Geschoss säße dort bis zu 0,5 mm zu tief.
+Beweis: Das Geschoss sitzt schon fest, die Kraft steigt deshalb so steil wie am Anschlag.
+
+Den Anschlag nur zu berühren reicht nicht, damit die Kappe fest aufsitzt. Nach dem Erkennen (etwa 20 N über der
+Setzkraft) drückt die Presse deshalb um **„Nachdrücken am Anschlag“** weiter (`mp stopforce <g>`, Standard 9000 g ≈
+88 N), hält und fährt zurück. Steigt die Kraft dabei nicht mehr steil, klemmte nur das Geschoss, und die Suche nach dem
+Anschlag geht weiter. `fmax` muss über Setzkraft + 20 N + dieser Kraft liegen; kommt die Maximalkraft zuerst, steht das im
+Protokoll. Die Auswertung lässt den steilen Anstieg am Anschlag von selbst weg, auch wenn er länger ist als „Anschlag
+ausschließen“.
+
+Für Matrizen ohne mechanischen Anschlag nicht verwenden: Das Geschoss säße dort bis zu 0,5 mm zu tief.
 
 Geänderte Felder sind gelb markiert, Werte außerhalb des erlaubten Bereichs rot (dann ist „Übernehmen“ gesperrt).
 „Übernehmen“ (oder Enter im Feld) sendet nur die geänderten Werte, „Verwerfen“ setzt sie auf die Werte des Pico

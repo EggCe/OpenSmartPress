@@ -297,9 +297,12 @@ static void finishPress(PressStatus status, drive::StopReason reason, int32_t en
 void pressEvent(const drive::Event &e) {
   if (!active) return;
   if (e.type == drive::EventType::PRESS_DONE) {
-    // Seating to the die stop: every other end (reserve travel used up, maximum force) means "not seated"
-    const bool seated = !motorDieStopMode() || e.reason == drive::StopReason::DIE_STOP;
+    // Seating to the die stop: every end without a detected stop (reserve travel used up, maximum force) means "not seated"
+    const bool seated = !motorDieStopMode() || e.b == 1;
     finishPress(seated ? PRESS_OK : PRESS_NOT_SEATED, e.reason, e.a);
+    if (motorDieStopMode() && seated && e.reason == drive::StopReason::FORCE) {
+      msg.println(F("# Note: die stop detected, but the maximum force came before the press-on force ('mp fmax', 'mp stopforce')."));
+    }
   } else {
     const PressStatus st = (e.reason == drive::StopReason::FORCE && e.b == 1) ? PRESS_APPROACH_FORCE : PRESS_ABORTED;
     finishPress(st, e.reason, e.a);

@@ -72,6 +72,7 @@ static uint32_t          sensorOkMs = 0;
 static volatile State state = State::READY;
 static int32_t startPos = 0, contactPos = 0, endPos = 0, endLoad = 0;
 static StopReason   overReason = StopReason::NONE;
+static bool          pressStop = false;                           // die stop detected at the end of pressing
 static StopReason    pressReason = StopReason::NONE;          // end of pressing: TARGET or FORCE
 static int32_t  pressEndPos = 0;
 static uint32_t holdStartMs = 0;
@@ -458,6 +459,7 @@ static void runSequence() {
       break;
 
     case State::PR_PRESSING:
+      pressStop = compActive && (g == StopReason::DIE_STOP || (g == StopReason::FORCE && dieStop.pushing));
       compActive = false;
       if (g == StopReason::TARGET || g == StopReason::FORCE || g == StopReason::DIE_STOP) {
         pressReason = g;
@@ -487,7 +489,7 @@ static void runSequence() {
       } else if (pressErrorAfterReturn) {
         report(EventType::PRESS_ERROR, pressReason, pos, 1);
       } else {
-        report(EventType::PRESS_DONE, pressReason, pressEndPos);
+        report(EventType::PRESS_DONE, pressReason, pressEndPos, pressStop ? 1 : 0);
       }
       break;
 
@@ -689,8 +691,8 @@ static inline __attribute__((always_inline)) void checkCompensation(int32_t m) {
   const int32_t p = pos;
   const int32_t comp = (int32_t)(((int64_t)(m - P.compRef) * P.compQ20) >> 20);
   const int32_t remaining = P.pressEnd + comp - p;              // steps to the compensated target
-  if (remaining + P.pressBeyond <= 0) { halt(StopReason::TARGET); return; }   // seat until the die stop: with reserve
-  if (dieStop.check(p, m, remaining, P.blockLong)) halt(StopReason::DIE_STOP);
+  if (!dieStop.pushing && remaining + P.pressBeyond <= 0) { halt(StopReason::TARGET); return; }   // seat until the die stop: with reserve
+  if (dieStop.seat(p, m, remaining, P.blockLong, P.pushCounts)) halt(StopReason::DIE_STOP);
 }
 
 void __not_in_flash_func(sampleIsr)(uint32_t tMicros, int32_t counts) {

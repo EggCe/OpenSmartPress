@@ -436,6 +436,8 @@ body:not(.dev) .onlyDev{display:none!important}
         <input type="number" id="pCompl" min="0" max="50" step="0.001"><span>µm/N</span>
         <label for="pDieStop" title="For dies whose cap ends the seating mechanically: press until the die stop is detected instead of stopping at the calculated end point (up to 0.5 mm further). Without a detected stop the cartridge is marked “Not seated”. Needs the compliance compensation">Seat until the die stop</label>
         <select id="pDieStop"><option value="0">Off</option><option value="1">On</option></select><span></span>
+        <label for="pStopForce" title="Only with “Seat until the die stop”: after the stop is detected the force rises by this much more, so that the cap really sits on the die. Max. force still stops the move">Press on at the stop</label>
+        <input type="number" id="pStopForce" min="0" step="any"><span class="forceunit">N</span>
       </div></div>
     <div class="pgr"><div class="caption">Speed</div>
       <div class="pfield">
@@ -1169,6 +1171,19 @@ function movingMean(s,f,b){
 // (40 steps at 800 steps/mm = 1/100 turn of the 5 mm screw), which averages out this way.
 // The Pico's own values (Fmax, Fmean, ...) stay unsmoothed.
 const SMOOTH_MM=0.05;
+// Length [mm] of the steep rise at the end of a press that ended on the die stop (or at the max. force), else 0:
+// backwards from the end as long as the force rises by more than 200 N/mm over 0.03 mm
+function stopRise(s,f,k){
+  if(k.reason!==10&&k.reason!==3)return 0;
+  let i=s.length-1,j=i;
+  const last=s[i];
+  while(j>0){
+    while(j>0&&s[i]-s[j]<0.03)j--;
+    if(!(f[i]-f[j]>200*(s[i]-s[j])))break;
+    i--;
+  }
+  return i===s.length-1?0:last-s[j]+0.01;
+}
 function analyse(p){
   const k=p.k,a={};
   p.a=a;
@@ -1184,7 +1199,8 @@ function analyse(p){
   // both curves are already smoothed over SMOOTH_MM: the values stay comparable,
   // with the raw curve the paths (seating force, peak, drop) become more precise
   const f=fr;
-  const L=(k.endMm-ANALYSIS.end)-k.contactMm;            // seating depth (without die stop)
+  const end=Math.max(ANALYSIS.end,stopRise(s,f,k));       // pressing on at the stop: the rise may be longer than the setting
+  const L=(k.endMm-end)-k.contactMm;                     // seating depth (without die stop)
   a.L=L;
   if(!(L>0))return;
   const ds=p.rx?p.rds:Math.max(k.d,1e-4);
@@ -1249,7 +1265,7 @@ function analyse(p){
   if(!(best>0)){a.dropN=0;a.dropPct=0;}
   a.crack=a.dropPct>=ANALYSIS.drop;
   // force in the path windows
-  a.windows=windowList().map(x=>x<=L+ANALYSIS.end?interp(s,f,x):NaN);
+  a.windows=windowList().map(x=>x<=L+end?interp(s,f,x):NaN);
 }
 function analyseAll(){
   for(const p of presses.values())if(p.x)analyse(p);
@@ -2842,6 +2858,7 @@ $("sim").onchange=async e=>{
 const G_PER_N=1/0.00980665;
 const PARAM_FIELDS=[["pApproach","approach",p=>p.approach,v=>v],["pCalReturn","calreturn",p=>p.calreturn,v=>v],
   ["pCompl","compl",p=>p.compliance,v=>v],["pDieStop","diestop",p=>p.diestop,v=>v],
+  ["pStopForce","stopforce",p=>+toUnit(p.stopforce).toFixed(E.d),v=>Math.round(v/E.f*G_PER_N)],
   ["pVapproach","vapproach",p=>p.vapproach,v=>v],["pVpress","vpress",p=>p.vpress,v=>v],["pVreturn","vreturn",p=>p.vreturn,v=>v],
   ["pContact","contact",p=>+toUnit(p.contact).toFixed(E.d+1),v=>Math.round(v/E.f*G_PER_N)],
   ["pFmax","fmax",p=>+toUnit(p.fmax).toFixed(E.d),v=>Math.round(v/E.f*G_PER_N)],
